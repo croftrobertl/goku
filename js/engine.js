@@ -10,22 +10,22 @@ import { fuelCard, fuelRanges, timingCard, fuelNowCard } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
 import { loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
 import { openNutritionDay, nutritionDays, dayTotals } from './nutrition.js';
-import { streakCard, recapCard, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
+import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
 import { trendCard } from './trend.js';
 import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
 import { homeLayout, bindRows } from './homelayout.js';
 import { pickMove, showMove, howBtn, moveFor, addMove, moveData } from './movepicker.js';
-import { GROUPS as MOVE_GROUPS } from './moves.js';
+import { GROUPS as MOVE_GROUPS, MOVES, EQUIP } from './moves.js';
 import { FAMILY_DB, nextDb } from './gear.js';
 import { figureSVG } from './figure.js';
 import { routineOn, routineSets, routineShown, showRoutine, routineCircuit, routineCard, routineStep, amountText } from './routine.js';
 import { planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, moveCard, starterCard, starterReady, comebackNote, MOVE_TARGET, MOVE_STEP } from './plan.js';
-import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap } from './muscles.js';
+import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, REGIONS } from './muscles.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
 import { duelCard } from './duel.js';
-import { milestones, ballsCard, newBallsCard, bindBalls, wishCard, bindWish } from './milestones.js';
+import { milestones, ballsCard, bindBalls, wishCard, bindWish } from './milestones.js';
 import { whyBtn } from './why.js';
 import { compareCard, feelGrid } from './compare.js';
 import { choices } from './coach.js';
@@ -157,6 +157,26 @@ export async function trainByFeel(circuit) {
   draw();
 }
 
+// Tap a muscle on the body map (2.36, review 55, from the "Bodymap" health dashboard on Dribbble): when it was last
+// trained, the Library moves that work it, then a few more the person's equipment allows.
+function regionSheet(p, r, body, lib) {
+  const d = body.days[r], works = id => !!musclesOf(id)?.[0].includes(r);
+  const when = d == null ? 'Not trained in the last 7 days.' : d === 0 ? 'Trained today.' : `Last trained ${d} day${d === 1 ? '' : 's'} ago.`;
+  const mine = lib.map(e => [e, moveFor(e.data)]).filter(([, m]) => m && works(m.id));
+  const have = new Set(['bw', 'wall', ...(p.about?.equipment || [])]);
+  const more = MOVES.filter(m => works(m.id) && have.has(m.equip) && !mine.some(([, x]) => x.id === m.id)).sort((a, b) => a.level - b.level).slice(0, 4);
+  const gear = k => k === 'bw' ? 'No equipment' : `Needs ${(EQUIP.find(x => x[0] === k)?.[1] || k).toLowerCase()}`;
+  const row = (m, sub) => { const a = artOf(m.id); return `<li><button class="librow" data-move="${esc(m.id)}"><span class="lthumb${a ? ' art' : ''}" aria-hidden="true">${a ? `<img src="${a.end}" alt="">` : miniMap(m.id)}</span>
+    <span class="ltext"><b>${esc(m.name)}</b><span class="chain">${esc(sub)}</span></span></button></li>`; };
+  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${esc(REGIONS[r])}</h1><button class="cta2" data-close>Close</button></div>
+    <p class="sub">${when}${mine.length || more.length ? ' These moves work it.' : ''}</p>
+    <div class="scroll">${mine.length ? `<p class="lbl" style="margin-top:10px">In your Library</p><ul class="list librows">${mine.map(([e, m]) => row(m, e.data.name === m.name ? 'In your circuits' : e.data.name)).join('')}</ul>` : ''}
+    ${more.length ? `<p class="lbl" style="margin-top:14px">More you can do</p><ul class="list librows">${more.map(m => row(m, gear(m.equip))).join('')}</ul>` : ''}
+    ${!mine.length && !more.length ? '<p class="sub">No moves for it with your equipment yet.</p>' : ''}</div>`, { label: REGIONS[r] });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-move]'); if (b) showMove(b.dataset.move); });
+  return close;
+}
+
 export async function home() {
   const p = profile();
   const g = p.settings.gravity || 50;
@@ -216,9 +236,10 @@ export async function home() {
   // My Goals beside Today's Progress on a desktop-wide screen (2.20); the phone has it on You.
   const goalsSide = matchMedia('(min-width: 900px)').matches ? await (await import('./settings.js')).goalsCard(p) : '';
   return {
+    notes: { balls: milestones(p, all, t), recap: recapData(p, all, t) }, // 2.36: for Coach notes
     cta: circuit.length ? [W('enter'), () => trainByFeel(circuit)] : null, ctaShown: true, // Enter the chamber is on the page already
     html: homeLayout(p, [
-      ['balls', `${newBallsCard(p, milestones(p, all, t))}`],
+      ['balls', ''], // 2.36 (review 55): new Dragon Balls are a Coach note now (notes.js)
       ['wish', wishCard(p, milestones(p, all, t))],
       ['recap', `${recapCard(p, all, t)}`],
       ['coach', coachHTML],
@@ -291,7 +312,7 @@ export async function home() {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, ctx, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindBalls(root, p); bindSaga(root, arcs); bindWish(root, p); bindBodyMap(root); bindWeight(root, p, weighs);
+      bindShared(root, p, t); bindBalls(root, p); bindSaga(root, arcs); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.coach')) return;
         if (b.dataset.prog) { p.coach = { ...(p.coach || {}), progSeen: b.dataset.prog }; if (!b.dataset.g) await saveProfile(p); }
@@ -679,7 +700,7 @@ export async function libraryView() {
   return {
     cta: ['Add exercise', () => pickMove({ onCustom: () => editExercise(), have: lib.map(e => moveFor(e.data)?.id).filter(Boolean) })],
     html: `<h1>Library</h1><p class="sub">Circuits pick one exercise per group. Tap one to see how it's done or to edit it.</p>
-      ${Object.entries(groups).filter(([, list]) => list.length).map(([g, list]) => `<section class="card" style="margin-top:12px">
+      <div class="libgrid">${Object.entries(groups).filter(([, list]) => list.length).map(([g, list]) => `<section class="card" style="margin-top:12px">
         <p class="lbl">${esc(groupLabel(g))} <span class="sub" data-raw>· ${list.length} move${list.length === 1 ? '' : 's'}</span></p>
         <ul class="list librows">${list.map(e => { const m = moveFor(e.data), art = m && artOf(m.id);
           // Picture rows (2.7): the exercise drawing, else its muscle map; the whole row opens it.
@@ -687,7 +708,7 @@ export async function libraryView() {
           return `<li><button class="librow" data-open="${esc(e.id)}"><span class="lthumb${art ? ' art' : ''}" aria-hidden="true">${pic}</span>
           <span class="ltext"><b>${esc(e.data.name)}</b>
           <span class="chain">${e.data.stages.map(s => esc(s.label) + (s.load ? ` (${esc(weight(s.load, p))} ${weightUnit(p)})` : '')).join(' → ')}</span>
-          ${pr(e).length ? `<span class="chain pr">Best: ${pr(e).map(([l, r]) => `${esc(l)} ${r}`).join(' · ')}</span>` : ''}</span></button></li>`; }).join('')}</ul></section>`).join('')}`,
+          ${pr(e).length ? `<span class="chain pr">Best: ${pr(e).map(([l, r]) => `${esc(l)} ${r}`).join(' · ')}</span>` : ''}</span></button></li>`; }).join('')}</ul></section>`).join('')}</div>`,
     bind(root) {
       root.addEventListener('click', e => {
         const b = e.target.closest('[data-open]'); if (!b) return;

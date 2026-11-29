@@ -1,6 +1,7 @@
 // Home cards both profile types share: the streak with Senzu saves and the weekly arc recap.
+import { starterOn } from './plan.js';
 import { w, W, skinOf, art, hasArt } from './skins.js';
-import { saveEntry, saveProfile, deleteEntry } from './state.js';
+import { saveEntry, saveProfile, deleteEntry, profile } from './state.js';
 import { esc, round, toast } from './ui.js';
 import { prettyDay, weekday, minutesNow, clockOf } from './time.js';
 import { streak, lastWeek, recapNumbers } from './insights.js';
@@ -14,7 +15,8 @@ import { powerLevel } from './scouter.js';
 
 // A Senzu bean, drawn small (2.5: no emoji in the interface).
 // A Senzu bean (2.21): Rob's render.
-const BEAN = () => `<img class="sbean" src="${art('pose/senzu.png')}" alt="" aria-hidden="true" width="24" height="24">`;
+const BEAN = () => skinOf(profile()) === 'plain' ? '<span class="pcheck" aria-hidden="true">✓</span>' // 2.36 (review 55): the Plain look shows a check, no Senzu bean
+  : `<img class="sbean" src="${art('pose/senzu.png')}" alt="" aria-hidden="true" width="24" height="24">`;
 
 // Rest days that count each week: the days you don't plan to train (at least 1; 2 with no plan).
 const offDay = d => d.gym + d.vault === 0;
@@ -117,12 +119,12 @@ export function kiGauge(p, all, today) {
       <li><button class="link" data-go="saga">${esc(W('power'))} · ${esc(W('saga'))}</button><b class="num">${pl.toLocaleString('en-US')}</b></li></ul></section>`;
 }
 
-// Shown in a new week until dismissed, if anything was logged last week.
-export function recapCard(p, all, today) {
+// Last week in numbers, and one thing to focus on next. 2.36 (review 55): the numbers show as tiles all week on Stats,
+// and the focus is a Coach note (notes.js) instead of a card waiting for "Got it".
+export function recapData(p, all, today) {
   const [from, to] = lastWeek(today);
-  if (p.coach?.recapSeen === from) return '';
   const n = recapNumbers(all, from, to);
-  if (!n.days) return '';
+  if (!n.days) return null;
   const rows = [], focus = [];
   if (p.kind === 'engine') {
     const reps = n.sessions.reduce((a, s) => a + s.data.sets.reduce((b, set) => b + set.stages.reduce((c, x) => c + x.reps, 0), 0), 0);
@@ -143,7 +145,8 @@ export function recapCard(p, all, today) {
       if (hit < Math.ceil(days.length / 2)) focus.push(`Reach ${target} g of protein on more days. Saved meals in Nutrition make it one tap.`);
     }
     if (goal && n.sessions.length < goal) focus.push(`Fit in ${goal} sessions. Short Easy or Medium days still count.`);
-    if (!focus.length) focus.push(`Strong week. Try one level higher, or beat your ghost by a few reps.`);
+    // 2.36 (review 55): starter workouts have no levels or ghost; their next step is the routine's own rule (2.18).
+    if (!focus.length) focus.push(starterOn(p) ? `Strong week. Reach 12 reps on every move twice in a row, and Goku offers another set.` : `Strong week. Try one level higher, or beat your ghost by a few reps.`);
   } else {
     const scores = n.checkins.map(c => readiness(c.data, sleepTargetFor(p)));
     const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
@@ -164,10 +167,15 @@ export function recapCard(p, all, today) {
     if (fed.length) rows.push(['Average calories', `${Math.round(fed.reduce((a, f) => a + sumN(f.data.items).kcal, 0) / fed.length).toLocaleString('en-US')} on ${fed.length} day${fed.length === 1 ? '' : 's'}`]);
     if (watered.length) rows.push(['Average water', `${volume(watered.reduce((a, f) => a + f.data.water, 0) / watered.length, p)} ${volumeUnit(p)}`]);
   }
-  return `<section class="card recap"><p class="lbl">${esc(W('arc'))} recap · ${prettyDay(from)} – ${prettyDay(to)}</p>
-    <ul class="list">${rows.map(([k, v]) => `<li><span>${esc(k)}</span><b class="num">${esc(v)}</b></li>`).join('')}</ul>
-    <p class="say"><b>Next week's focus:</b> ${esc(focus[0])}</p>
-    <button class="cta2" id="recapDone" data-week="${from}" style="margin-top:10px;width:100%">Got it</button></section>`;
+  return { from, to, rows, focus: focus[0] };
+}
+// The week in tiles (2.36, review 55, from the "Bento Grid Productivity Dashboard" on Dribbble): a big number and its label.
+export function recapCard(p, all, today) {
+  const r = recapData(p, all, today); if (!r) return '';
+  const tile = ([k, v], i) => { const m = String(v).match(/^([\d,.]+)\s*(.*)$/);
+    return `<div class="rtile${i === 0 ? ' first' : ''}"><span class="rk">${esc(k)}</span><b class="num">${esc(m ? m[1] : v)}${m && m[2] ? ` <small>${esc(m[2])}</small>` : ''}</b></div>`; };
+  return `<section class="card recap"><p class="lbl">${esc(W('arc'))} recap · ${prettyDay(r.from)} – ${prettyDay(r.to)}</p>
+    <div class="rtiles">${r.rows.map(tile).join('')}</div></section>`;
 }
 
 export function bindShared(root, p, today) {
@@ -181,8 +189,5 @@ export function bindShared(root, p, today) {
     b.disabled = true;
     if (b.dataset.qwater !== undefined) { await quickWater(p); toast('Glass of water logged'); } else await quickLog(b.dataset.qlog, p);
     window.goku.render();
-  });
-  root.querySelector('#recapDone')?.addEventListener('click', async e => {
-    p.coach = { ...(p.coach || {}), recapSeen: e.target.dataset.week }; await saveProfile(p); window.goku.render();
   });
 }

@@ -44,7 +44,8 @@ function cleanCoach(c) {
   const balls = Array.isArray(c.balls) ? [...new Set(c.balls.filter(n => Number.isInteger(n) && n >= 1 && n <= 7))].sort() : null;
   const wish = ['theme', 'aura', 'title'].includes(c.wish) ? { wish: c.wish } : {};
   const over = DAY.test(c.over9000 || '') ? { over9000: c.over9000 } : {}; // 2.20: the over-9,000 moment, shown once
-  return { asked, ...(feel ? { feel } : {}), ...seen('recapSeen'), ...seen('progSeen'), ...(balls ? { balls } : {}), ...wish, ...over };
+  const daily = DAY.test(c.daily?.day || '') && Number.isInteger(c.daily.n) && c.daily.n >= 0 && c.daily.n <= 20 ? { daily: { day: c.daily.day, n: c.daily.n } } : {}; // 2.36: kept in backups
+  return { asked, ...(feel ? { feel } : {}), ...seen('recapSeen'), ...seen('progSeen'), ...(balls ? { balls } : {}), ...wish, ...over, ...daily };
 }
 function cleanCustom(c) {
   if (!c || typeof c !== 'object') return undefined;

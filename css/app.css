@@ -713,7 +713,7 @@ nav.tabs .center > span:last-child { max-width: 5.5rem; text-align: center; line
 
 /* 2.7 Nutrition: one panel with the three ways to log */
 .qadd { display: flex; gap: 8px; margin-top: 12px; }
-.qadd .cta2 { flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; color: var(--tx); }
+.qadd .cta2 { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; color: var(--tx); } /* 2.36: the three share the width, so Scan never sticks out on a 320-point screen */
 .qadd svg { width: 26px; height: 17px; fill: currentColor; }
 
 /* 2.7 Settings: the accent color lives inside the theme */
@@ -1154,9 +1154,92 @@ input::placeholder, textarea::placeholder { text-align: center; }
 :root[data-skin="weezy"] .card.wish .lbl { color: var(--accent-text, var(--accent)); }
 :root[data-skin="weezy"] .card.wish .card.pick { background: var(--s2); color: var(--tx); }
 :root[data-skin="weezy"] .card.wish .sub { color: var(--tx2); }
-/* The Check-in card takes the theme's colors instead of the scouter's green glass. */
-:root[data-skin="weezy"] .card.scouter { background: var(--s1); color: var(--tx); }
-:root[data-skin="weezy"] .card.scouter .lbl, :root[data-skin="weezy"] .card.scouter h2 { color: var(--tx); }
-:root[data-skin="weezy"] .card.scouter .sub, :root[data-skin="weezy"] .card.scouter .note, :root[data-skin="weezy"] .card.scouter .sm { color: var(--tx2); }
-:root[data-skin="weezy"] .card.scouter .link, :root[data-skin="weezy"] .card.scouter .why { color: var(--accent-text, var(--accent)); }
-:root[data-skin="weezy"] .card.scouter .list li { border-color: var(--line); }
+/* The score card takes the look's own colors instead of the scouter's green glass (2.34 Weezy; 2.36, review 55: every look but
+   Dragon Ball, so Eras and Plain too, including the number, the small bar, the gauge and the Reading tag). */
+:root:not([data-skin="dbz"]) .card.scouter { background: var(--s1); color: var(--tx); }
+:root:not([data-skin="dbz"]) .card.scouter .lbl, :root:not([data-skin="dbz"]) .card.scouter h2 { color: var(--tx); }
+:root:not([data-skin="dbz"]) .card.scouter .sub, :root:not([data-skin="dbz"]) .card.scouter .note, :root:not([data-skin="dbz"]) .card.scouter .sm { color: var(--tx2); }
+:root:not([data-skin="dbz"]) .card.scouter .link, :root:not([data-skin="dbz"]) .card.scouter .why,
+:root:not([data-skin="dbz"]) .card.scouter .scdet > summary b, :root:not([data-skin="dbz"]) .card.scouter .gauge .read b { color: var(--accent-text, var(--accent)); }
+:root:not([data-skin="dbz"]) .card.scouter .list li { border-color: var(--line); }
+:root:not([data-skin="dbz"]) .card.scouter .cta2 { background: var(--accent); color: var(--on-accent, #141414); }
+:root:not([data-skin="dbz"]) .card.scouter .scan { color: var(--accent-text, var(--accent)); border-color: var(--accent-line, var(--accent)); }
+:root:not([data-skin="dbz"]) .card.scouter .minibar { background: var(--s2); }
+:root:not([data-skin="dbz"]) .card.scouter .minibar > i { background: var(--accent); }
+:root:not([data-skin="dbz"]) .card.scouter .gauge .tick { stroke: var(--accent-line, var(--accent)); }
+:root:not([data-skin="dbz"]) .card.scouter .gauge .track { stroke: var(--s2); }
+:root:not([data-skin="dbz"]) .card.scouter .gauge .fill { stroke: var(--accent); }
+:root:not([data-skin="dbz"]) .card.scouter .scdet > summary::before { background: var(--accent-text, var(--accent)); }
+
+/* 2.36 (review 55): on the smallest phones the tab labels shrink a little instead of breaking a word ("Nutritio/n") */
+@media (max-width: 340px) { nav.tabs button { overflow-wrap: normal; font-size: .68rem; } }
+/* 2.36 (review 55): the Plain look's badges and streak saves */
+.pball { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 800; color: var(--tx3); border: 2px dashed var(--line); box-sizing: border-box; flex: none; }
+.pball.lit { background: var(--accent); color: var(--on-accent); border: 2px solid var(--ink, #141414); }
+.pcheck { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 3px; border-radius: 50%; background: var(--ok); color: #fff; font-weight: 900; font-size: 13px; vertical-align: middle; }
+/* 2.36 (review 55): the nutrient tiles are white with a color stripe, so they sit calmly on any theme's panel */
+.macros .mp, .macros .mc, .macros .mf, .macros .mfb { background: #ffffff; border-top-width: 7px; }
+.macros .mp { border-top-color: #8c6cff; } .macros .mc { border-top-color: #19a974; } .macros .mf { border-top-color: #ff7a4d; } .macros .mfb { border-top-color: #9aa3b2; }
+/* 2.36 (review 55): on a computer the Library's groups sit side by side */
+@media (min-width: 1000px) {
+  .libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+  .libgrid > .card { margin-top: 12px !important; }
+}
+/* 2.36 (review 55): tap areas over the body map */
+.bmwrap { position: relative; max-width: 360px; margin: 10px auto 0; }
+.bmwrap .mmap { margin: 0 !important; max-width: none !important; }
+.bmhit { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bmhit rect { fill: transparent; cursor: pointer; }
+.bmhit rect:active { fill: var(--accent); fill-opacity: .25; }
+/* 2.36 (review 55): the weekly recap as tiles */
+.rtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.rtile { border: 2px solid var(--ink, #141414); border-radius: 16px; padding: 10px 12px; background: var(--s1); text-align: left; min-width: 0; }
+.rtile .rk { display: block; font-size: .78rem; font-weight: 700; color: var(--tx2); }
+.rtile b { display: block; font-size: 1.55rem; line-height: 1.15; margin-top: 4px; color: var(--tx); overflow-wrap: anywhere; }
+.rtile b small { font-size: .75rem; font-weight: 700; color: var(--tx2); }
+.rtile.first { background: var(--accent); }
+.rtile.first .rk, .rtile.first b, .rtile.first b small { color: var(--on-accent); }
+/* 2.36 (review 55): Coach notes */
+.notespill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px; border-radius: 999px; border: 2px solid var(--ink, #141414);
+  background: var(--s1); color: var(--tx); font-weight: 800; font-size: .85rem; }
+.notespill .nn { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: .75rem; }
+.list.notes li { display: flex; gap: 10px; align-items: flex-start; }
+.list.notes .ndot { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--accent); }
+/* 2.36 (review 55): Goal − Food = Left under the calorie ring */
+.kmath { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 4px; margin: 6px 0 10px; padding: 8px 6px; border: 2px solid #141414;
+  border-radius: 14px; background: #fff; color: #141414; text-align: center; }
+.kmath span { font-size: .72rem; font-weight: 700; color: #4a5878; }
+.kmath b { display: block; font-size: 1.15rem; color: #141414; }
+.kmath i { font-style: normal; font-weight: 800; font-size: 1.2rem; }
+/* 2.36 (review 55): calories by meal */
+.mealring h2 { margin: 0 0 8px; }
+.mrrow { display: flex; gap: 14px; align-items: center; }
+.mrrow svg { flex: none; }
+.mrrow .list { flex: 1; min-width: 0; }
+.mrt { font-weight: 800; font-size: 22px; fill: var(--tx); }
+.mrs { font-size: 12px; fill: var(--tx2); }
+.mrdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+/* 2.36 (review 55): the calorie slider on a restaurant's menu */
+.kslide { margin: 0 0 10px; padding: 12px; border: 2px solid var(--ink, #141414); border-radius: 16px; background: var(--s1); }
+.kslide .row b { font-size: .9rem; }
+.khist { display: flex; align-items: flex-end; gap: 3px; height: 46px; margin-top: 8px; }
+.khist i { flex: 1; border-radius: 4px 4px 0 0; background: var(--line); }
+.khist i.on { background: var(--accent); }
+.kdual { position: relative; height: 30px; --lo: 0%; --hi: 100%; }
+.kdual::before { content: ''; position: absolute; left: 0; right: 0; top: 13px; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--line) var(--lo), var(--accent) var(--lo), var(--accent) var(--hi), var(--line) var(--hi)); }
+.kdual input { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 30px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.kdual input:focus-visible { outline: none; }
+.kdual input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent); }
+.kdual input::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ink, #141414); cursor: pointer; }
+.kdual input::-moz-range-thumb { pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2.5px solid var(--ink, #141414); cursor: pointer; }
+.kdual input::-webkit-slider-runnable-track { background: none; }
+.kslide .sub { margin: 6px 0 0; font-size: .8rem; }
+/* 2.36 (review 55): Lennon's moves as cards on his Home */
+.kid .kpose.big.kcards-on { width: 150px; height: auto; }
+.kcards { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; margin: 4px -4px 8px; scroll-snap-type: x mandatory; }
+.kcard { flex: 0 0 132px; scroll-snap-align: start; border: 3px solid #141414; border-radius: 18px; background: #fff; padding: 8px; text-align: center; color: #141414; }
+.kcard img { width: 100%; height: 86px; object-fit: contain; background: #fff; border-radius: 10px; }
+.kcard b { display: block; margin-top: 6px; font-size: .95rem; }
+.kcard .kcs { display: block; font-size: 1.25rem; line-height: 1; opacity: .2; }
+.kcard.done { background: #ffd84d; }
+.kcard.done .kcs { opacity: 1; }

@@ -202,6 +202,7 @@ export async function applyBackup(cur, prof, entries, choice) {
       units: rest.units || cur.units, tz: rest.tz || cur.tz, custom: rest.custom, about: rest.about || cur.about, coach: rest.about ? rest.coach || cur.coach : cur.coach,
       avatar: rest.avatar === undefined ? cur.avatar : rest.avatar,
       ...(rest.kid ? { kid: rest.kid } : {}), ...(rest.prizes ? { prizes: rest.prizes } : {}), ...(rest.encore ? { encore: rest.encore } : {}), // 2.33: kid mode and the prize list come back too
+      ...(rest.plan && cur.kind === 'engine' ? { plan: rest.plan } : {}), // 2.36 (review 55): and the starting plan
       // Duels stay as chosen on this phone, and an older backup without a Home layout keeps this one.
       settings: { ...cur.settings, ...Object.fromEntries(Object.entries(rest.settings).filter(([k, v]) => v !== null && k !== 'duel' && !(['homeOrder', 'homeHidden'].includes(k) && !v.length))) } });
     await saveProfile(cur);

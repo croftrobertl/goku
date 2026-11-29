@@ -10,10 +10,17 @@ import { volume, volumeUnit, volumeSteps, length, lengthUnit, lengthStep } from 
 import { fuelRanges } from './fuel.js';
 import { whyBtn } from './why.js';
 import { feelPatterns } from './insights.js';
-import { splitMeal, chainOf, startPortion, loadFoods, myFoods, search, suggestFoods, parseAmount, portionFor, tidyName, portionsOf, defaultPortion, scale, sumN, byBarcode, lookupBarcode, NUTRIENTS, SOURCE_NOTE, fmt, kcalOf, kcalText } from './foods.js';
+import { startPortion, parseAmount, portionFor, tidyName, portionsOf, defaultPortion, scale, sumN, lookupBarcode, NUTRIENTS, SOURCE_NOTE, fmt, kcalOf, kcalText } from './foods.js';
+import { foodsReady, findFoods, matchFoods, barcodeFood, commonFood } from './foodclient.js';
 import { scanBarcode } from './scan.js';
 import { choices, flipChoice, shutChoice, keepFocus, isOpen } from './coach.js';
 import { suppCard, bindSupps, recentSupps, suppNamed } from './supplements.js';
+
+// The person's own foods (from a label) shaped like database foods (moved here from foods.js in 2.36).
+export async function myFoods() {
+  return (await entries('myfood')).map(e => ({ i: 'my:' + e.id, mine: e, name: e.data.name, brand: e.data.brand || '', per: e.data.per, unit: e.data.unit || 'g',
+    portions: `${e.data.serving}|${e.data.servingG}`, upc: e.data.upc || '', src: 'mine', key: (e.data.name + ' ' + (e.data.brand || '')).toLowerCase() }));
+}
 
 export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snacks', 'Snacks']];
 // A small barcode picture, so the scan button is recognizable at a glance.
@@ -165,6 +172,7 @@ export async function nutritionView() {
     <div class="cols"><div>
       <section class="card sum" style="margin-top:12px">
         <div class="ringd">${calRing(tot.kcal || 0, target, day === t ? 'today' : 'on ' + prettyDay(day))}
+        ${mathStrip(tot.kcal || 0, target)}
         <div class="macros">
           <div class="mp"><b class="num">${fmt(tot.p)}</b><span>Protein</span></div>
           <div class="mc"><b class="num">${fmt(tot.c)}</b><span>Carbs</span></div>
@@ -176,6 +184,7 @@ export async function nutritionView() {
         <div class="qadd"><button class="cta2" id="addFood">+ Food</button><button class="cta2" id="addWater">+ Water</button>
           <button class="cta2" id="scanFood">${BARCODE}<span>Scan</span></button></div>
       </section>
+      ${mealRing(items, day === t ? "today's" : null, day)}
       ${MEALS.map(mealCard).join('')}
       ${(() => { const empty = MEALS.filter(([k]) => !items.some(it => (it.meal || 'snacks') === k)).map(m => m[1]);
         return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>`
@@ -256,6 +265,28 @@ function calRing(kcal, target, when = 'today') { // a past day is named (2.8.2)
     <span class="rv"><b class="num">${big}</b><span class="sub">${small}</span><span class="sub">${Math.round(kcal).toLocaleString('en-US')} of ${target.toLocaleString('en-US')}</span></span></span>`;
 }
 
+// Show the math (2.36, review 55, from the accounting "Reconciliation Dashboard" on Dribbble): Goal − Food = Left.
+function mathStrip(kcal, target) {
+  if (!target) return '';
+  const left = target - kcal, n = v => Math.abs(Math.round(v)).toLocaleString('en-US');
+  return `<div class="kmath" role="img" aria-label="Goal ${n(target)} minus food ${n(kcal)} equals ${n(left)} ${left < 0 ? 'over' : 'left'}">
+    <span><b class="num">${n(target)}</b>Goal</span><i>−</i><span><b class="num">${n(kcal)}</b>Food</span><i>=</i><span><b class="num">${n(left)}</b>${left < 0 ? 'Over' : 'Left'}</span></div>`;
+}
+// Where the day's calories came from (2.36, review 55, from the "Spendly" finance dashboard on Dribbble): a ring by meal,
+// once two meals have calories.
+const MEAL_COLOR = { breakfast: '#ff9f43', lunch: '#5ea4ff', dinner: '#8c6cff', snacks: '#19a974' };
+function mealRing(items, whose, day) {
+  const by = MEALS.map(([k, n]) => [k, n, items.filter(it => (it.meal || 'snacks') === k).reduce((a, it) => a + (it.n?.kcal || 0), 0)]).filter(x => x[2] > 0);
+  if (by.length < 2) return '';
+  const tot = by.reduce((a, x) => a + x[2], 0), R = 54, C = 2 * Math.PI * R; let at = 0;
+  const arcs = by.map(([k, , v]) => { const len = C * v / tot, a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${MEAL_COLOR[k]}" stroke-width="22" stroke-dasharray="${Math.max(0, len - 3).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}" transform="rotate(-90 70 70)"/>`; at += len; return a; }).join('');
+  const pcts = by.map(x => Math.round(x[2] / tot * 100)); pcts[pcts.indexOf(Math.max(...pcts))] += 100 - pcts.reduce((a, b) => a + b, 0); // they add up to 100
+  return `<section class="card mealring"><h2>${whose ? `Where ${whose} calories came from` : `Where the calories came from on ${esc(prettyDay(day))}`}</h2>
+    <div class="mrrow"><svg viewBox="0 0 140 140" width="130" height="130" role="img" aria-label="${by.map(([, n], i) => `${n} ${pcts[i]} percent`).join(', ')}">${arcs}
+      <text x="70" y="68" text-anchor="middle" class="mrt">${Math.round(tot).toLocaleString('en-US')}</text><text x="70" y="88" text-anchor="middle" class="mrs">calories</text></svg>
+    <ul class="list">${by.map(([k, n], i) => `<li><span><i class="mrdot" style="background:${MEAL_COLOR[k]}"></i>${n}</span><b class="num">${pcts[i]}%</b></li>`).join('')}</ul></div></section>`;
+}
+
 // Ki charge bar: fills like a power level; the protein one bursts when it reaches the goal.
 // (Calories only fill: going past a calorie target isn't a win.)
 function kiBar(label, value, goal, unit, note, burst) {
@@ -333,7 +364,7 @@ export function addFood(meal, day, opts = {}) {
 function foodSheet(meal, day, { scan = false } = {}) {
   // Scan sits above search so people see it first (review 31).
   const p = profile();
-  let tab = 'recent', q = '', all = null, mine = [], recent = [], meals = [], failed = false, prevDay = [], thisDay = [];
+  let tab = 'recent', q = '', all = false, mine = [], recent = [], meals = [], failed = false, prevDay = [], thisDay = [];
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">Add food</h1><button class="cta2" id="x" data-close>Close</button></div>
     ${day !== today(p) ? `<p class="sub">Adding to ${esc(prettyDay(day))}</p>` : ''}
     <div class="seg meals" role="group" aria-label="Meal">${MEALS.map(([k, n]) => `<button data-meal="${k}" aria-pressed="${k === meal}">${n}</button>`).join('')}</div>
@@ -349,20 +380,25 @@ function foodSheet(meal, day, { scan = false } = {}) {
     <span class="chain">${esc(sub)}</span></span><span class="num">${f.kc ?? ''}</span></button></li>`;
   const firstPortion = f => { const ps = portionsOf(f); return ps[startPortion(f, ps)]; };
   const sub = f => { const po = firstPortion(f); const k = kcalText(scale(f.per, po.g)); f.kc = k == null ? '' : k; return po.label; };
+  let ksl = null, kr = null, listOut = () => ''; // the menu's calorie slider (2.36)
+  const paintSlider = () => { if (!ksl) return; el.querySelectorAll('.khist i').forEach(b => { const i = +b.dataset.bin, a = i * ksl.top / 10, z = (i + 1) * ksl.top / 10; b.classList.toggle('on', z > kr.lo && a <= kr.hi); });
+    const lo = kr.lo / ksl.top * 100, hi = kr.hi / ksl.top * 100, d = el.querySelector('.kdual'); if (d) d.style.setProperty('--lo', lo + '%'), d.style.setProperty('--hi', hi + '%'); };
   let shown = [], amt = { q: '', qty: null, unit: '' }, fkind = 'all'; shutChoice('fd-kind'); shutChoice('fd-sort');
   // Type a whole meal (2.17): each part is matched and shown for checking; nothing is added until Add All.
   let multi = []; const fixed = new Map(); // fixed: a part's food or amount after the user changed it
-  const matchPart = (text, list) => {
+  // 2.36 (review 55): the matches come from the food worker; this only picks and shapes them.
+  const matchPart = (text, { found, plain: plainFirst }) => {
     if (fixed.has(text)) return fixed.get(text);
     // Plain foods first: "toast" means bread, not a restaurant's Texas Toast, unless the part names the restaurant or brand.
-    const a = parseAmount(text), found = search(list, a.q, 40), plainFirst = !chainOf(list, a.q);
+    const a = parseAmount(text);
     const alts = (plainFirst ? [...found.filter(f => !['chain', 'brand'].includes(f.src)), ...found.filter(f => ['chain', 'brand'].includes(f.src))] : found).slice(0, 5), f = alts[0];
     if (!f) return { text, alts: [], n: 0, item: null };
     const ps = portionsOf(f), pi = portionFor(ps, a.unit);
     return { text, alts, n: 0, item: itemFrom(f, a.qty || 1, ps[pi >= 0 ? pi : startPortion(f, ps)], meal) };
   };
-  const drawMulti = parts => {
-    multi = parts.map(t => matchPart(t, [...mine, ...all]));
+  const drawMulti = async (parts, seq) => {
+    const got = await matchFoods(parts, mine); if (seq !== drawn) return;
+    multi = parts.map((t, i) => matchPart(t, got[i]));
     const ok = multi.filter(m => m.item), tot = sumN(ok.map(m => m.item));
     $('#fsugg').innerHTML = '';
     $('#fstat').textContent = ok.length ? `Found ${ok.length} of ${multi.length} foods · ${kcalText(tot) ?? 0} cal. Check each one, then add them together.` : 'None of those matched. Try one food at a time.';
@@ -372,16 +408,20 @@ function foodSheet(meal, day, { scan = false } = {}) {
       : `<li><span><span class="chain" data-raw>“${esc(m.text)}”</span><br><b>No match</b><br><span class="chain">Left out. Search it on its own, or add it from its label.</span></span></li>`).join('')}</ul>
       ${ok.length ? `<button class="cta" id="addAll" style="margin-top:12px">Add ${ok.length === 1 ? 'It' : `All ${ok.length}`} to ${esc(mealName(meal))}</button>` : ''}`;
   };
-  const draw = () => {
+  // 2.36 (review 55): searching happens in the food worker, so typing never waits; an answer for older text is dropped.
+  let drawn = 0;
+  const draw = async () => {
+    const seq = ++drawn;
     $('#tabs').innerHTML = q ? '' : [['recent', 'Recent'], ['mine', 'My foods'], ['meals', 'Meals']].map(([k, n]) => `<button data-ftab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('');
     if (q) {
-      if (!all) { $('#fstat').textContent = failed ? "The food list couldn't load. Check your connection once, then it works offline." : 'Loading the food list…'; if (failed) { failed = false; loadFoods().then(list => { all = list; draw(); }).catch(() => { failed = true; draw(); }); } return; }
+      if (!all) { $('#fstat').textContent = failed ? "The food list couldn't load. Check your connection once, then it works offline." : 'Loading the food list…'; if (failed) { failed = false; foodsReady().then(() => { all = true; draw(); }).catch(() => { failed = true; draw(); }); } return; }
       if (q.length < 2) { $('#fstat').textContent = 'Keep typing…'; $('#fsugg').innerHTML = ''; $('#fres').innerHTML = ''; return; } // one letter matches nearly all 125,000 foods
-      const parts = splitMeal([...mine, ...all], q);
-      if (parts.length > 1) return drawMulti(parts);
-      amt = parseAmount(q);
+      const a2 = parseAmount(q), res = await findFoods(q, a2.q, mine);
+      if (seq !== drawn) return;
+      if (res.parts) return drawMulti(res.parts, seq);
+      amt = a2;
       // Filter chips (2.19, review 12): narrow a long list to basic foods, restaurants, brands or your own foods.
-      const wide = search([...mine, ...all], amt.q, 400), kindOf = f => f.src === 'chain' ? 'rest' : f.src === 'brand' ? 'brand' : f.src === 'mine' ? 'mine' : 'basic';
+      const wide = res.wide, kindOf = f => f.src === 'chain' ? 'rest' : f.src === 'brand' ? 'brand' : f.src === 'mine' ? 'mine' : 'basic';
       const counts = { basic: 0, rest: 0, brand: 0, mine: 0 }; for (const f of wide) counts[kindOf(f)]++;
       if (fkind !== 'all' && !counts[fkind]) fkind = 'all';
       shown = Object.assign((fkind === 'all' ? wide : wide.filter(f => kindOf(f) === fkind)).slice(0, 60), { suggest: wide.suggest });
@@ -389,7 +429,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
       const chips = wide.length > 8 && Object.values(counts).filter(Boolean).length > 1 ? `<div class="fkindsel" data-raw>${choices([['all', 'All'], ['basic', 'Basic foods'], ['rest', 'Restaurants'], ['brand', 'Brands'], ['mine', 'My foods']]
         .filter(([k]) => k === 'all' || counts[k]).map(([k, n]) => [k, k === 'all' ? n : `${n} ${counts[k] >= 400 ? '400+' : counts[k]}`]), { id: 'fd-kind', attr: 'data-fkind', sel: [fkind], label: 'Show' })}</div>` : '';
       // A restaurant's menu can be sorted (2.17): by what fits the calories left today, by protein, or by name.
-      const chain = chainOf([...mine, ...all], amt.q), sortable = chain && shown.filter(f => f.src === 'chain' && f.brand === chain).length > 1;
+      const chain = res.chain, sortable = chain && shown.filter(f => f.src === 'chain' && f.brand === chain).length > 1;
       const eaten = sumN(thisDay), kLeft = p.kind !== 'perf' && p.settings.kcalTarget ? p.settings.kcalTarget - (eaten.kcal || 0) : null;
       const pLeft = p.settings.proteinTarget && p.settings.proteinPer !== 'meal' ? Math.max(0, p.settings.proteinTarget - (eaten.p || 0)) : null;
       if (sortable && chainSort !== 'best') {
@@ -402,14 +442,33 @@ function foodSheet(meal, day, { scan = false } = {}) {
       const sortPills = sortable ? `<div class="fsort" style="margin:0 0 8px" data-raw>${choices([['best', 'Best match'], ...(kLeft != null ? [['fits', "Fits what's left"]] : []), ['protein', 'Most protein'], ['az', 'A–Z']],
         { id: 'fd-sort', attr: 'data-csort', sel: [chainSort === 'fits' && kLeft == null ? 'best' : chainSort], label: `Sort ${chain}'s menu` })}</div>
         ${chainSort === 'fits' && kLeft != null ? `<p class="sub" style="margin:0 0 8px" data-raw>You have ${Math.max(0, Math.round(kLeft)).toLocaleString('en-US')} cal left${pLeft != null ? ` and ${Math.round(pLeft)} g of protein to go` : ''} today. What fits is listed first, most protein on top.</p>` : ''}` : '';
+      // A calorie slider over the menu (2.36, review 55, from the hotel apps' price slider on Dribbble): a small bar chart of
+      // the chain's items by calories, and two handles that narrow the list. It starts at what fits today when there is a target.
+      let slider = '', full = shown; ksl = null;
+      const own2 = sortable ? shown.filter(f => f.src === 'chain' && f.brand === chain) : [];
+      if (own2.length > 3) {
+        const kc = f => scale(f.per, firstPortion(f).g).kcal ?? 0, top = Math.max(100, Math.ceil(Math.max(...own2.map(kc)) / 100) * 100);
+        if (!kr || kr.q !== amt.q) kr = { q: amt.q, lo: 0, hi: kLeft != null && kLeft > 0 ? Math.min(top, Math.ceil(kLeft / 10) * 10) : top };
+        const bins = Array(10).fill(0); for (const f of own2) bins[Math.min(9, Math.floor(kc(f) / top * 10))]++; const most = Math.max(...bins);
+        ksl = { top, bins, most, apply: () => { shown = Object.assign(full.filter(f => !(f.src === 'chain' && f.brand === chain) || (kc(f) >= kr.lo && kc(f) <= kr.hi)), { suggest: full.suggest }); },
+          own: own2.length, name: chain, inRange: () => own2.filter(f => kc(f) >= kr.lo && kc(f) <= kr.hi).length };
+        ksl.apply();
+        slider = `<div class="kslide" data-raw><div class="row"><b>Calories</b><b class="num" id="ksv">${kr.lo.toLocaleString('en-US')} to ${kr.hi.toLocaleString('en-US')}</b></div>
+          <div class="khist" aria-hidden="true">${bins.map((n, i) => `<i data-bin="${i}" style="height:${Math.max(4, n / most * 44)}px"></i>`).join('')}</div>
+          <div class="kdual"><input type="range" id="kLo" min="0" max="${top}" step="10" value="${kr.lo}" aria-label="Fewest calories">
+            <input type="range" id="kHi" min="0" max="${top}" step="10" value="${kr.hi}" aria-label="Most calories"></div>
+          <p class="sub" id="ksn">${ksl.inRange()} of ${own2.length} ${esc(chain)} items</p></div>`;
+      }
       // A spelling fix is only ever offered as a suggestion; what you typed is what's searched.
-      $('#fsugg').innerHTML = [...(shown.suggest ? [[`Did you mean ${shown.suggest}?`, shown.suggest]] : []), ...suggestFoods(amt.q).map(s => [s, s])]
+      $('#fsugg').innerHTML = [...(shown.suggest ? [[`Did you mean ${shown.suggest}?`, shown.suggest]] : []), ...res.sugg.map(s => [s, s])]
         .map(([label, s]) => `<button data-fsugg="${esc(s)}">${esc(label)}</button>`).join('');
       $('#fstat').textContent = shown.length ? `${shown.length >= 60 ? 'Top 60' : shown.length} match${shown.length === 1 ? '' : 'es'}` : `No “${q}” in the food list yet.`;
       const sp = p.modules?.nutrition !== false ? suppNamed(amt.q) : null;
-      $('#fres').innerHTML = chips + sortPills + (sp ? `<ul class="list"><li><button class="itemrow" data-tosupp="${esc(sp.name)}"><span><b>${esc(sp.name)} is a supplement</b><br>
-        <span class="chain">Log it under Supplements</span></span><span class="sub">Open</span></button></li></ul>` : '') + (shown.length ? `<ul class="list">${shown.map((f, i) => row(f, 's:' + i, (f.src === 'brand' ? '' : f.src === 'mine' ? 'My food · ' : '') + sub(f) + (sortable && chainSort !== 'best' && f.src === 'chain' && f.brand === chain ? ` · ${Math.round(scale(f.per, firstPortion(f).g).p ?? 0)} g protein` : ''))).join('')}</ul>`
-        : sp ? '' : '<div class="empty"><p>Try fewer words, or add it from its label below.</p></div>');
+      listOut = () => shown.length ? `<ul class="list">${shown.map((f, i) => row(f, 's:' + i, (f.src === 'brand' ? '' : f.src === 'mine' ? 'My food · ' : '') + sub(f) + (sortable && chainSort !== 'best' && f.src === 'chain' && f.brand === chain ? ` · ${Math.round(scale(f.per, firstPortion(f).g).p ?? 0)} g protein` : ''))).join('')}</ul>`
+        : sp ? '' : '<div class="empty"><p>Try fewer words, or add it from its label below.</p></div>';
+      $('#fres').innerHTML = chips + sortPills + slider + (sp ? `<ul class="list"><li><button class="itemrow" data-tosupp="${esc(sp.name)}"><span><b>${esc(sp.name)} is a supplement</b><br>
+        <span class="chain">Log it under Supplements</span></span><span class="sub">Open</span></button></li></ul>` : '') + `<div id="fresList">${listOut()}</div>`;
+      paintSlider();
       return;
     }
     $('#fstat').textContent = ''; $('#fsugg').innerHTML = '';
@@ -440,7 +499,17 @@ function foodSheet(meal, day, { scan = false } = {}) {
       await addItems(day, [item]); toast(`${item.name} added`); close(); window.goku.render();
     } });
   };
-  el.addEventListener('input', e => { if (e.target.id === 'fq') { q = e.target.value.trim(); fkind = 'all'; /* a new search starts unfiltered */ clearTimeout(el._t); el._t = setTimeout(draw, 120); } });
+  el.addEventListener('input', e => { if (e.target.id === 'fq') { q = e.target.value.trim(); fkind = 'all'; /* a new search starts unfiltered */ clearTimeout(el._t); el._t = setTimeout(draw, 120); }
+    // Dragging a slider handle filters the list in place, so the handle never jumps.
+    if ((e.target.id === 'kLo' || e.target.id === 'kHi') && ksl && kr) {
+      const v = +e.target.value;
+      if (e.target.id === 'kLo') kr.lo = Math.min(v, kr.hi); else kr.hi = Math.max(v, kr.lo);
+      e.target.value = e.target.id === 'kLo' ? kr.lo : kr.hi;
+      ksl.apply(); $('#fresList').innerHTML = listOut();
+      $('#ksv').textContent = `${kr.lo.toLocaleString('en-US')} to ${kr.hi.toLocaleString('en-US')}`; $('#ksn').textContent = `${ksl.inRange()} of ${ksl.own} ${ksl.name} items`;
+      $('#fstat').textContent = `${shown.length >= 60 ? 'Top 60' : shown.length} match${shown.length === 1 ? '' : 'es'}`;
+      paintSlider();
+    } });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
@@ -476,9 +545,8 @@ function foodSheet(meal, day, { scan = false } = {}) {
     if (b.id === 'scan') {
       const codes = await scanBarcode(); if (!codes) return;
       const code = codes.split(',')[0]; // a typed short code arrives with its long form after a comma
-      const list = [...mine, ...(all || await loadFoods().catch(() => []))];
       // The search list first, then the scan-only barcode files (2.11).
-      let f = byBarcode(list, codes);
+      let f = await barcodeFood(codes, mine).catch(() => null);
       if (!f) { $('#fstat').textContent = 'Looking up the barcode…'; f = await lookupBarcode(codes); $('#fstat').textContent = ''; }
       if (f && f !== 'offline') return serving(f, { meal, onDone: async item => { await addItems(day, [item]); close(); window.goku.render(); } });
       if (await ask(f === 'offline' ? 'Needs internet this once' : 'Not in the food list yet',
@@ -490,7 +558,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
   Promise.all([myFoods(), recentItems(p), entries('meal'), readDay(p, addDays(day, -1)), readDay(p, day)]).then(([m, r, ml, y, td]) => {
     mine = m; recent = r; meals = ml; prevDay = y.food.items || []; thisDay = td.food.items || []; draw(); });
   if (scan) el.querySelector('#scan').click(); // Scan on the Nutrition panel goes straight to the camera
-  loadFoods().then(list => { all = list; if (q) draw(); }).catch(() => { failed = true; draw(); });
+  foodsReady().then(() => { all = true; if (q) draw(); }).catch(() => { failed = true; draw(); });
   draw();
   setTimeout(() => $('#fq')?.focus(), 50);
 }
@@ -733,7 +801,7 @@ export async function quickWater(p = profile()) {
 
 // One-tap log (2.3): adds one first serving of an everyday food to the meal for now.
 export async function quickLog(name, p = profile()) {
-  const f = (await loadFoods()).find(x => x.src === 'common' && x.name === name);
+  const f = await commonFood(name).catch(() => null);
   if (!f) { toast("That food isn't in the list. Try Add food."); return null; }
   const po = portionsOf(f)[0]; // the everyday list puts its friendly serving first
   await addItems(today(p), [itemFrom(f, 1, po, nowMeal())]);

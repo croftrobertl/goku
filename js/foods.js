@@ -1,6 +1,6 @@
 // The offline food database (data/foods.json, built by tools/build-foods.py from USDA
-// FoodData Central) plus the person's own foods. Loaded once, searched in memory.
-import { entries } from './state.js';
+// FoodData Central). Loaded once, searched in memory. 2.36 (review 55): this module imports nothing from the page,
+// so the food worker (foodworker.js) loads and searches the list out of sight; the person's own foods are in nutrition.js.
 import { vocabulary, exactFirst, complete, words } from './fuzzy.js';
 
 const K = ['kcal', 'p', 'c', 'f', 'fib', 'sug', 'na', 'sat'];
@@ -15,9 +15,11 @@ const toFood = (a, i) => ({ i, name: tidyName(a[0], a[12]), brand: a[1], per: Ob
 let db = null, loading = null;
 export function loadFoods() {
   if (db) return Promise.resolve(db);
-  const get = path => fetch(path).then(r => { if (!r.ok) throw new Error('food list'); return r.json(); });
+  // Addresses from this file's own place (2.36), so they are right on the page and in the food worker (which lives in js/).
+  const get = path => fetch(new URL('../' + path, import.meta.url)).then(r => { if (!r.ok) throw new Error('food list'); return r.json(); });
   // Restaurant items (2.8, data/restaurants.json) carry the chain's own page and date as a[14] and a[15].
-  return loading ||= Promise.all([get('data/foods.json'), get('data/everyday.json').catch(() => []), get('data/restaurants.json').catch(() => [])]).then(([j, every, chains]) => {
+  return loading ||= Promise.all([get('data/foods.json'), get('data/everyday.json').catch(() => []), get('data/restaurants.json').catch(() => []), get('data/foodvocab.json').catch(() => null)]).then(([j, every, chains, words]) => {
+    setVocab(words);
     // The everyday list ends with the USDA foods it copies (2.8.2), hidden so "Banana" shows once.
     const hide = new Set(every.find(x => !Array.isArray(x))?.hide || []);
     every = every.filter(Array.isArray);
@@ -68,15 +70,12 @@ export function scale(per, grams) {
 }
 export const sumN = items => Object.fromEntries(K.map(k => [k, Math.round(items.reduce((a, it) => a + (it.n?.[k] || 0), 0) * 10) / 10]));
 
-// The person's own foods (from a label) shaped like database foods.
-export async function myFoods() {
-  return (await entries('myfood')).map(e => ({ i: 'my:' + e.id, mine: e, name: e.data.name, brand: e.data.brand || '', per: e.data.per, unit: e.data.unit || 'g',
-    portions: `${e.data.serving}|${e.data.servingG}`, upc: e.data.upc || '', src: 'mine', key: (e.data.name + ' ' + (e.data.brand || '')).toLowerCase() }));
-}
 
 // Ranked search: every word must match; whole words, name starts and plain generic foods rank first.
 let vocab = null;
 export const foodVocab = () => vocab ||= vocabulary((db || []).map(f => f.key));
+// 2.36 (review 55): the spelling list is built ahead of time (tools/build-vocab.mjs → data/foodvocab.json); built here only if that file is missing.
+export const setVocab = pairs => { if (Array.isArray(pairs) && pairs.length) vocab = new Map(pairs); };
 // Completions that actually lead somewhere: each suggested phrase must match at least one food.
 // Words seen only once or twice are mostly cut-off label text ("gelat", "gela"), so they're never offered (2.8.2).
 export const suggestFoods = q => !db ? [] : complete(foodVocab(), q, 40).filter(s => { const ws = s.split(' '); return foodVocab().get(ws.at(-1)) >= 3 && db.some(f => ws.every(w => f.key.includes(w))); }).slice(0, 5);

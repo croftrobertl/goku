@@ -1,0 +1,232 @@
+{
+ "batch": "2026-11-ui-55",
+ "title": "Master Roshi Test",
+ "bigPreviews": true,
+ "items": [
+  {
+   "id": "lennon-first",
+   "area": "Safety",
+   "title": "Lennon's First Setup Breaks His Home Screen",
+   "why": "If Lennon is the first profile on a new phone or tablet, setup finishes on \"This Screen Hit a Problem\". It stays broken until the app is closed and opened again. I walked through the real setup screens to get this picture. His kid-mode data is only added when a profile is opened, and the first setup skips that step.",
+   "now": [{ "img": "lennon-crash.png", "caption": "Right after setup (real)" }, { "img": "lennon-ok.png", "caption": "What he should see" }],
+   "options": [
+    { "id": "fix", "label": "Fix it", "desc": "Run the same one-time setup steps right after setup as when a profile opens.", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "kid-gaps",
+   "area": "Safety",
+   "title": "Kid Mode: Four Gaps",
+   "why": "Lennon can set his own grown-up code if nobody set a passcode, and Alice's grown-up code can be set by whoever taps first. Grown-up mode also never locks again. One tap erases Lennon's prize, and a fast double tap gives him two Dragon Balls.",
+   "now": [{ "img": "kids-card.png", "caption": "Traced in the code" }],
+   "options": [
+    { "id": "all", "label": "Fix all four", "desc": "A grown-up sets the code during the kid's setup. Grown-up mode locks again when the phone sleeps, like the passcode does. Starting over asks first. Finish can only count once.", "rec": true },
+    { "id": "codes", "label": "Fix the codes and the lock only", "desc": "Leave the prize reset and the double tap as they are." },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "encore",
+   "area": "Safety",
+   "title": "Alice Can Lose Her Encore Prize",
+   "why": "At seven bracelets, the encore prize and the wish are on the same card. If she makes the wish first, the card disappears and the encore can never be claimed.",
+   "now": [{ "img": "encore-card.png", "caption": "Traced in the code" }],
+   "options": [
+    { "id": "keep", "label": "Keep the prize claimable", "desc": "The prize stays on the card after the wish until she claims it.", "rec": true },
+    { "id": "order", "label": "Prize first, then the wish", "desc": "The wish buttons appear only after she claims her prize." },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "data",
+   "area": "Fixes",
+   "title": "Saving and Syncing: Eight Quiet Fixes",
+   "why": "None of these show an error. The two serious ones can lose a change made on another phone, or skip records from the cloud for good. They matter most now that the family shares profiles across phones.",
+   "now": [{ "img": "data-card.png", "caption": "Traced in the code" }],
+   "options": [
+    { "id": "all", "label": "Fix all eight", "desc": "Test with two browsers syncing through the local test server.", "rec": true },
+    { "id": "serious", "label": "Fix the two serious ones", "desc": "" },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "small-phone",
+   "area": "Fixes",
+   "title": "The Smallest iPhones: Nutrition Slides Sideways",
+   "why": "At 320 points wide (iPhone SE first generation, or Display Zoom on a mini), Scan sticks out 10 points past the Nutrition panel. The page slides sideways and the tab bar labels get cut off. The word Nutrition also breaks in the middle when it is the selected tab.",
+   "now": [{ "img": "se-scan-now.png", "caption": "Now: labels cut off" }],
+   "options": [
+    { "id": "fit", "label": "Make the row fit", "desc": "The three buttons share the width, and the tab labels shrink a little on the smallest screens. Nothing changes on bigger phones.", "img": "se-scan-after.png", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "speed",
+   "area": "Fixes",
+   "title": "Nutrition Freezes for a Moment",
+   "why": "The first time Nutrition opens, the phone reads all 124,874 foods and can't be tapped while it does. The first search waits again. On an older phone that adds up to about 5 seconds. The list also holds about 90 MB of memory, which makes iOS more likely to close Goku in the background.",
+   "now": [{ "img": "speed-card.png", "caption": "Measured in Chrome" }],
+   "options": [
+    { "id": "worker", "label": "Search in the background", "desc": "The food list loads and searches out of sight, so the screen never freezes. Build the spelling list ahead of time instead of on the phone.", "rec": true },
+    { "id": "ahead", "label": "Only build the spelling list ahead of time", "desc": "Smaller change. Cuts the search wait, not the first load." },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "plain",
+   "area": "Look and Feel",
+   "title": "The Plain Look Still Shows Dragon Ball Pictures",
+   "why": "Plain promises \"plain words, no theme\". Its words are plain, but its badges are still Dragon Balls and its streak still shows Senzu beans.",
+   "now": [{ "img": "plain-now.png", "caption": "Now: badges are Dragon Balls" }],
+   "options": [
+    { "id": "numbers", "label": "Numbered badges and check marks", "desc": "Filled circles with the badge number; empty ones dashed. A green check for each streak save.", "img": "plain-after.png", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "score",
+   "area": "Look and Feel",
+   "title": "The Score Card Stays Dragon Ball Green",
+   "why": "In Alice's Eras look and Erica's Weezy look, the score card keeps the dark green scouter colors. It is the only card that ignores their theme.",
+   "now": [{ "img": "alice-score.png", "caption": "Alice: green on pink" }, { "img": "erica-score-now.png", "caption": "Erica: green on gold" }],
+   "options": [
+    { "id": "theme", "label": "Use each look's colors", "desc": "The Dragon Ball look keeps its green scouter. The others use their own card and accent colors.", "img": "erica-score-after.png", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "erica-words",
+   "area": "Look and Feel",
+   "title": "Erica's Weekly Tip Mentions Things She Doesn't Have",
+   "why": "After a strong week, Stats tells Erica to \"try one level higher, or beat your ghost\". Her routine has no levels and no ghost.",
+   "now": [{ "img": "erica-focus-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "plan", "label": "Match the tip to her plan", "desc": "Starter routines get their own next step, which is the routine's own rule.", "img": "erica-focus-after.png", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "macros",
+   "area": "Look and Feel",
+   "title": "Nutrient Tiles Clash With the Panel Color",
+   "why": "The four tiles under the calorie ring are always purple, green, salmon and white, whatever the theme. On orange, yellow and gold panels they fight the panel.",
+   "now": [{ "img": "macros-now.png", "caption": "Now (Kame House)" }],
+   "options": [
+    { "id": "dots", "label": "White tiles, a color dot", "desc": "Calmer. The color stays as a small dot by each name.", "img": "macros-b.png", "rec": true },
+    { "id": "stripe", "label": "White tiles, a color stripe", "desc": "", "img": "macros-a.png" },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "desk-lib",
+   "area": "Look and Feel",
+   "title": "Desktop Library: One Narrow Column",
+   "why": "On a computer screen the Library is one thin column with wide empty sides.",
+   "now": [{ "img": "desk-lib-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "grid", "label": "Groups side by side", "desc": "Each group becomes a card in a grid. Phones are unchanged.", "img": "desk-lib-after.png", "rec": true },
+    { "id": "leave", "label": "Leave it", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-math",
+   "area": "Ideas From Dribbble",
+   "title": "Show the Math",
+   "why": "From the accounting pages (\"Reconciliation Dashboard\"): a one-line sum shows how the balance was worked out. Here it shows how \"1,675 left\" is reached.",
+   "now": [{ "img": "i8-math-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "yes", "label": "Add it", "desc": "Goal − Food = Left, under the ring. Only when there is a calorie target.", "img": "i8-math-after.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-donut",
+   "area": "Ideas From Dribbble",
+   "title": "Where Today's Calories Came From",
+   "why": "From the finance pages (\"Spendly – Finance Dashboard\"): spending split by category in one ring. Here the day is split by meal.",
+   "now": [{ "img": "i2-donut-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "yes", "label": "Add it", "desc": "A small ring card under the panel, once two meals are logged.", "img": "i2-donut-after.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-slider",
+   "area": "Ideas From Dribbble",
+   "title": "A Calorie Slider on Restaurant Menus",
+   "why": "From the hotel booking pages (\"Hotel Booking Mobile App Concept\"): a price slider over a small bar chart of what is available. Here it filters a chain's menu by calories.",
+   "now": [{ "img": "i3-slider-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "yes", "label": "Add it", "desc": "Only when the search names a restaurant. Starts at what fits today, if there is a target.", "img": "i3-slider-after.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "The \"Fits what is left\" sort already does part of this." }
+   ]
+  },
+  {
+   "id": "i-tiles",
+   "area": "Ideas From Dribbble",
+   "title": "The Week in Tiles",
+   "why": "From the mobile dashboard pages (\"Bento Grid Productivity Dashboard\"): big numbers in a grid of tiles instead of a list. Here it is the weekly recap.",
+   "now": [{ "img": "i1-tiles-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "yes", "label": "Use tiles", "desc": "Same six numbers, easier to read at a glance.", "img": "i1-tiles-after.png", "rec": true },
+    { "id": "no", "label": "Keep the list", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-notes",
+   "area": "Ideas From Dribbble",
+   "title": "Coach Notes in One Place",
+   "why": "From the WordPress admin pages (\"But what about the pile of notices?\", \"Every notice in one place\"): notices wait in one list instead of piling onto every screen. Today Goku's one-time cards (new Dragon Balls, the weekly recap, the center-button tip) sit on top of the screen until tapped away.",
+   "now": [{ "img": "i7-notes-now.png", "caption": "Now: cards wait on top" }],
+   "options": [
+    { "id": "yes", "label": "Add Coach notes", "desc": "A small count in the top corner; tap it for the list. Big moments like the wish still show on the screen.", "img": "i7-notes-sheet.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-body",
+   "area": "Ideas From Dribbble",
+   "title": "Tap the Body Map",
+   "why": "From the health pages (\"Bodymap: health analysis dashboard\"): pick a body part, see what helps it. Here, tap a muscle group to see when it was trained and the moves that work it.",
+   "now": [{ "img": "i5-body-now.png", "caption": "Now: the map only shows" }],
+   "options": [
+    { "id": "yes", "label": "Make it tappable", "desc": "Moves come from the Library and the family's equipment.", "img": "i5-body-after.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-kid",
+   "area": "Ideas From Dribbble",
+   "title": "Lennon's Moves as Cards",
+   "why": "From the kids' design app on the mobile pages (\"3D Modeling Mobile App for Kids\"): big picture cards for each step. Here, today's five moves show before he starts, and turn gold with a star as he finishes them.",
+   "now": [{ "img": "i6-kid-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "yes", "label": "Add the cards", "desc": "Goku gets a little smaller to make room. Nothing else on his screen changes.", "img": "i6-kid-after.png", "rec": true },
+    { "id": "no", "label": "Not now", "desc": "" }
+   ]
+  },
+  {
+   "id": "i-plan",
+   "area": "Ideas From Dribbble",
+   "title": "Plan Ahead on the Calendar",
+   "why": "From the calendar pages (\"Mobile Shift Schedule App: Days Off\"): staff tap days on a calendar to plan them. Here, tap the next days to plan workout days and rest days.",
+   "now": [{ "img": "i4-plan-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "no", "label": "Not now", "desc": "My pick: it adds a mode to a screen you kept simple, and Week already plans Alice's days.", "rec": true },
+    { "id": "yes", "label": "Add it", "desc": "See and Plan switch on the History calendar.", "img": "i4-plan-after.png" }
+   ]
+  },
+  {
+   "id": "audit2",
+   "area": "Audit of the Audit",
+   "title": "Audit of the Audit",
+   "why": "What I covered: Rob, Erica (Weezy), Alice (Eras), Lennon (kid mode), the Plain look, all 10 themes, light and dark, and the smallest phone, a normal phone and desktop. Below is what I corrected, what I could not prove, and what I did not cover.",
+   "now": [{ "img": "audit2-card.png", "caption": "The second look" }],
+   "options": [
+    { "id": "ok", "label": "Understood", "desc": "", "rec": true },
+    { "id": "recheck", "label": "Re-check something", "desc": "Type what in the notes." }
+   ]
+  }
+ ]
+}

@@ -74,6 +74,13 @@ export async function loadProfiles() {
 
 export const profile = () => S.profiles.find(p => p.id === S.current) || null;
 
+// 2.36 (review 55): passcode changes and tries stay on this phone and never sync, so they save without counting as an
+// edit. Stamping them as edits made an unlock refuse, then overwrite, a newer change from another phone.
+export async function saveLock(p) {
+  await db.put('profiles', p);
+  const i = S.profiles.findIndex(x => x.id === p.id);
+  if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
+}
 export async function saveProfile(p) {
   p.updatedAt = Date.now();
   await db.put('profiles', p);

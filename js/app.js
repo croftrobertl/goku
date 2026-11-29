@@ -69,15 +69,6 @@ async function kiMenu(p, action, scr) {
     const it = items[+b.dataset.i]; if (!it) return; close(); await it[2]();
   });
 }
-function showKiHint() {
-  const c = document.getElementById('cta'); if (!c || document.querySelector('.kihint')) return;
-  const tip = document.createElement('div'); tip.className = 'kihint'; tip.setAttribute('role', 'status');
-  tip.textContent = 'The center button has quick actions: train, food, water and more';
-  document.body.append(tip);
-  // Shown once (2.5): it counts as seen right away and fades after about 4 seconds.
-  db.setMeta('kiHint', true);
-  setTimeout(() => { tip.classList.add('out'); setTimeout(() => tip.remove(), 400); }, 4000);
-}
 
 // Tab icons: simple outline drawings in the panel style.
 // Full-color Dragon Ball icons (2.21, reviews 20-21): renders Rob picked, one 120 px PNG each in img/ic.
@@ -112,7 +103,9 @@ import { addRoutine } from './routine.js';
 import { skillsView } from './skills.js';
 import { nutritionView, forgetHistory, resetNutritionDay, poweredUp, addFood, nowMeal, quickWater, openNutritionDay } from './nutrition.js';
 import { logActivity } from './activity.js';
-import { loadFoods, foodVocab } from './foods.js';
+import { foodsReady } from './foodclient.js';
+import { notesFrom, notesPill, openNotes } from './notes.js';
+const lastNotes = {};
 import { streakSeen, toggleKi } from './homecards.js';
 import { setHomeView, homeView } from './homelayout.js';
 import { startSync } from './sync.js';
@@ -141,7 +134,7 @@ function warmFoods() {
   if (warmed || !p || !p.modules || p.modules.nutrition === false) return;
   warmed = true;
   const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
-  idle(() => loadFoods().then(() => idle(() => foodVocab())).catch(() => { warmed = false; }));
+  idle(() => foodsReady().catch(() => { warmed = false; })); // 2.36: loaded in the food worker, so it never freezes the screen
 }
 
 // A save or screen that fails out of sight says so (2.15), at most once every few seconds.
@@ -206,6 +199,9 @@ async function drawNow() {
   catch (e) { console.error(e); view = { failed: true, html: `<section class="card" style="margin-top:24px"><h1>This screen hit a problem</h1>
     <p class="sub">${esc(e?.message || e)}</p><p class="note">Your data is untouched. Other screens still work, and Settings can export a backup.</p>
     ${tab === 'settings' ? '' : '<button class="cta" id="errSettings" style="margin-top:12px">Open Settings</button>'}</section>` }; }
+  // Coach notes (2.36, review 55): Home works them out; other tabs show the last count until Home is drawn again.
+  if (view.notes) lastNotes[p.id] = view.notes;
+  const notes = notesFrom(p, { ...(lastNotes[p.id] || {}), tipSeen: !!(await db.getMeta('kiHint')) });
   const fk = focusKey();
   const age = backupAgeDays(p);
   const stale = age === null ? Date.now() - p.createdAt > 7 * 86400000 : age >= 7;
@@ -217,7 +213,7 @@ async function drawNow() {
     <header class="top">
       ${kid ? `<span class="chip"><span class="aura">${avatarHTML(p, 36)}</span><span class="chipname"><span class="cn">${esc(p.name.trim().split(/\s+/)[0])}</span></span></span>` : `<button class="chip" id="switch" aria-label="Profile: ${esc(p.name)}. ${S.profiles.length > 1 ? 'Switch or add a profile' : 'Add a profile'}">
         <span class="aura${charged ? ' charged' : ''} ${stage}" title="${esc(stageName)}${charged ? ' · protein goal reached today' : ''}">${form ? auraSVG(form, 36) : ''}${avatarHTML(p, 36)}</span><span class="chipname"><span class="cn">${esc(p.name.trim().split(/\s+/)[0])}</span>${p.coach?.wish === 'title' ? `<small class="wtitle">${esc(W('master'))}</small>` : ''}</span><span class="sub" aria-hidden="true">${GLY.swap}</span></button>`}
-      <div class="meta"><div>${prettyDay(today())}</div>${stale && !kid ? `<button class="badge" id="bk">${age === null ? 'Not backed up' : `Backup: ${age} days ago`}</button>` : ''}</div>
+      <div class="meta">${notes.length && !kid ? notesPill(notes) : `<div>${prettyDay(today())}</div>`}${stale && !kid ? `<button class="badge" id="bk">${age === null ? 'Not backed up' : `Backup: ${age} days ago`}</button>` : ''}</div>
     </header>
     <main id="main">${view.html}${view.cta && !view.ctaShown ? `<button class="cta pagecta" id="pageCta">${esc(view.cta[0])}</button>` : ''}</main>`;
   // Gentle Motion (2.20, review 10): a short fade when the tab changes, never on a redraw of the same tab.
@@ -229,6 +225,7 @@ async function drawNow() {
   if (view.failed && $('#errSettings')) $('#errSettings').onclick = () => { openSettingsGroup('backup'); go('settings'); };
   drawnDay = today();
   if ($('#kidBack')) $('#kidBack').onclick = () => { backToKid(p); render(); };
+  if ($('#notes')) $('#notes').onclick = () => openNotes(p, notes);
   if (kid) { $('#dock').innerHTML = ''; if (fk) document.querySelector(fk)?.focus({ preventScroll: true }); return; }
   // The page's own action at the bottom (2.8.2): Quick add stays a menu, so Save and Add are on the page too.
   if (view.cta && !view.ctaShown) $('#pageCta').onclick = () => view.cta[1]();
@@ -250,9 +247,15 @@ async function drawNow() {
       ${more.length ? `<button class="tb more-btn" data-tab="you" ${inMore || tab === 'you' ? 'aria-current="page"' : ''} aria-label="You: ${esc(more.map(m => m[1]).join(', '))}">${ICON.you}<span>You</span></button>` : ''}</nav></div>`;
   // The center button, "Quick add" since 2.8.1 (it was labelled with the first action), opens the Ki menu (2.3): this screen's action first, then quick logs.
   $('#cta').onclick = () => kiMenu(p, action, scr);
-  if (!(await db.getMeta('kiHint'))) showKiHint();
   if (fk) { const el = document.querySelector(fk); // Chi-Chi 2: a control that is now disabled hands focus to a neighbour in its row
     (el?.disabled ? el.parentElement.querySelector('button:not([disabled])') : el)?.focus({ preventScroll: true }); }
+}
+
+// One-time additions, each added once to profiles made before it: 2.29 the family's equipment; 2.30 Erica's routine;
+// 2.32 Lennon's kid mode; 2.33 the kids' prize list; 2.34 Erica's look and Lennon's red. 2.36 (review 55): also run right
+// after first-time setup, which used to skip them (a first Lennon profile opened on a broken Home).
+async function prepare(p) {
+  if ([addFamilyGear(p), addRoutine(p), ensureKid(p), ensurePrizes(p), ensureLook(p), ensureRed(p)].some(Boolean)) await saveProfile(p);
 }
 
 async function open(id) {
@@ -265,7 +268,9 @@ async function open(id) {
     const ok = await showLock(p, { onSwitch: chooseProfile });
     if (!ok) return;
   }
-  if ([addFamilyGear(p), addRoutine(p), ensureKid(p), ensurePrizes(p), ensureLook(p), ensureRed(p)].some(Boolean)) await saveProfile(p); // 2.29: the family's equipment; 2.30: Erica's routine; 2.33: the kids' prize list. Each added once to profiles made before it
+  await prepare(p);
+  // 2.36 (review 55): a kid profile made before this, with no passcode, gets its grown-up code now, not from the kid later.
+  if (kidOn(p) && !p.lock.pin) { $('#app').innerHTML = ''; $('#dock').innerHTML = ''; await showLock(p, { mode: 'create', noLater: true }); }
   await render();
   if (p.kind === 'engine') engine.resumeRun();
 }
@@ -373,8 +378,8 @@ function watchBack() {
     const top = [...document.querySelectorAll('.overlay')].pop();
     if (top && top.id !== 'runner') {
       // Setup's own Back goes one step back (2.8.2), so first-time setup doesn't close and lose its answers.
-      const x = top.querySelector('[data-goback]') || top.querySelector('[data-close]');
-      if (x) { history.pushState({ goku: 'guard' }, ''); x.click(); return; }
+      const x = top.querySelector('[data-goback]') || top.querySelector('[data-close]') || top.querySelector('#kStop, #kYay');
+      if (x || top.id === 'kidrun') { history.pushState({ goku: 'guard' }, ''); x?.click(); return; } // 2.36: Back in Lennon's workout stops it like his Stop button, and never closes the app
     }
     if (document.getElementById('runner')) {
       history.pushState({ goku: 'guard' }, '');
@@ -405,6 +410,7 @@ async function boot() {
     const p = await onboard();
     db.requestPersist();
     S.current = p.id;
+    await prepare(p);
     await render();
   } else {
     db.requestPersist();
@@ -415,6 +421,7 @@ async function boot() {
   // Relock covers the screen instead of redrawing it, so nothing typed is lost.
   watchRelock(() => {
     const p = profile();
+    if (p && kidOn(p) && grownUp(p)) { backToKid(p); render(); } // 2.36: grown-up mode ends when the phone sleeps, like the passcode
     if (p && !goku.busy && !isUnlocked(p)) showLock(p, { onSwitch: chooseProfile });
   });
 }

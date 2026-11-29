@@ -114,10 +114,10 @@ export const ART_FILES = [...Object.values(ART).flatMap(([n]) => [`img/moves/${n
 // The muscle map (2.5): the drawing is loaded once into a hidden <symbol>, and every map on screen
 // is a <use> of it. Each muscle's fill reads --m-<region>, so a map's colors are just CSS variables.
 const VIEW = '0 0 406.99026 354.43411';
-let ready = null;
+let ready = null, svgInner = '';
 export const musclesReady = () => ready ||= fetch('img/muscles.svg').then(r => { if (!r.ok) throw new Error(); return r.text(); }).then(t => {
+  const inner = svgInner = t.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
   if (document.getElementById('musbody')) return true;
-  const inner = t.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
   document.body.insertAdjacentHTML('beforeend', `<svg id="musdefs" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="musbody" viewBox="${VIEW}">${inner}</symbol></svg>`);
   return true;
 }).catch(e => { ready = null; throw e; });
@@ -165,7 +165,7 @@ export function bodyMapCard({ days, week }) {
   const wk = Object.fromEntries(Object.entries(week).map(([r, n]) => [r, n >= 10 ? 'var(--mus-main)' : n >= 5 ? 'var(--mus-also)' : 'var(--mus-faint)']));
   const names = l => l.map(r => REGIONS[r]).join(', ') || 'none yet';
   const fresh = Object.keys(REGIONS).filter(r => r !== 'neck' && !(r in days));
-  const map = (v, label) => bodyMap(v, { label }) || '<p class="sub">The body map loads once you’re online.</p>';
+  const map = (v, label) => { const m = bodyMap(v, { label }); return m ? `<div class="bmwrap">${m}${hitLayer()}</div>` : '<p class="sub">The body map loads once you’re online.</p>'; };
   return `<section class="card bodymap"><div class="row"><p class="lbl" style="margin:0">Body map</p>
       <div class="seg mini" role="group" aria-label="Body map view"><button data-bm="rec" aria-pressed="true">Recovery</button><button data-bm="week" aria-pressed="false">This week</button></div></div>
     <div class="bm-rec">${map(rec, `Worked today: ${names(Object.keys(days).filter(r => days[r] === 0))}. Rested 3 days or more: ${names(fresh)}.`)}
@@ -173,10 +173,28 @@ export function bodyMapCard({ days, week }) {
     <div class="bm-week" hidden>${map(wk, `This week: ${names(Object.keys(week))}.`)}
       <p class="mkey sub" aria-hidden="true"><i style="background:var(--mus-main)"></i>10+ sets <i style="background:var(--mus-also)"></i>5–9 <i style="background:var(--mus-faint)"></i>1–4 <i style="background:#d8d3cb"></i>none</p>
       ${fresh.length ? `<p class="sub">Not trained in 7 days: ${esc(names(fresh))}.</p>` : ''}</div>
-    <p class="note">From your circuits and other training. Supporting muscles count as half a set. If something still feels sore, swap or skip it.</p></section>`;
+    <p class="note">Tap a muscle to see the moves that work it. From your circuits and other training. Supporting muscles count as half a set. If something still feels sore, swap or skip it.</p></section>`;
 }
-export function bindBodyMap(root) {
+// Tap areas for the body map (2.36, review 55, from the "Bodymap" health dashboard on Dribbble): each muscle's outline box,
+// measured once from a hidden copy of the drawing. Small areas sit on top, so a tap on the abs isn't the chest.
+let boxes = null;
+function regionBoxes() {
+  if (boxes || !svgInner) return boxes || [];
+  const host = document.createElement('div');
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;width:407px;height:355px;visibility:hidden';
+  host.innerHTML = `<svg viewBox="${VIEW}" width="407" height="355">${svgInner}</svg>`;
+  document.body.append(host);
+  boxes = [...host.querySelectorAll('.m')].map(el => { const r = [...el.classList].find(c => c.startsWith('m-'))?.slice(2), b = el.getBBox(); return { r, x: b.x, y: b.y, w: b.width, h: b.height }; })
+    .filter(b => b.r && REGIONS[b.r] && b.r !== 'neck' && b.w > 0).sort((a, b) => b.w * b.h - a.w * a.h);
+  host.remove();
+  return boxes;
+}
+const hitLayer = () => { const bx = regionBoxes(); return bx.length ? `<svg class="bmhit" viewBox="${VIEW}" aria-hidden="true">${bx.map(b => `<rect data-region="${b.r}" x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}"/>`).join('')}</svg>` : ''; };
+
+export function bindBodyMap(root, onRegion = null) {
   root.querySelector('.bodymap')?.addEventListener('click', e => {
+    const hit = e.target.closest('[data-region]');
+    if (hit && onRegion) return onRegion(hit.dataset.region);
     const b = e.target.closest('[data-bm]'); if (!b) return;
     const card = b.closest('.bodymap');
     card.querySelectorAll('[data-bm]').forEach(x => x.setAttribute('aria-pressed', x === b));

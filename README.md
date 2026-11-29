@@ -330,6 +330,15 @@ used to dictate.
 - *Scouter link:* an Apple Shortcut exports sleep and workouts from the Health app to a text file;
   Settings → Import from Health reads it (Settings shows the steps). Importing the same file twice
   adds nothing. **The shortcut recipe hasn't been run on a real iPhone yet.**
+- *2.36.0 (review 55, a Master Roshi test of every profile and look):* Food search runs in a background
+  worker (`js/foodworker.js`, `js/foodclient.js`), so Nutrition never freezes; the spelling list is built
+  ahead of time (`node tools/build-vocab.mjs` → `data/foodvocab.json`; run it after rebuilding any food
+  list). Kid mode: a grown-up sets the passcode during the kid's setup, grown-up mode ends when the tablet
+  sleeps, starting the seven over asks first, and Finish counts once. Alice's encore stays claimable after
+  the wish. Sync: passcode saves no longer count as edits, a failed write is fetched again, and an open
+  screen keeps synced changes. Ideas from Dribbble: Goal − Food = Left, calories by meal, a calorie slider
+  on restaurant menus, the weekly recap as tiles, Coach notes (one-time news in one list), a tappable body
+  map, and Lennon's moves as cards.
 
 **Avatars.** Pick a fighter (an original inked emblem in a Dragon Ball character's colors with a
 kanji that fits them, labeled with their name; drawn for Goku, not copied from official artwork; a fighter is only
@@ -689,6 +698,10 @@ data/everyday.json     160 everyday foods (built by tools/build-everyday.py)
 js/nutrition.js        the Nutrition tab, adding foods, meals, labels, symptoms
 js/scan.js             barcode scanner
 data/foods.json        124,697 foods (built by tools/build-foods.py)
+data/foodvocab.json    food search spelling list (tools/build-vocab.mjs)
+js/foodworker.js       loads and searches the food list out of sight (2.36)
+js/foodclient.js       asks the food worker, or searches on the page if a worker can't start
+js/notes.js            Coach notes
 data/restaurants.json  465 restaurant items from 18 chains (tools/build-restaurants.py, tools/src/restaurants.json)
 vendor/zxing.min.js    ZXing barcode reader (Apache-2.0, see ZXING-LICENSE.txt)
 tools/figures.html     dev page: every exercise's two drawings (open at 127.0.0.1)

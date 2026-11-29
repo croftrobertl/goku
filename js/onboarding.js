@@ -346,7 +346,10 @@ export function onboard({ cancellable = false } = {}) {
       } else p.settings.weekPlan = d.week;
       close();
       await saveProfile(p);
-      await showLock(p, { mode: 'create' });
+      // 2.36 (review 55): a kid's codes are set by a grown-up here, during setup, so the kid never gets to make them up later.
+      if (d.who === 'lennon') { p.lock.remember = 90; await saveProfile(p); } // review 45: the tablet remembers it for 90 days
+      await showLock(p, { mode: 'create', noLater: d.who === 'lennon' });
+      if (d.who === 'alice') await showLock(p, { mode: 'create', grown: true });
       resolve(p);
     });
     draw();

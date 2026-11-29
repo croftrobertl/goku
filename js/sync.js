@@ -158,6 +158,7 @@ async function run(pid) {
     link.error = e instanceof SyncError ? e.message : 'Sync stopped: ' + (e.message || 'unknown problem');
     if (e.status === 401) link.token = ''; // signed out elsewhere (password reset): sign in again
   }
+  if (!(await getLink(pid))) return; // 2.36 (review 55): signed out while this ran; don't write the link back
   await setLink(pid, link);
   dispatchEvent(new CustomEvent('goku-sync', { detail: { pid, error: link.error, lastAt: link.lastAt } })); // for a status line on screen
 }
@@ -167,16 +168,29 @@ async function apply(pid, keys, link, pull) {
   applying = true; let n = 0;
   try {
     for (const x of pull) {
-      link.since = Math.max(link.since, x.seq);
-      const o = await K.open(keys, x.blob).catch(() => null); if (!o || typeof o.id !== 'string') continue;
+      n += await applyOne(pid, keys, link, x);
+      link.since = Math.max(link.since, x.seq); // 2.36 (review 55): only after the record is written, so a failed write is fetched again
+    }
+  } finally { applying = false; }
+  return n;
+}
+async function applyOne(pid, keys, link, x) {
+  let n = 0;
+  {
+      const o = await K.open(keys, x.blob).catch(() => null); if (!o || typeof o.id !== 'string') return 0;
       if (o.id === PROFILE_ID) {
         const p = S.profiles.find(q => q.id === pid);
-        if (p && (o.updatedAt || 0) > (p.updatedAt || 0)) {
-          const next = { ...p, ...o.profile, id: pid, lock: p.lock, updatedAt: o.updatedAt };
-          await db.put('profiles', next); S.profiles[S.profiles.indexOf(p)] = next;
-          link.profileHash = await hashOf(shareable(next)); n++;
+        // 2.36 (review 55): the other phone's copy also wins when nothing shared changed here since the last agreement,
+        // whatever the timestamps say. The profile is updated in place, so a screen left open keeps the new copy, and
+        // a pending time zone change the other phone cancelled is cancelled here too.
+        const untouched = p && await hashOf(shareable(p)) === link.profileHash;
+        if (p && o.profile && (untouched || (o.updatedAt || 0) > (p.updatedAt || 0))) {
+          for (const k of ['tzNext']) if (!(k in o.profile)) delete p[k]; // optional fields a phone removes; others are kept so an older app can't drop newer data
+          Object.assign(p, o.profile, { id: pid, updatedAt: Math.max(o.updatedAt || 0, p.updatedAt || 0) });
+          await db.put('profiles', p);
+          link.profileHash = await hashOf(shareable(p)); n++;
         }
-        continue;
+        return n;
       }
       const mine = await db.get('entries', o.id);
       if (o.deleted) {
@@ -187,8 +201,7 @@ async function apply(pid, keys, link, pull) {
         link.known[o.id] = o.updatedAt; n++;
       } else if (mine.updatedAt === o.updatedAt) link.known[o.id] = o.updatedAt;
       // a newer copy here stays, and goes up on the next run
-    }
-  } finally { applying = false; }
+  }
   return n;
 }
 

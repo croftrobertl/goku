@@ -78,6 +78,8 @@ const star = (x, y, r) => {
 };
 // Dragon Balls (2.21): Rob's renders, glossy orange with red stars, or frosted grey until gathered.
 export function ballSVG(stars, lit, px = 40) {
+  // 2.36 (review 55): the Plain look shows numbered badges, no Dragon Balls.
+  if (skinOf(profile()) === 'plain') return `<span class="pball${lit ? ' lit' : ''}" aria-hidden="true" style="width:${px}px;height:${px}px;font-size:${Math.round(px * .42)}px">${stars}</span>`;
   return `<img class="gball ${lit ? 'lit' : ''}" src="${art(`balls/${lit ? 'lit' : 'dim'}-${stars}.png`)}" alt="" aria-hidden="true" width="${px}" height="${px}">`;
 }
 
@@ -132,7 +134,8 @@ function encoreHTML(p) {
 }
 const recentClaim = p => encoreOn(p) && p.encore.claimed && Date.now() - p.encore.claimed.at < 14 * 86400000;
 export function wishCard(p, list) {
-  if (p.coach?.wish && recentClaim(p)) return `<section class="card wish">${hasArt(profile()) ? `<img class="shenron" src="${art('pose/shenron.png')}" alt="" width="240" height="240">` : ''}${encoreHTML(p)}</section>`;
+  // 2.36 (review 55): after the wish, an unclaimed encore stays on the card until she claims it (it used to disappear for good).
+  if (p.coach?.wish && (recentClaim(p) || (encoreOn(p) && !p.encore.claimed))) return `<section class="card wish">${hasArt(profile()) ? `<img class="shenron" src="${art('pose/shenron.png')}" alt="" width="240" height="240">` : ''}${encoreHTML(p)}</section>`;
   if (p.coach?.wish || list.filter(m => m.earned).length < 7) return '';
   // Shenron rises (2.21, Rob's render) in the Dragon Ball skin; other skins keep the row of charms.
   // The Eras look (2.28): the finale snake rises from the seven bracelets.

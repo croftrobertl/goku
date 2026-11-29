@@ -10,14 +10,14 @@ import { musclesReady } from './muscles.js';
 import { coachCard, bindCoach, ageOf, choices } from './coach.js';
 import { fuelCard, timingCard, fuelNowCard } from './fuel.js';
 import { loggedEntries } from './insights.js';
-import { streakCard, recapCard, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
+import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
 import { trendCard } from './trend.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
 import { homeLayout, bindRows } from './homelayout.js';
 import { duelCard } from './duel.js';
 import { skillSummary, skillList } from './skills.js';
-import { milestones, ballsCard, newBallsCard, bindBalls, wishCard, bindWish } from './milestones.js';
+import { milestones, ballsCard, bindBalls, wishCard, bindWish } from './milestones.js';
 import { whyBtn } from './why.js';
 import { perfCompareCard, feelGrid, PERF_Q } from './compare.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
@@ -91,6 +91,7 @@ export async function home() {
   // My Goals beside Today's Progress on a desktop-wide screen (2.20); the phone has it on You.
   const goalsSide = matchMedia('(min-width: 900px)').matches ? await (await import('./settings.js')).goalsCard(p) : '';
   return {
+    notes: { balls: milestones(p, all, t, skills), recap: recapData(p, all, t) }, // 2.36: for Coach notes
     cta: c ? ['Log a session', () => logSession()] : ['Check in · 30 s', () => openCheckin(t)], ctaShown: !c, // the scouter has its own Check in button
     html: homeLayout(p, [
       ['ready', scouterCard(p, all, t, { title: `Today's ${w('scouter').toLowerCase()}`, extra: c ? `<div class="scread">
@@ -101,7 +102,7 @@ export async function home() {
       ['risk', riskCard(p, all, t)],
       ['restday', restCard(p, all, t)],
       ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { at: planned.at ?? null, minutes: planned.gym + planned.vault, lastEnd: Math.max(0, ...todays.map(s => s.ts)) }) : ''],
-      ['balls', `${newBallsCard(p, milestones(p, all, t, skills))}`],
+      ['balls', ''], // 2.36 (review 55): new Dragon Balls are a Coach note now (notes.js)
       ['wish', wishCard(p, milestones(p, all, t, skills))],
       ['recap', `${recapCard(p, all, t)}`],
       ['coach', coachHTML],
@@ -161,8 +162,10 @@ export async function home() {
 }
 
 // ---------- Check-in (any of the last 14 days) ----------
-let checkinDay = null;
-export const openCheckin = day => { checkinDay = day; window.goku.go('checkin'); };
+// 2.36 (review 55): a picked day belongs to one profile on one day. Opening Check-in later, or as someone else, starts on today
+// (it used to reopen an old day and overwrite it).
+let checkinDay = null, checkinFor = '';
+export const openCheckin = day => { checkinDay = day; checkinFor = profile().id + '|' + today(); window.goku.go('checkin'); };
 
 // The body map (2.31, review 43): the Library's OpenStax drawing, front and back, with a ring to tap on each area.
 // Without the drawing (offline before it was ever loaded) the list below still works.
@@ -184,7 +187,7 @@ const bodyMap = async sel => {
 export async function checkinView() {
   const p = profile();
   const t = today();
-  if (!checkinDay || checkinDay > t) checkinDay = t;
+  if (!checkinDay || checkinDay > t || checkinFor !== p.id + '|' + t) { checkinDay = t; checkinFor = p.id + '|' + t; }
   const day = checkinDay;
   const id = p.id + ':checkin:' + day;
   const existing = (await db.get('entries', id))?.data;

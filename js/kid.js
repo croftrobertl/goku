@@ -8,7 +8,7 @@
 import { profile, saveProfile, today } from './state.js';
 import { art } from './skins.js';
 import { artOf } from './muscles.js';
-import { overlay, esc, beep, unlockAudio } from './ui.js';
+import { overlay, esc, beep, unlockAudio, ask } from './ui.js';
 import { showLock } from './lock.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
 import { prizesOf, prizeName, editPrizes } from './rewards.js';
@@ -68,7 +68,7 @@ const SAFE = '<p class="ksafe sub">A grown-up should be nearby. If anything hurt
 export function kidHome(p) {
   const k = p.kid;
   return { html: `<div class="kid">${k.balls >= 7 ? wishHTML(p)
-    : `<img class="kpose big" src="${art('pose/letstrain.png')}" alt="" width="240" height="240">
+    : `<img class="kpose big kcards-on" src="${art('pose/letstrain.png')}" alt="" width="240" height="240">${moveCards(p)}
     <button class="cta kgo" id="kidGo">Let's train!</button>${row7(k.balls)}`}
     <p class="kgrown"><button class="link" id="kidGrown">Grown-ups</button></p></div>`,
   bind: root => {
@@ -76,6 +76,15 @@ export function kidHome(p) {
     root.querySelector('#kidAgain')?.addEventListener('click', () => collectAgain(p));
     root.querySelector('#kidGrown').addEventListener('click', () => grownUps(p));
   } };
+}
+
+// Today's moves as big picture cards (2.36, review 55, from the kids' design app on Dribbble). After today's workout they
+// turn gold, each with a star.
+function moveCards(p) {
+  const done = (p.kid.days || []).includes(today(p));
+  const one = steps(p).slice(0, 5);
+  return `<div class="kcards" role="list" aria-label="${done ? "Today's moves, all done" : "Today's moves"}">${one.map(s => { const a = s.id && artOf(s.id);
+    return `<div class="kcard${done ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
 }
 
 function wishHTML(p) {
@@ -87,7 +96,12 @@ function wishHTML(p) {
     <button class="cta kgo" id="kidAgain">Collect them again</button>`;
 }
 
+// 2.36 (review 55): starting over asks first, so one tap can't erase the wish before a grown-up has seen it.
 async function collectAgain(p) {
+  const prize = prizeText(p, p.kid.prize);
+  const go = await ask('Start a new set of seven?', prize ? `Your wish, ${esc(prize)}, goes away. Did a grown-up see it?` : 'Your seven Dragon Balls go away, and you start again.',
+    [{ label: 'Yes, start again', value: 'yes' }]);
+  if (go !== 'yes') return;
   p.kid = { ...p.kid, balls: 0, prize: null };
   await saveProfile(p); window.goku.render();
 }
@@ -140,8 +154,10 @@ async function kidRun(p) {
     count++; beep(660, 60);
     if (count >= s.reps) star(); else { const r = inner.querySelector('#kTap'); r.textContent = count; r.setAttribute('aria-label', `Count one. ${count} of ${s.reps} so far`); }
   }
+  let finished = false; // 2.36 (review 55): a fast double tap on Finish counts once
   async function next() {
     if (i + 1 < list.length) { i++; count = 0; phase = 'move'; draw(); say(p, line(list[i])); return; }
+    if (finished) return; finished = true;
     p.kid = { ...p.kid, balls: Math.min(7, p.kid.balls + 1), days: [...(p.kid.days || []), today(p)].slice(-200) };
     await saveProfile(p); phase = 'ball'; beep(880, 180, 3); draw();
   }

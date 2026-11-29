@@ -1,6 +1,6 @@
 // Passcode lock screen. Lock-screen only (data itself is not encrypted).
 import { setSkin, skinOf } from './skins.js';
-import { S, saveProfile } from './state.js';
+import { S, saveLock } from './state.js';
 import { hashPin, checkPin } from './crypto.js';
 import { overlay, esc, ask, setAccent, setTheme, announce } from './ui.js';
 import { avatarHTML } from './avatar.js';
@@ -61,7 +61,7 @@ export function showLock(p, { mode, onSwitch, cancellable = false, noLater = fal
 
     function draw() {
       const t = {
-        create: [L.needsNewPin ? 'Set a new passcode' : mode === 'create' && L.pin ? 'Choose a new passcode' : 'Create a passcode', `Choose 6 digits for ${p.name}.`],
+        create: [L.needsNewPin ? 'Set a new passcode' : mode === 'create' && L.pin ? 'Choose a new passcode' : 'Create a passcode', p.who === 'lennon' ? `Grown-up: choose 6 digits that ${p.name} doesn't know.` : `Choose 6 digits for ${p.name}.`],
         confirm: ['Confirm passcode', 'Enter the same 6 digits again.'],
         unlock: [p.name, verifying ? 'Enter your passcode to confirm' : 'Enter your passcode'],
       }[m];
@@ -84,24 +84,24 @@ export function showLock(p, { mode, onSwitch, cancellable = false, noLater = fal
         if (entry !== first) { m = 'create'; entry = first = ''; draw(); msg("Those didn't match. Start again."); return; }
         const wasReset = L.needsNewPin && L.resetBy ? { by: L.resetBy, at: L.resetAt } : null;
         L.pin = await hashPin(entry);
-        if (grown) { L.fails = 0; await saveProfile(p); return end(true); }
+        if (grown) { L.fails = 0; await saveLock(p); return end(true); }
         L.needsNewPin = false; delete L.resetBy; delete L.resetAt; delete L.noPin;
         await unlocked();
         if (wasReset) await ask('Your passcode was reset', `It was reset on ${esc(new Date(wasReset.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }))} from ${esc(wasReset.by)}'s profile. Your data is untouched.`, []);
         return;
       }
-      if (await checkPin(entry, L.pin)) { if (verifying || grown) { L.fails = 0; await saveProfile(p); return end(true); } return unlocked(); }
+      if (await checkPin(entry, L.pin)) { if (verifying || grown) { L.fails = 0; await saveLock(p); return end(true); } return unlocked(); }
       L.fails = (L.fails || 0) + 1; entry = ''; draw();
       if (L.fails >= MAX_TRIES) { L.fails = 0; L.waitUntil = Date.now() + WAIT_MS; msg('Too many tries. Wait 30 s.'); }
       else msg(`Wrong passcode. ${MAX_TRIES - L.fails} tries before a 30-second wait.`);
-      await saveProfile(p);
+      await saveLock(p);
     }
 
     async function unlocked() {
       L.fails = 0;
       L.until = L.remember === 0 ? 0 : Date.now() + L.remember * DAY;
       sessionUnlocked.add(p.id);
-      await saveProfile(p);
+      await saveLock(p);
       end(true);
     }
 
@@ -121,7 +121,7 @@ export function showLock(p, { mode, onSwitch, cancellable = false, noLater = fal
       else if (b.dataset.open) { flipChoice(b.dataset.open); draw(); el.querySelector(`[data-open="${b.dataset.open}"]`)?.focus(); }
       else if (b.dataset.rem) { L.remember = +b.dataset.rem; shutChoice('rem-lock'); draw(); el.querySelector('[data-open="rem-lock"]')?.focus(); }
       else if (b.id === 'cancel') end(false);
-      else if (b.id === 'later') { L.noPin = true; sessionUnlocked.add(p.id); saveProfile(p).then(() => end(true)); }
+      else if (b.id === 'later') { L.noPin = true; sessionUnlocked.add(p.id); saveLock(p).then(() => end(true)); }
       else if (b.id === 'sw') { end(false); onSwitch?.(); }
       // No reset from inside the app: anyone holding the phone could use one to approve their own prizes.
       else if (b.id === 'forgot' && grown) msg('Ask the grown-up who set it. It can\'t be reset in the app, so the approved prizes stay as they are.');
