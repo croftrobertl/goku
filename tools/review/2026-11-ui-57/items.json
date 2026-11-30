@@ -1,0 +1,171 @@
+{
+ "batch": "2026-11-ui-57",
+ "title": "The Half-Ball Drawings",
+ "bigPreviews": true,
+ "items": [
+  {
+   "id": "dome-balance",
+   "area": "Half-ball drawings",
+   "title": "Dome Balance",
+   "why": "Each drawing shows the start on the left and the finish on the right. In the app, they're split into two pictures.\n\nThe first try copied the weighted vest from the style drawing, so I asked again and said shirtless with no vest. The second try is a front view: he steps up, then stands on the dome.\n\nLennon's kid mode uses this drawing too.",
+   "options": [
+    {
+     "id": "v2",
+     "label": "Use the second try",
+     "desc": "Shirtless, front view.",
+     "img": "dome-balance.png",
+     "rec": true
+    },
+    {
+     "id": "v1",
+     "label": "Use the first try",
+     "desc": "He wears the weighted vest.",
+     "img": "dome-balance-v1.png"
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-step-up",
+   "area": "Half-ball drawings",
+   "title": "Dome Step-Up",
+   "why": "He stands facing the dome with one foot lifted, then stands on top with both feet.",
+   "options": [
+    {
+     "id": "j1",
+     "label": "Use this drawing",
+     "desc": "",
+     "img": "dome-step-up.png",
+     "rec": true
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-walk-over",
+   "area": "Half-ball drawings",
+   "title": "Dome Walk-Over",
+   "why": "Side view. He puts the near foot on the dome, then crosses over with the far foot reaching down to the floor.",
+   "options": [
+    {
+     "id": "j1",
+     "label": "Use this drawing",
+     "desc": "",
+     "img": "dome-walk-over.png",
+     "rec": true
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-kneel",
+   "area": "Half-ball drawings",
+   "title": "Kneeling Dome Balance",
+   "why": "The first try missed the brief: his hands are on the dome and his toes are up in both poses. I asked again from your first account. In the new one his toes touch the floor in the start and lift in the finish, and his hands stay in front of his chest.",
+   "options": [
+    {
+     "id": "v2",
+     "label": "Use the new drawing",
+     "desc": "Toes down, then toes up.",
+     "img": "dome-kneel-v2.png",
+     "rec": true
+    },
+    {
+     "id": "v1",
+     "label": "Use the first try",
+     "desc": "Hands on the dome, toes up in both.",
+     "img": "dome-kneel.png"
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-plank",
+   "area": "Half-ball drawings",
+   "title": "Feet-Up Plank",
+   "why": "Side view. He starts on his hands and knees with his feet on the dome, then holds a forearm plank.",
+   "options": [
+    {
+     "id": "j1",
+     "label": "Use this drawing",
+     "desc": "",
+     "img": "dome-plank.png",
+     "rec": true
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-toe-tap",
+   "area": "Half-ball drawings",
+   "title": "Dome Toe Taps",
+   "why": "The first two tries showed the same foot on the dome in both poses, so they didn't show a switch. The third try is a front view, and the feet switch: right toes on the dome, then left.",
+   "options": [
+    {
+     "id": "v3",
+     "label": "Use the third try",
+     "desc": "Front view, the feet switch.",
+     "img": "dome-toe-tap.png",
+     "rec": true
+    },
+    {
+     "id": "v2",
+     "label": "Use the second try",
+     "desc": "The same pose twice.",
+     "img": "dome-toe-tap-v2.png"
+    },
+    {
+     "id": "v1",
+     "label": "Use the first try",
+     "desc": "The same pose twice.",
+     "img": "dome-toe-tap-v1.png"
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  },
+  {
+   "id": "dome-lunge",
+   "area": "Half-ball drawings",
+   "title": "Dome Split Lunge",
+   "why": "Side view. He stands with his front foot on the dome, then lowers into a lunge with his back knee near the floor.",
+   "options": [
+    {
+     "id": "j1",
+     "label": "Use this drawing",
+     "desc": "",
+     "img": "dome-lunge.png",
+     "rec": true
+    },
+    {
+     "id": "again",
+     "label": "Ask ChatGPT again",
+     "desc": "Type what to fix in the notes."
+    }
+   ]
+  }
+ ]
+}

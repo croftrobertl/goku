@@ -334,7 +334,7 @@ export function onboard({ cancellable = false } = {}) {
       Object.assign(p, { who: d.who, avatar: d.avatar, units: d.units, tz: d.tz, about: d.about, coach: d.coach });
       // The skin, and its theme when it has one (Encore → Pastel tour); a color picked in setup stays.
       p.settings.skin = d.skin;
-      if (FAMILY_GEAR[d.who]) p.settings.familyGear = true; // already in this profile's answers (2.29)
+      if (FAMILY_GEAR[d.who]) p.settings.familyGear = p.settings.familyGear2 = true; // already in this profile's answers (2.29, 2.37)
       if (d.who === 'erica') p.settings.routine = true; // set up with it, so it never switches over later (2.30)
       const theme = SKINS[d.skin].theme;
       if (theme) { p.settings.theme = theme; if (!d.accent) p.accent = THEMES[theme].accent; }

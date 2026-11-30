@@ -1,0 +1,110 @@
+{
+ "batch": "2026-11-ui-56",
+ "title": "The Half Balance Ball",
+ "bigPreviews": true,
+ "items": [
+  {
+   "id": "intro",
+   "area": "About",
+   "title": "What's on This Page",
+   "why": "Your Lifepro half balance ball joins the family's equipment for Rob, Erica, Alice and Lennon. This page covers its name and picture, seven exercises with their sources, a safety note, the drawings, and what Lennon gets in kid mode.\n\nYou were right that Lennon should get it. It's used with body weight, and it's hard to misuse, break or get hurt on. I checked the rest of his equipment the same way, and that's near the end.\n\nNothing is built yet. The pictures are the real app with the new parts added in memory only.",
+   "options": [{ "id": "ok", "label": "Got it", "desc": "", "rec": true }]
+  },
+  {
+   "id": "gear",
+   "area": "Equipment",
+   "title": "Name and Picture",
+   "why": "The half ball goes in the \"For home\" list in setup and Settings, after the bench. The picture is a new drawing in the same style as the others.\n\nThe label on yours only says Lifepro, so I can't tell which model it is. Goku doesn't need the model.",
+   "now": [{ "img": "eq-now.png", "caption": "Now" }],
+   "options": [
+    { "id": "half", "label": "Call it \"Half balance ball\"", "desc": "Under it: \"A half ball with a flat base that you stand, kneel or lean on.\"", "img": "eq-new.png", "rec": true },
+    { "id": "trainer", "label": "Call it \"Balance trainer (half ball)\"", "desc": "Same picture and line under it." }
+   ]
+  },
+  {
+   "id": "moves",
+   "area": "Exercises",
+   "title": "Seven Half-Ball Exercises",
+   "why": "All seven use the dome side up and body weight only. Six come from ACE's \"7 Basic BOSU Balance Exercises\" (Oct. 9, 2026), and the feet-up plank comes from ACE's Exercise Library (Decline Plank). The wording is rewritten in Goku's plain style.\n\n1. Dome balance: stand on the dome and hold. Beginner.\n2. Dome step-up: step up and down. Beginner.\n3. Dome walk-over: walk up and over the dome. Beginner.\n4. Kneeling dome balance: shins on the dome, then hold. Beginner.\n5. Feet-up plank: feet on the dome, elbows on the floor. Beginner.\n6. Dome toe taps: tap the top with one foot, then the other, moving around the dome. Intermediate.\n7. Dome split lunge: front foot on the dome. Intermediate.\n\nEach one has easier and harder versions, such as \"holding a wall\" or \"knees down\".",
+   "now": [{ "img": "how-dome-balance.png", "caption": "The \"?\" sheet before drawings. The empty space is where the drawings and muscle map go." }],
+   "options": [
+    { "id": "all7", "label": "Add all seven", "desc": "", "img": "how-dome-walk-over.png", "rec": true },
+    { "id": "changes", "label": "Needs changes", "desc": "Type which ones to drop or change." }
+   ]
+  },
+  {
+   "id": "note",
+   "area": "Safety",
+   "title": "A Safety Note",
+   "why": "Each half-ball exercise would show one short note, like the vest and ankle-weight notes do.",
+   "options": [
+    { "id": "add", "label": "Add the note", "desc": "\"Safety: Have steady balance on the floor before using the dome (ACE). Check with a doctor first after surgery or with back problems such as a herniated disc. If your balance is unsteady, have someone next to you (MD Anderson). Keep the dome side up; the flat side up is harder.\"", "rec": true },
+    { "id": "short", "label": "A shorter note", "desc": "\"Safety: Start next to a wall or chair, dome side up. Check with a doctor first after surgery or with back problems (MD Anderson).\"" },
+    { "id": "none", "label": "No note", "desc": "" }
+   ]
+  },
+  {
+   "id": "drawings",
+   "area": "Drawings",
+   "title": "Drawings",
+   "why": "Goku has no drawings for these seven exercises. The sliders, ankle weights and vest got theirs from ChatGPT using a brief I wrote, and you picked the best version of each.",
+   "options": [
+    { "id": "brief", "label": "Write the ChatGPT brief", "desc": "A start and a finish for each of the seven exercises, so 14 pictures, in the same style as the others. The exercises go out after you pick the drawings.", "rec": true },
+    { "id": "now", "label": "Ship without drawings first", "desc": "The exercises go out now with steps and a muscle map. The drawings are added later." }
+   ]
+  },
+  {
+   "id": "lennon-dome",
+   "area": "Lennon",
+   "title": "Lennon's Half-Ball Move",
+   "why": "Kid mode has five moves: push-ups, curl-ups, squats, a plank and star jumps. One round takes about 10 minutes. A half-ball move would be the sixth, with a short line asking a grown-up to stay nearby.",
+   "now": [{ "img": "kid-now.png", "caption": "Kid mode now" }],
+   "options": [
+    { "id": "walkover", "label": "Add dome walk-overs, 8 times", "desc": "\"Walk up and over the dome 8 times.\" He taps the circle after each one, like his other moves. It's ACE's beginner exercise, and it gets him moving.", "rec": true },
+    { "id": "balance", "label": "Add dome balance, 20 seconds", "desc": "\"Stand on the dome and hold for 20 seconds.\" It uses the same timer as his plank." },
+    { "id": "swap", "label": "Swap star jumps for dome toe taps", "desc": "Kid mode stays at five moves." }
+   ]
+  },
+  {
+   "id": "lennon-sliders",
+   "area": "Lennon",
+   "title": "Lennon and the Sliders",
+   "why": "The sliders pass your test too. They're used with body weight and can't break. They're already on his list, but kid mode doesn't use them.\n\nThe floor moves are the safe ones for him. Standing on sliders, like in a slider lunge, can slip on your tile floor.",
+   "options": [
+    { "id": "climber", "label": "Add slider mountain climbers", "desc": "A seventh move, 8 times, done with his hands on the floor. Goku already has its drawing. A round takes a little longer.", "rec": true },
+    { "id": "swap", "label": "Swap curl-ups for slider mountain climbers", "desc": "The round stays the same length." },
+    { "id": "out", "label": "Keep sliders out of kid mode", "desc": "" }
+   ]
+  },
+  {
+   "id": "lennon-rest",
+   "area": "Lennon",
+   "title": "The Rest of the Equipment",
+   "why": "I checked everything else against your test: used with body weight, and hard to misuse, break or get hurt with.\n\n- Dumbbells and kettlebell: no, by your own rule.\n- Medicine balls: no. They can be dropped on a foot, and Goku's one medicine ball exercise is a ball slam.\n- Ab wheel: no. It's easy to roll out too far and strain the back or drop onto the chin.\n- Ankle weights: no. They add weight, and Harvard Health warns against wearing them to walk or run around.\n- Weighted vest: no. Goku already says there's no guidance for under-18s.",
+   "options": [
+    { "id": "out", "label": "Keep these out of kid mode", "desc": "", "rec": true },
+    { "id": "changes", "label": "Needs changes", "desc": "Type which ones to add." }
+   ]
+  },
+  {
+   "id": "phones",
+   "area": "Equipment",
+   "title": "Phones Already Set Up",
+   "why": "Rob, Erica, Alice and Lennon already have profiles. Last time, the new equipment was added to each one automatically, once.",
+   "options": [
+    { "id": "auto", "label": "Add it automatically", "desc": "It's added once to all four. If someone later removes it in Settings, it stays removed.", "rec": true },
+    { "id": "manual", "label": "Each person picks it in Settings", "desc": "" }
+   ]
+  },
+  {
+   "id": "publish",
+   "area": "Release",
+   "title": "When to Publish",
+   "why": "Once it's built and tested, I send iRob one note with the half ball, its exercises and the drawings, as you picked.",
+   "options": [
+    { "id": "after", "label": "Publish when the drawings are in", "desc": "", "rec": true },
+    { "id": "now", "label": "Publish the text first", "desc": "The drawings follow in a second update." }
+   ]
+  }
+ ]
+}

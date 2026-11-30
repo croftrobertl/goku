@@ -22,23 +22,28 @@ export const GEAR_ART={
  wheel:r(2,28,22,8,N,4)+r(40,28,22,8,N,4)+r(22,26,20,12,G)+r(23,8,18,48,Y,8)+p('M29 14V50M35 14V50'),
  slider:`<ellipse cx="22" cy="38" rx="18" ry="11" fill="${N}" ${S}/><ellipse cx="22" cy="35" rx="18" ry="11" fill="${Y}" ${S}/><ellipse cx="42" cy="28" rx="18" ry="11" fill="${N}" ${S}/><ellipse cx="42" cy="25" rx="18" ry="11" fill="${Y}" ${S}/>`,
  ankle:p('M26 4V34Q26 44 34 46L54 50Q58 58 52 58H18Q14 58 14 50V4','#f0c9a4')+r(9,28,22,15,B,5)+p('M16 28V43M24 28V43'),
+ dome:p('M9 42 C9 22 20 12 32 12 C44 12 55 22 55 42 Z',N)+'<path d="M18 26 Q32 20 46 26 M13 34 Q32 28 51 34" fill="none" stroke="#fff" stroke-width="2" opacity=".35"/>'+r(4,41,56,9,G,4),
  vest:p('M18 6 26 8Q32 20 38 8L46 6 52 24 48 28V56H16V28L12 24Z',N)+p('M32 18V56')+r(19,32,9,8,G)+r(36,32,9,8,G)+r(19,44,9,8,G)+r(36,44,9,8,G)+r(14,26,36,4,R,1),
 };
 export const gearPic=k=>GEAR_ART[k]?`<svg class="gpic" viewBox="0 0 64 64" aria-hidden="true">${GEAR_ART[k]}</svg>`:'';
-export const GEAR_WHY={db:'Short hand weights, one for each hand',kb:'A heavy ball with a handle on top',bb:'A long bar with plates on both ends',bench:'Something sturdy to sit, lie or step on',band:'A stretchy strap you pull against',bar:'An overhead bar to hang from and pull up on',trx:'Straps with handles that hang from a door or beam',ball:'A weighted ball to hold or throw',machine:'Gym machines with a seat and a stack of weights',cable:'A handle on a cable, pulled against weights',cardio:'Treadmill, bike, rower or elliptical',sled:'A weighted sled to push, or thick ropes to wave',rope:'A rope you turn and jump over',wheel:'A wheel with handles that you roll on the floor',slider:'Smooth discs that go under your feet or hands',ankle:'Small weights that strap around your ankles',vest:'A vest with weight built in'};
-export const GEAR_GROUPS=[['For home',['db','kb','band','ball','bench','bar','trx','wheel','slider','ankle','vest','rope']],['Mostly at a gym',['bb','machine','cable','cardio','sled']]];
+export const GEAR_WHY={db:'Short hand weights, one for each hand',kb:'A heavy ball with a handle on top',bb:'A long bar with plates on both ends',bench:'Something sturdy to sit, lie or step on',band:'A stretchy strap you pull against',bar:'An overhead bar to hang from and pull up on',trx:'Straps with handles that hang from a door or beam',ball:'A weighted ball to hold or throw',machine:'Gym machines with a seat and a stack of weights',cable:'A handle on a cable, pulled against weights',cardio:'Treadmill, bike, rower or elliptical',sled:'A weighted sled to push, or thick ropes to wave',rope:'A rope you turn and jump over',wheel:'A wheel with handles that you roll on the floor',slider:'Smooth discs that go under your feet or hands',ankle:'Small weights that strap around your ankles',vest:'A vest with weight built in',dome:'A half ball with a flat base that you stand, kneel or lean on'};
+export const GEAR_GROUPS=[['For home',['db','kb','band','ball','bench','bar','trx','wheel','slider','ankle','vest','dome','rope']],['Mostly at a gym',['bb','machine','cable','cardio','sled']]];
 
 // The family's own equipment (2.29, review 38). Rob, Erica and Alice share one list; Lennon gets the light pieces.
-const ALL = ['db', 'kb', 'ball', 'wheel', 'slider', 'ankle', 'vest'];
-export const FAMILY_GEAR = { rob: ALL, erica: ALL, alice: ALL, lennon: ['ball', 'slider'] };
+// 2.37 (review 56): the half balance ball for all four, and the ab wheel, ankle weights and vest for Lennon's kid mode.
+const ALL = ['db', 'kb', 'ball', 'wheel', 'slider', 'ankle', 'vest', 'dome'];
+export const FAMILY_GEAR = { rob: ALL, erica: ALL, alice: ALL, lennon: ['ball', 'slider', 'dome', 'wheel', 'ankle', 'vest'] };
+// What 2.37 adds to profiles that already had the 2.29 list.
+const NEW_GEAR = { rob: ['dome'], erica: ['dome'], alice: ['dome'], lennon: ['dome', 'wheel', 'ankle', 'vest'] };
 // Their dumbbells: one 2.5 lb and one 5 lb plate per end, the same on both ends, handle not counted. Pounds per dumbbell.
 export const FAMILY_DB = { rob: [5, 10, 15], erica: [5, 10, 15], alice: [5, 10, 15] };
-// Adds the list to a profile made before it existed. Once: what someone later removes stays removed.
+// Adds the list to a profile made before it existed. Once per list: what someone later removes stays removed.
 export function addFamilyGear(p) {
-  const list = FAMILY_GEAR[p?.who];
-  if (!list || p.settings?.familyGear) return false;
-  (p.about ||= {}).equipment = [...new Set([...(p.about.equipment || []), ...list])];
-  p.settings.familyGear = true;
+  if (!FAMILY_GEAR[p?.who]) return false;
+  const s = p.settings ||= {}, add = !s.familyGear ? FAMILY_GEAR[p.who] : !s.familyGear2 ? NEW_GEAR[p.who] : null;
+  if (!add) return false;
+  (p.about ||= {}).equipment = [...new Set([...(p.about.equipment || []), ...add])];
+  s.familyGear = true; s.familyGear2 = true;
   return true;
 }
 // The next dumbbell they can build, up or down; null is no weight. Already past the heaviest: stays put.
@@ -58,13 +63,19 @@ const ACE_HIIT = 'ACE, ' + a('https://www.acefitness.org/resources/pros/expert-a
 const ACE_PLANK = 'ACE, ' + a('https://www.acefitness.org/resources/pros/expert-articles/5176/how-to-use-gliders-for-dynamic-planks/', 'How to Use Gliders for Dynamic Planks') + ' (Nov. 21, 2014)';
 const ACE_CLIMB = 'ACE, ' + a('https://www.acefitness.org/resources/everyone/exercise-library/258/mountain-climbers/', 'Mountain Climbers');
 const NHS = 'North Tees and Hartlepool NHS, ' + a('https://www.nth.nhs.uk/resources/standing-exercises/', 'Standing exercises') + ' (reviewed Mar. 30, 2026)';
+const ACE_DOME = 'ACE, ' + a('https://www.acefitness.org/resources/pros/expert-articles/5819/7-basic-bosu-balance-exercises/', '7 Basic BOSU Balance Exercises') + ' (Oct. 9, 2026)';
+const ACE_DECLINE = 'ACE, ' + a('https://www.acefitness.org/resources/everyone/exercise-library/304/decline-plank/', 'Decline Plank');
+const MDA_DOME = 'MD Anderson, ' + a('https://www.mdanderson.org/cancerwise/bosu-ball-basics--7-things-to-know-about-this--two-faced--exercise-equipment.h00-159856134.html', 'BOSU ball basics: 7 things to know') + ' (July 31, 2026)';
 const RNOH = 'Royal National Orthopaedic Hospital, ' + a('https://www.rnoh.nhs.uk/patients-and-visitors/patient-information-guides/functional-fitness-exercise-pack', 'Functional fitness exercise pack') + ' (updated July 16, 2025)';
 export const GEAR_NOTE = {
   vest: 'Safety: Harvard Health says a vest should be no more than 10% of your body weight (15 lb for someone who weighs 150 lb). Henry Ford Health suggests starting at 3% or less, and walking rather than running. Check with a doctor first if you have back, joint or balance problems.',
   ankle: 'Safety: Harvard Health says to use ankle weights for leg and hip moves, never for walking or aerobics. Start with no weight and add it once the move feels easy (NHS).',
+  dome: 'Safety: Have steady balance on the floor before using the dome (ACE). Check with a doctor first after surgery or with back problems such as a herniated disc. If your balance is unsteady, have someone next to you (MD Anderson). Keep the dome side up; the flat side up is harder.',
   slider: 'No sliders? Hand towels work on hard, smooth floors and paper plates on low carpet (ACE).' };
 export const VEST_SRC = [HARVARD, HENRY];
 export const VEST_MINOR = 'No guidance found for under-18s; ask your coach or doctor first.';
 export const MOVE_SRC = { 'slider-reverse-lunge': [ACE_HIIT, CC_LUNGE], 'slider-side-lunge': [ACE_HIIT, CC_LUNGE], 'slider-climber': [ACE_CLIMB, ACE_HIIT], 'slider-knee-elbow': [ACE_PLANK, ACE_HIIT],
   'slider-bridge-curl': [ACE_HIIT, CC_ROUTINE], 'slider-arm-slide': [ACE_PLANK, ACE_HIIT], 'aw-side-leg-lift': [HARVARD, NHS], 'aw-hip-abduction': [NHS, HARVARD], 'aw-kickback': [NHS, HARVARD],
-  'aw-hamstring-curl': [RNOH, HARVARD, NHS], 'vest-walk': [HENRY, HARVARD], 'vest-squat': [CC_ROUTINE, HARVARD, HENRY], 'vest-reverse-lunge': [CC_LUNGE, HARVARD, HENRY], 'vest-plank': [CC_ROUTINE, HARVARD, HENRY] };
+  'aw-hamstring-curl': [RNOH, HARVARD, NHS], 'vest-walk': [HENRY, HARVARD], 'vest-squat': [CC_ROUTINE, HARVARD, HENRY], 'vest-reverse-lunge': [CC_LUNGE, HARVARD, HENRY], 'vest-plank': [CC_ROUTINE, HARVARD, HENRY],
+  'dome-balance': [ACE_DOME, MDA_DOME], 'dome-step-up': [ACE_DOME, MDA_DOME], 'dome-walk-over': [ACE_DOME, MDA_DOME], 'dome-kneel': [ACE_DOME, MDA_DOME],
+  'dome-plank': [ACE_DECLINE, MDA_DOME], 'dome-toe-tap': [ACE_DOME, MDA_DOME], 'dome-lunge': [ACE_DOME, MDA_DOME] };

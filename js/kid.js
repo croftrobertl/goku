@@ -28,7 +28,18 @@ const TIP = {
   squat: 'Point your knees at your toes, and keep your chest up.',
   plank: "Keep your body straight, and don't let your bottom sag.",
   jump: 'Jump up and spread out like a star, then land with your feet together.',
+  dome: 'Stand on the middle of the dome and look at one spot. Hold a grown-up\'s hand if you wobble.',
+  legs: 'Lie on your side with the ankle weights on. Lift your top leg 8 times, then roll over and do the other leg.',
+  wheel: 'Kneel facing a wall and roll the wheel until it touches the wall. Then roll it back to you.',
+  vest: 'Ask a grown-up to help you put on the vest. Walk around until the circle reaches 0.',
 };
+// 2.37 (review 56): moves for the gear Lennon has, each only while it's on his equipment list.
+const GEAR_STEPS = [
+  ['dome', { key: 'dome', id: 'dome-balance', name: 'dome balance', title: 'Dome Balance', hold: HOLD }],
+  ['ankle', { key: 'legs', id: 'aw-side-leg-lift', name: 'leg lifts', title: 'Leg Lifts', reps: REPS * 2, per: REPS }],
+  ['wheel', { key: 'wheel', id: 'ab-wheel', name: 'ab wheel rolls', title: 'Ab Wheel Rolls', reps: 6 }],
+  ['vest', { key: 'vest', id: 'vest-walk', name: 'vest walk', title: 'Vest Walk', hold: 120, walk: true }],
+];
 // The prize list lives in rewards.js (2.33, review 48); a grown-up picks one for the next wish.
 const prizeText = (p, k) => k?.own || prizeName(p, k?.pick);
 
@@ -48,10 +59,14 @@ function steps(p) {
     { key: 'squat', id: 'bw-squat', name: 'squats', title: 'Squats', reps: REPS },
     { key: 'plank', id: plank[0], name: plank[1], title: plank[2], hold: HOLD },
     { key: 'jump', id: 'star-jump', name: 'star jumps', title: 'Star Jumps', reps: REPS },
+    ...GEAR_STEPS.filter(([g]) => (p.about?.equipment || []).includes(g)).map(([, x]) => x),
   ];
   return k.rounds === 2 ? [...one, ...one] : one;
 }
-const line = s => s.hold ? `Hold ${s.name} for ${s.hold} seconds. ${TIP[s.key]}` : `Do ${s.reps} ${s.name}. ${TIP[s.key]}`;
+const line = s => s.walk ? `Do a ${s.hold / 60}-minute ${s.name}. ${TIP[s.key]}` : s.hold ? `Hold ${s.name} for ${s.hold} seconds. ${TIP[s.key]}`
+  : s.per ? `Do ${s.per} ${s.name} with each leg. ${TIP[s.key]}` : `Do ${s.reps} ${s.name}. ${TIP[s.key]}`;
+// About 2 minutes a move (five moves took about 10 minutes, review 44).
+export const roundMinutes = p => 2 * steps({ ...p, kid: { ...p.kid, rounds: 1 } }).length;
 
 // The tablet's own voice (no internet). It follows the app's sound setting.
 function say(p, text) {
@@ -82,7 +97,7 @@ export function kidHome(p) {
 // turn gold, each with a star.
 function moveCards(p) {
   const done = (p.kid.days || []).includes(today(p));
-  const one = steps(p).slice(0, 5);
+  const one = steps({ ...p, kid: { ...p.kid, rounds: 1 } });
   return `<div class="kcards" role="list" aria-label="${done ? "Today's moves, all done" : "Today's moves"}">${one.map(s => { const a = s.id && artOf(s.id);
     return `<div class="kcard${done ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
 }
@@ -123,7 +138,7 @@ async function kidRun(p) {
       ${a ? `<div class="kfig"><img src="${a.end}" alt=""></div>` : ''}
       <p class="ktip">${esc(TIP[s.key])}</p>
       <button class="kring" id="kTap" aria-label="${s.hold ? (timer ? `${left} seconds left` : 'Start the hold') : `Count one. ${count} of ${s.reps} so far`}">${s.hold ? (timer ? left : '▶') : count}</button>
-      <p class="sub">${s.hold ? (timer ? 'Hold it until the circle reaches 0.' : `Get into position, then tap the circle. Hold for ${s.hold} seconds.`) : `Tap the circle after each one. You get a star at ${s.reps}.`}</p>
+      <p class="sub">${s.walk ? (timer ? 'Keep walking until the circle reaches 0.' : `Put on the vest, then tap the circle. Walk for ${s.hold / 60} minutes.`) : s.hold ? (timer ? 'Hold it until the circle reaches 0.' : `Get into position, then tap the circle. Hold for ${s.hold} seconds.`) : `Tap the circle after each one. You get a star at ${s.reps}.`}</p>
       <p><button class="link" id="kSay">🔊 Hear it again</button></p>${SAFE}
       <p><button class="link" id="kStop">Stop for today</button></p></div>`;
     else if (phase === 'star') inner.innerHTML = `<div class="kid">
@@ -178,7 +193,7 @@ async function grownUps(p) {
     <p style="text-align:center"><button class="link" id="kgEdit">Edit the prize list</button></p>
     <p class="lbl" style="margin-top:16px">Push-ups</p>${choices([['0', 'Against a wall'], ['1', 'On the knees'], ['2', 'Full push-ups']], { id: 'kpush', attr: 'data-kpush', sel: [sel.push], label: 'Push-ups' })}
     <p class="lbl">Plank</p>${choices([['0', 'On the knees'], ['1', 'On the toes']], { id: 'kplank', attr: 'data-kplank', sel: [sel.plank], label: 'Plank' })}
-    <p class="lbl">Rounds</p>${choices([['1', 'One round, about 10 minutes'], ['2', 'Two rounds, about 20 minutes']], { id: 'krounds', attr: 'data-krounds', sel: [sel.rounds], label: 'Rounds' })}
+    <p class="lbl">Rounds</p>${choices([['1', `One round, about ${roundMinutes(p)} minutes`], ['2', `Two rounds, about ${2 * roundMinutes(p)} minutes`]], { id: 'krounds', attr: 'data-krounds', sel: [sel.rounds], label: 'Rounds' })}
     <button class="cta" id="kgSave" style="margin-top:16px">Save</button>
     <button class="cta2" id="kgFull" style="margin-top:10px">Open the full app</button>
     <p style="text-align:center"><button class="link" data-close>Close</button></p>`; };

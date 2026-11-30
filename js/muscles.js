@@ -16,6 +16,10 @@ const MAP = {
   'aw-side-leg-lift': m('hips glutes'), 'aw-hip-abduction': m('hips glutes'), 'aw-kickback': m('glutes', 'hamstrings'), 'aw-hamstring-curl': m('hamstrings'),
   'vest-walk': m('quads glutes calves'), 'vest-squat': m('quads glutes', 'adductors hamstrings'), 'vest-reverse-lunge': m('glutes quads', 'hamstrings adductors'),
   'vest-plank': m('abs', 'shoulders obliques'),
+  // 2.37 (review 56): the half balance ball, matching each move's own muscle line in moves.js.
+  'dome-balance': m('calves shins', 'quads glutes abs'), 'dome-step-up': m('quads glutes', 'calves hamstrings'), 'dome-walk-over': m('quads glutes', 'calves shins'),
+  'dome-kneel': m('abs', 'hips obliques lowback'), 'dome-plank': m('abs', 'shoulders glutes'), 'dome-toe-tap': m('quads calves', 'hips glutes'),
+  'dome-lunge': m('glutes quads', 'hamstrings adductors'),
   'wall-pushup': m('chest', 'shoulders triceps'), 'incline-pushup': m('chest', 'shoulders triceps'), 'knee-pushup': m('chest', 'shoulders triceps'),
   pushup: m('chest', 'shoulders triceps abs'), 'decline-pushup': m('chest shoulders', 'triceps abs'), 'pike-pushup': m('shoulders', 'triceps traps'),
   'bench-dip': m('triceps', 'shoulders chest'), 'db-bench-press': m('chest', 'shoulders triceps'), 'db-floor-press': m('chest triceps', 'shoulders'),
@@ -107,7 +111,8 @@ const ART = {
 };
 // 2.32 (reviews 45 and 46): drawings made with ChatGPT in the same ink style, for moves Everkinetic doesn't have.
 const GPT = new Set(['wall-pushup', 'knee-pushup', 'curl-up', 'bw-squat', 'knee-plank', 'plank', 'star-jump', 'slider-side-lunge', 'slider-climber', 'slider-knee-elbow', 'slider-arm-slide', 'aw-side-leg-lift', 'aw-hip-abduction', 'aw-kickback', 'aw-hamstring-curl', 'vest-walk', 'vest-squat', 'vest-plank',
-  'slider-reverse-lunge', 'slider-bridge-curl', 'vest-reverse-lunge']); // 2.35 (review 54)
+  'slider-reverse-lunge', 'slider-bridge-curl', 'vest-reverse-lunge', // 2.35 (review 54)
+  'dome-balance', 'dome-step-up', 'dome-walk-over', 'dome-kneel', 'dome-plank', 'dome-toe-tap', 'dome-lunge']); // 2.37 (review 57)
 export const artOf = id => GPT.has(id) ? { start: `img/moves/gpt/${id}-start.png`, end: `img/moves/gpt/${id}-end.png`, note: '' } : ART[id] ? { start: `img/moves/${ART[id][0]}-relaxation.svg`, end: `img/moves/${ART[id][0]}-tension.svg`, note: ART[id][1] || '' } : null;
 export const ART_FILES = [...Object.values(ART).flatMap(([n]) => [`img/moves/${n}-relaxation.svg`, `img/moves/${n}-tension.svg`]), ...[...GPT].flatMap(n => [`img/moves/gpt/${n}-start.png`, `img/moves/gpt/${n}-end.png`])];
 

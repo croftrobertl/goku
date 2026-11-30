@@ -9,9 +9,9 @@ export const GROUPS = [['push', 'Push (chest, shoulders, triceps)'], ['pull', 'P
 export const EQUIP = [['bw', 'No equipment'], ['db', 'Dumbbells'], ['kb', 'Kettlebell'], ['band', 'Resistance band'], ['bb', 'Barbell'],
   ['bench', 'Bench, chair or step'], ['bar', 'Pull-up bar'], ['trx', 'Suspension trainer (TRX)'], ['ball', 'Medicine ball'], ['wall', 'Wall'],
   ['machine', 'Weight machines'], ['cable', 'Cable machine'], ['cardio', 'Cardio machines'], ['sled', 'Sled or battle ropes'], ['rope', 'Jump rope'], ['wheel', 'Ab wheel'],
-  ['slider', 'Core sliders'], ['ankle', 'Ankle weights'], ['vest', 'Weighted vest']];
+  ['slider', 'Core sliders'], ['ankle', 'Ankle weights'], ['vest', 'Weighted vest'], ['dome', 'Half balance ball']];
 // What setup asks about (2.8): everything except what every home has. "Full gym" picks all of these.
-export const GEAR = ['db', 'kb', 'bb', 'bench', 'band', 'bar', 'trx', 'ball', 'machine', 'cable', 'cardio', 'sled', 'rope', 'wheel', 'slider', 'ankle', 'vest'];
+export const GEAR = ['db', 'kb', 'bb', 'bench', 'band', 'bar', 'trx', 'ball', 'machine', 'cable', 'cardio', 'sled', 'rope', 'wheel', 'slider', 'ankle', 'vest', 'dome'];
 export const LEVELS = ['', 'Beginner', 'Intermediate', 'Advanced'];
 
 const M = (id, name, group, equip, level, muscles, start, end, steps, tip, chain, mode = 'reps') =>
@@ -632,6 +632,29 @@ export const MOVES = [
   M('vest-plank', 'Weighted vest plank', 'core', 'vest', 2, 'Abs, core, shoulders', ['plankLow', 'forearm', ['mat']], ['plankLow', 'forearm', ['mat']],
     ['Put the vest on snug and rest on your forearms and toes, elbows under your shoulders.', 'Tighten your belly and glutes so your back stays straight.', 'Hold for 10 to 30 seconds.'],
     'Don\'t let your hips sag.', ['30 seconds with vest', '10 seconds with vest', 'no vest'], 'hold'),
+  // Half balance ball (2.37, review 56): dome side up, body weight only. ACE "7 Basic BOSU Balance Exercises" (Oct. 9, 2026)
+  // and ACE Exercise Library (Decline Plank); safety from MD Anderson "BOSU ball basics" (July 31, 2026).
+  M('dome-balance', 'Dome balance', 'legs', 'dome', 1, 'Ankles, legs, core', ['stand', 'side'], ['stand', 'side'],
+    ['Step onto the middle of the dome with your feet hip-width apart.', 'Stand tall with your arms by your sides and look at one spot ahead of you.', 'Breathe and hold.'],
+    'Hold a wall or chair until you feel steady.', ['30 seconds', '10 seconds', 'holding a wall'], 'hold'),
+  M('dome-step-up', 'Dome step-up', 'legs', 'dome', 1, 'Thighs, glutes, calves', ['stand', 'side'], ['stand', 'side'],
+    ['Stand facing the dome.', 'Step up onto the middle with one foot, then the other.', 'Step back down the same way. Halfway through, lead with the other foot.'],
+    'Touch a wall for balance at first.', ['one foot on the dome', 'both feet', 'holding a wall']),
+  M('dome-walk-over', 'Dome walk-over', 'legs', 'dome', 1, 'Thighs, glutes, ankles', ['stand', 'side'], ['stand', 'side'],
+    ['Stand beside the dome.', 'Step up with the near foot, then the far foot.', 'Step down on the other side, then walk back over.'],
+    'Look ahead, not at your feet.', ['quick steps', 'slow steps']),
+  M('dome-kneel', 'Kneeling dome balance', 'core', 'dome', 1, 'Core, hips', ['plankKnee', 'floor', ['mat']], ['plankKnee', 'floor', ['mat']],
+    ['Kneel with your shins on top of the dome and your toes on the floor.', 'Keep your back straight and your hands in front of your shoulders.', 'Hold. To make it harder, lift your toes off the floor.'],
+    'Look at one spot ahead of you.', ['toes up', 'toes down'], 'hold'),
+  M('dome-plank', 'Feet-up plank', 'core', 'dome', 1, 'Abs, shoulders, glutes', ['plankLow', 'forearm', ['mat']], ['plankLow', 'forearm', ['mat']],
+    ['Put your feet close together on top of the dome.', 'Place your elbows on the floor under your shoulders, hands in fists.', 'Squeeze your belly and glutes so your body makes a straight line, and hold.'],
+    'Lower your knees to the floor if your hips sag.', ['30 seconds', '15 seconds', 'knees down'], 'hold'),
+  M('dome-toe-tap', 'Dome toe taps', 'cardio', 'dome', 2, 'Legs, hips', ['stand', 'side'], ['stand', 'side'],
+    ['Stand behind the dome and rest the toes of one foot on top.', 'Switch feet quickly, tapping one foot and then the other.', 'Move around the dome as you tap, then go the other way.'],
+    'Stay light on your feet: tap, don\'t stomp.', ['30 seconds', '15 seconds'], 'hold'),
+  M('dome-lunge', 'Dome split lunge', 'legs', 'dome', 2, 'Thighs, glutes', ['stand', 'hips'], ['lunge', 'hips'],
+    ['Put one foot on the middle of the dome and the other foot behind you.', 'Lift your back heel and lower your back knee toward the floor.', 'Push back up. Do all your reps, then switch legs.'],
+    'Keep your front knee over your toes.', ['deeper', 'small dip', 'holding a wall']),
 ];
 
 export const moveById = id => MOVES.find(m => m.id === id) || null;
@@ -640,7 +663,7 @@ export const moveById = id => MOVES.find(m => m.id === id) || null;
 // ("pushup", "abs", "bicep") all work. An empty result carries .suggest, a spelling fix to offer.
 const norm = s => String(s).toLowerCase().replace(/[-–]/g, ' ');
 // Words for each kind of equipment, and other names people search for (2.8). Searched, never shown.
-const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest' };
+const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest', dome: 'half ball balance bosu dome' };
 const AKA = {
   'tricep-pushdown': 'pushdown pressdown', 'ez-skull-crusher': 'skullcrusher lying triceps extension', 'db-skull-crusher': 'skullcrusher lying triceps extension',
   'cable-crossover': 'chest fly', 'pec-deck': 'chest fly', 'lat-pulldown': 'pull down', 'straight-arm-pulldown': 'pull down',
