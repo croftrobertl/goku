@@ -13,7 +13,9 @@ const RELOCK_AFTER_HIDDEN_MS = 2 * 60000; // "Always ask" relocks after 2 minute
 const sessionUnlocked = new Set(); // in memory only, so a reload asks again
 // A phone's only profile may go without a passcode (2.18, review 11); once a second profile exists, each is asked to create one.
 export const noPinOk = p => p.lock.noPin === true && !p.lock.pin && (S.profiles.length <= 1 || p.demo === true); // Chi-Chi 2: the sample never needs one
-export const isUnlocked = p => noPinOk(p) || (!!p.lock.pin && !p.lock.needsNewPin && (p.lock.until > Date.now() || sessionUnlocked.has(p.id)));
+// 2.37 (Rob): Lennon's profile always opens. His passcode guards only the Grown-ups area, so it never blocks him.
+export const kidOpens = p => p.who === 'lennon' && !!p.lock.pin;
+export const isUnlocked = p => noPinOk(p) || kidOpens(p) || (!!p.lock.pin && !p.lock.needsNewPin && (p.lock.until > Date.now() || sessionUnlocked.has(p.id)));
 export const lockNow = p => { p.lock.until = 0; sessionUnlocked.delete(p.id); };
 
 let active = null; // { id, promise } — never two lock screens at once
@@ -61,14 +63,14 @@ export function showLock(p, { mode, onSwitch, cancellable = false, noLater = fal
 
     function draw() {
       const t = {
-        create: [L.needsNewPin ? 'Set a new passcode' : mode === 'create' && L.pin ? 'Choose a new passcode' : 'Create a passcode', p.who === 'lennon' ? `Grown-up: choose 6 digits that ${p.name} doesn't know.` : `Choose 6 digits for ${p.name}.`],
+        create: [L.needsNewPin ? 'Set a new passcode' : mode === 'create' && L.pin ? 'Choose a new passcode' : 'Create a passcode', p.who === 'lennon' ? `Grown-up: choose 6 digits that ${p.name} doesn't know. ${p.name} opens Goku without it, and it opens Grown-ups.` : `Choose 6 digits for ${p.name}.`],
         confirm: ['Confirm passcode', 'Enter the same 6 digits again.'],
-        unlock: [p.name, verifying ? 'Enter your passcode to confirm' : 'Enter your passcode'],
+        unlock: p.who === 'lennon' ? ['Grown-ups', 'Enter the grown-up passcode.'] : [p.name, verifying ? 'Enter your passcode to confirm' : 'Enter your passcode'],
       }[m];
       if (grown) t.splice(0, 2, ...{ create: ['Create a grown-up passcode', `Choose 6 digits that ${p.name} doesn't know.`], confirm: t, unlock: ['Grown-ups', 'Enter the grown-up passcode.'] }[m]);
       $('#lt').textContent = t[0]; $('#ls').textContent = t[1];
       el.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('on', i < entry.length));
-      $('#rem').style.display = m === 'confirm' || verifying || grown ? 'none' : '';
+      $('#rem').style.display = m === 'confirm' || verifying || grown || p.who === 'lennon' ? 'none' : '';
       $('#remsel').innerHTML = choices([['0', 'Always ask'], ['1', '1 day'], ['7', '1 week'], ['30', '30 days'], ['90', '90 days']], { id: 'rem-lock', attr: 'data-rem', sel: [String(L.remember)], label: 'Remember this phone for' }); // 2.32 (review 46): a dropdown, since 90 days made five buttons too tight
       $('#forgot').style.display = m === 'unlock' && (!verifying || grown) ? '' : 'none';
       // Only for the phone's one profile, and only when it has no passcode yet.

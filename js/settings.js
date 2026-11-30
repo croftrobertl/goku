@@ -552,9 +552,10 @@ async function settingsFull() {
     </section>
     ${encoreCard(p)}
     <section class="card"><p class="lbl">Passcode</p>
-      <p class="sub">Remember this phone for</p>
+      ${p.who === 'lennon' ? `<p class="sub">${esc(p.name)} opens Goku without a passcode. It's needed only to open Grown-ups.</p>
+      <div class="row" style="margin-top:12px"><button class="cta2" id="chg">Change passcode</button></div>` : `<p class="sub">Remember this phone for</p>
       ${choices([['0', 'Always ask'], ['1', '1 day'], ['7', '1 week'], ['30', '30 days'], ['90', '90 days']], { id: 'rem-set', attr: 'data-rem', sel: [String(p.lock.remember)], label: 'Remember this phone for' })}
-      <div class="row" style="margin-top:12px"><button class="cta2" id="chg">Change passcode</button><button class="cta2" id="lockNow">Lock now</button></div>
+      <div class="row" style="margin-top:12px"><button class="cta2" id="chg">Change passcode</button><button class="cta2" id="lockNow">Lock now</button></div>`}
     </section>
     <section class="card"><p class="lbl">Profiles on this phone</p>
       ${others.map(o => `<div class="toggle"><span class="pname"><span class="cn">${esc(o.name)}</span><span class="sub">${esc(kindLabel(o))}</span></span>
