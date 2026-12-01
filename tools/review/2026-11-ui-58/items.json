@@ -1,0 +1,180 @@
+{
+ "batch": "2026-11-ui-58",
+ "title": "Audit and iPhone Picks",
+ "bigPreviews": true,
+ "items": [
+  {
+   "id": "intro",
+   "area": "About",
+   "title": "What's on This Page",
+   "why": "I ran the full audit again on 2.37: every screen at seven sizes, in light, dark and large text, with the Dragon Ball and Eras looks. It checked 418 screen states per look and found no errors.\n\nIt flagged about 900 things per look. Almost all were false alarms or things you already decided: taps near the edge of a scrolled list, the \"Let's train!\" picture that closes on the first tap, the small check-in body rings, the \"Why?\" buttons, and the long Circuit row.\n\nI also tested live 2.37 on the iPhone simulator. Goku installed from Safari, updated itself from an old version, set Lennon up first without a crash, and showed kid mode with the new half-ball drawing.\n\nThe real problems are the picks below.",
+   "options": [
+    {
+     "id": "ok",
+     "label": "Got it",
+     "desc": "",
+     "rec": true
+    }
+   ]
+  },
+  {
+   "id": "kid-plan",
+   "area": "Lennon",
+   "title": "Lennon's Plan Summary",
+   "why": "At the end of Lennon's setup, Goku describes the adult Starter plan: \"2 Starter workouts a week\", the adult CDC line, and \"Log what you eat\" with a protein range. Kid mode has none of these. It has 9 moves with pictures, one round of about 18 minutes, and a Dragon Ball for each finished workout.",
+   "now": [
+    {
+     "img": "kid-plan-now.png",
+     "caption": "Now, on the iPhone"
+    },
+    {
+     "img": "kid-show-now.png",
+     "caption": "The next step recommends Nutrition and check-ins"
+    }
+   ],
+   "options": [
+    {
+     "id": "kid",
+     "label": "Describe kid mode instead",
+     "desc": "\"Kid mode: 9 moves with pictures, one round of about 18 minutes. Each finished workout earns a Dragon Ball, and 7 balls earn a prize.\" The next step stays, because a grown-up can still open the full app.",
+     "rec": true
+    },
+    {
+     "id": "both",
+     "label": "Describe kid mode and skip the next step",
+     "desc": "Lennon's setup skips \"What Should the App Show?\". A grown-up can still change it in Settings."
+    },
+    {
+     "id": "keep",
+     "label": "Keep it as it is",
+     "desc": ""
+    }
+   ]
+  },
+  {
+   "id": "kid-words",
+   "area": "Lennon",
+   "title": "Questions About Lennon",
+   "why": "Setup tells the grown-up that the next questions are about Lennon, but each question still says \"you\". The height box also shows 67 inches as its example, which is an adult height.",
+   "now": [
+    {
+     "img": "kid-you-now.png",
+     "caption": "\"Do either of these apply to you?\""
+    },
+    {
+     "img": "kid-height-now.png",
+     "caption": "\"What year were you born?\" and the 67 example"
+    }
+   ],
+   "options": [
+    {
+     "id": "name",
+     "label": "Use his name",
+     "desc": "\"What year was Lennon born?\" and \"Do either of these apply to Lennon? A doctor has told him...\". The height box shows no example for kids.",
+     "rec": true
+    },
+    {
+     "id": "keep",
+     "label": "Keep it as it is",
+     "desc": ""
+    }
+   ]
+  },
+  {
+   "id": "year",
+   "area": "Setup",
+   "title": "The Birth-Year Keypad",
+   "why": "On the iPhone, the birth-year box opens a keypad with a dot key, which a year never needs.",
+   "now": [
+    {
+     "img": "year-now.png",
+     "caption": "Now, on the iPhone"
+    }
+   ],
+   "options": [
+    {
+     "id": "num",
+     "label": "Use the keypad without the dot",
+     "desc": "Only for boxes that take whole numbers, like the year. Weights and heights keep the dot.",
+     "rec": true
+    },
+    {
+     "id": "keep",
+     "label": "Keep it as it is",
+     "desc": ""
+    }
+   ]
+  },
+  {
+   "id": "edge",
+   "area": "Setup",
+   "title": "Long Lists Under the Cancel Button",
+   "why": "When you scroll a long list in setup, such as the equipment list, the list is cut off sharply at the top, just under Cancel. At the bottom it fades out softly.",
+   "now": [
+    {
+     "img": "edge-now.png",
+     "caption": "Now: a hard cut at the top"
+    }
+   ],
+   "options": [
+    {
+     "id": "fade",
+     "label": "Fade the top edge too",
+     "desc": "The same soft fade as the bottom, in every setup and Settings list.",
+     "img": "edge-after.png",
+     "rec": true
+    },
+    {
+     "id": "keep",
+     "label": "Keep it as it is",
+     "desc": ""
+    }
+   ]
+  },
+  {
+   "id": "cards",
+   "area": "Lennon",
+   "title": "Stars on Lennon's Move Cards",
+   "why": "On the iPhone, \"Wall Push-ups\" takes two lines, so its star sits lower than the stars on the other cards.",
+   "now": [
+    {
+     "img": "cards-now.png",
+     "caption": "Now, on the iPhone"
+    }
+   ],
+   "options": [
+    {
+     "id": "line",
+     "label": "Line the stars up",
+     "desc": "Every name gets room for two lines, so all the stars sit at the same height.",
+     "img": "cards-after.png",
+     "rec": true
+    },
+    {
+     "id": "keep",
+     "label": "Keep it as it is",
+     "desc": ""
+    }
+   ]
+  },
+  {
+   "id": "publish",
+   "area": "Release",
+   "title": "When to Publish",
+   "why": "Once your picks are built and tested, they go out as 2.37.1.",
+   "options": [
+    {
+     "id": "yes",
+     "label": "Publish when built and tested",
+     "desc": "",
+     "rec": true
+    },
+    {
+     "id": "wait",
+     "label": "Show me first",
+     "desc": "I build it and show you before publishing."
+    }
+   ]
+  }
+ ]
+}

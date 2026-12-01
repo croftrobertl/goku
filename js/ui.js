@@ -52,6 +52,12 @@ export function guard(fn) {
 
 // Full-screen layer with a focus trap. Esc presses the layer's [data-close] button.
 // Returns { el, close }. content is an HTML string.
+// 2.37.1 (review 58): a sheet's list fades at the top once it is scrolled (css .scroll.scrolled). Scroll events
+// don't bubble, so one listener in the capture phase covers every sheet.
+if (typeof document !== 'undefined') document.addEventListener('scroll', e => {
+  const t = e.target; if (t instanceof Element && t.matches('.overlay .inner > .scroll')) t.classList.toggle('scrolled', t.scrollTop > 2);
+}, { capture: true, passive: true });
+
 export function overlay(content, { label = 'Dialog', id } = {}) {
   const before = document.activeElement;
   const el = document.createElement('div');

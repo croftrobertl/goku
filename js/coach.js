@@ -169,9 +169,19 @@ export function keepFocus(root, redraw) {
 }
 
 // ---------- Rendering one question ----------
+// 2.37.1 (review 58): a grown-up answers Lennon's questions, so they use his name instead of "you".
+const KID_Q = { days: ['How many days a week can {n} train?', "Home tracks {n}'s sessions against this each week."], birthYear: ['What year was {n} born?'],
+  body: [null, "Sizes {n}'s protein and carbohydrate ranges. It stays on this phone. Skip it if you like."], diet: ['How does {n} eat?'],
+  allergies: ['Any food allergies or foods {n} avoids?'], limits: [null, "Shown as a reminder on {n}'s plan. Leave blank if none."] };
+const kidOf = p => p?.who === 'lennon';
+export const kidName = p => p?.name?.trim() || 'Lennon';
+function wordsFor(q, p) {
+  const k = kidOf(p) && KID_Q[q.id], f = s => s.replaceAll('{n}', kidName(p));
+  return [k?.[0] ? f(k[0]) : q.title, k?.[1] ? f(k[1]) : val(q.help, p)];
+}
 export function questionHTML(q, p) {
   const a = p.about || {};
-  const help = val(q.help, p);
+  const [title, help] = wordsFor(q, p), kid = kidOf(p);
   let body = '';
   if (q.type === 'units') {
     const tz = p.tz || deviceTZ();
@@ -183,13 +193,13 @@ export function questionHTML(q, p) {
       <p class="note">Your training day starts at 3 AM in this zone; change that in Settings.</p>`;
   } else if (q.type === 'body') {
     body = `${q.onlyWeight ? '' : `<label class="f"><span>Height (${lengthUnit(p)})</span>
-      <input id="q-h" inputmode="decimal" value="${esc(length(a.heightIn, p) ?? '')}" placeholder="${lengthUnit(p) === 'cm' ? '170' : '67'}"></label>`}
+      <input id="q-h" inputmode="decimal" value="${esc(length(a.heightIn, p) ?? '')}" placeholder="${kid ? '' : lengthUnit(p) === 'cm' ? '170' : '67'}"></label>`}
       <label class="f"><span>Weight (${weightUnit(p)})</span>
       <input id="q-w" inputmode="decimal" value="${p.kind === 'perf' ? '' : esc(weight(a.weightLb, p))}"
-        placeholder="${p.kind === 'perf' && a.weightLb ? 'Saved. Type a new weight to change it' : weightUnit(p) === 'kg' ? '70' : '155'}"></label>`;
+        placeholder="${p.kind === 'perf' && a.weightLb ? 'Saved. Type a new weight to change it' : kid ? '' : weightUnit(p) === 'kg' ? '70' : '155'}"></label>`;
   } else if (q.type === 'choice' || q.type === 'yesno') {
     const opts = q.type === 'yesno' ? [['yes', 'Yes'], ['no', 'No']] : val(q.options, p);
-    body = q.big ? '' : choices(opts, { id: q.id, attr: 'data-q', sel: [String(a[q.key])], label: q.title });
+    body = q.big ? '' : choices(opts, { id: q.id, attr: 'data-q', sel: [String(a[q.key])], label: title });
     // Giant number (2.3): one big number with − and +, and a line that cheers the pick.
     if (q.big) {
       const i = opts.findIndex(([v]) => String(a[q.key]) === v), mid = Math.floor(opts.length / 2);
@@ -201,16 +211,17 @@ export function questionHTML(q, p) {
     }
   } else if (q.type === 'multi') {
     const sel = a[q.key] || [];
-    body = `${choices(val(q.options, p), { id: q.id, attr: 'data-qm', sel, multi: true, label: q.title })}
+    body = `${choices(val(q.options, p), { id: q.id, attr: 'data-qm', sel, multi: true, label: title })}
       ${q.other ? `<label class="f"><span>Anything else</span><input id="q-other" value="${esc(a[q.other] || '')}" maxlength="80" autocapitalize="sentences"></label>${VOICE()}` : ''}`;
   } else if (q.type === 'number') {
-    body = `<input id="q-n" type="number" inputmode="decimal" step="${q.step || 1}" min="${q.min}" max="${val(q.max, p)}" value="${esc(a[q.key] ?? '')}" aria-label="${esc(q.title)}" style="margin-top:8px">`;
+    // Whole numbers like a year get the keypad without a dot (review 58).
+    body = `<input id="q-n" type="number" inputmode="${(q.step || 1) % 1 ? 'decimal' : 'numeric'}" step="${q.step || 1}" min="${q.min}" max="${val(q.max, p)}" value="${esc(a[q.key] ?? '')}" aria-label="${esc(title)}" style="margin-top:8px">`;
   } else if (q.type === 'text') {
-    body = `<textarea id="q-t" maxlength="300" autocapitalize="sentences" aria-label="${esc(q.title)}" style="margin-top:8px">${esc(a[q.key] || '')}</textarea>${VOICE()}`;
+    body = `<textarea id="q-t" maxlength="300" autocapitalize="sentences" aria-label="${esc(title)}" style="margin-top:8px">${esc(a[q.key] || '')}</textarea>${VOICE()}`;
   } else if (q.type === 'date') {
-    body = `<input id="q-d" type="date" min="${dayKey()}" value="${esc(a[q.key] || '')}" aria-label="${esc(q.title)}" style="margin-top:8px">`;
+    body = `<input id="q-d" type="date" min="${dayKey()}" value="${esc(a[q.key] || '')}" aria-label="${esc(title)}" style="margin-top:8px">`;
   }
-  return `<div class="q" data-qid="${q.id}"><h2>${esc(q.title)}</h2>${help ? `<p class="sub">${esc(help)}</p>` : ''}${body}<p class="msg" role="status"></p></div>`;
+  return `<div class="q" data-qid="${q.id}"><h2>${esc(title)}</h2>${help ? `<p class="sub">${esc(help)}</p>` : ''}${body}<p class="msg" role="status"></p></div>`;
 }
 
 // Taps inside a question (pills and unit buttons) update the draft immediately.

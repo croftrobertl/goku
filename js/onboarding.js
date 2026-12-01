@@ -8,10 +8,11 @@ import { MOVE_START, SRC } from './plan.js';
 import { showLock } from './lock.js';
 import { overlay, esc, setAccent, setTheme, stepper, round, ask, sources } from './ui.js';
 import { DOW, deviceTZ } from './time.js';
-import { setupScreens, screenHTML, screenClick, screenRead, progress, EQUIPMENT, isMinor, choices, flipChoice, closeChoices, keepFocus } from './coach.js';
+import { setupScreens, screenHTML, screenClick, screenRead, progress, EQUIPMENT, isMinor, choices, flipChoice, closeChoices, keepFocus, kidName } from './coach.js';
 import { EQUIP, GEAR } from './moves.js';
 import { FAMILY_GEAR } from './gear.js';
 import { avatarPicker, pickAvatar, photoToAvatar } from './avatar.js';
+import { kidOn, roundMinutes } from './kid.js';
 
 // Starting gravity from the coach answers: newer lifters start lighter, conditioning goals faster.
 function startGravity(a) {
@@ -75,6 +76,8 @@ const GOALS = [['stronger', 'Get stronger or build muscle', 'Guided workouts at 
   ['move', 'Move more and feel better', 'A simple weekly activity goal'], ['notsure', 'Not sure yet', 'Answer a few questions and Goku suggests a start']];
 // The coach's questions. Each reply is [label, value]; the coach's next line can answer what was said.
 const SAFETY_Q = 'Do either of these apply to you? A doctor has told you that you have a heart problem, diabetes, high blood pressure or another long-term condition. Or you get chest pain or feel dizzy when you\'re active.';
+// 2.37.1 (review 58): a grown-up answers for Lennon, so his version uses his name.
+const safetyQ = d => kidOn(d) ? `Do either of these apply to ${kidName(d)}? A doctor has told him that he has a heart problem, diabetes, high blood pressure or another long-term condition. Or he gets chest pain or feels dizzy when he's active.` : SAFETY_Q;
 const CHAT = [
   { k: 'goal', say: () => "Hi, I'm your coach. What would you like help with most?",
     replies: [['Getting stronger', 'stronger'], ['Losing some weight', 'lose'], ['Eating better', 'eat'], ['Moving more', 'move'], ['Getting better at a sport', 'sport']] },
@@ -192,9 +195,9 @@ export function onboard({ cancellable = false } = {}) {
       const askSafety = d.kind === 'engine' && goal() !== 'eat' && !chatted();
       if (scr['Anything to watch?']) out.push({ ...qStep('Anything to watch?', scr['Anything to watch?']), key: 'watch', need: 'Answer the health question to continue.', ready: () => !askSafety || d.safety !== null,
         html: () => `${label('Your coach')}<h1>Anything to watch?</h1>${screenHTML(scr['Anything to watch?'], d).replace('<h2>Anything to watch?</h2>', '')}
-          ${askSafety ? `<hr class="qsep"><div class="safetyq"><h2>One health question</h2><p class="sub">${esc(SAFETY_Q)}</p>
+          ${askSafety ? `<hr class="qsep"><div class="safetyq"><h2>One health question</h2><p class="sub">${esc(safetyQ(d))}</p>
             <div class="seg" role="group" aria-label="Health question"><button data-safety="no" aria-pressed="${d.safety === false}">No, neither</button><button data-safety="yes" aria-pressed="${d.safety === true}">Yes</button></div>
-            ${d.safety === true ? '<p class="sub" style="margin-top:8px">Thanks for telling me. Check with your doctor first, and ask what kinds and amounts of activity are safe for you.</p>' : ''}</div>` : ''}` });
+            ${d.safety === true ? `<p class="sub" style="margin-top:8px">${kidOn(d) ? 'Thanks for telling me. Check with his doctor first, and ask what kinds and amounts of activity are safe for him.' : 'Thanks for telling me. Check with your doctor first, and ask what kinds and amounts of activity are safe for you.'}</p>` : ''}</div>` : ''}` });
       if (d.kind === 'engine') out.push({ key: 'plan', html: () => { const pl = planFor(), minor = isMinor(d), days = d.about.days || '3';
         const line = (k, t, why, change) => `<li class="planline"><span><span class="plank">${k}</span><br><b>${t}</b><br><span class="sub">${why}</span></span>${change ? `<button class="link" data-change="${change}">Change</button>` : ''}</li>`;
         const why = [goal() === 'lose' ? 'you want to lose some weight' : goal() === 'eat' ? 'you want to eat better' : goal() === 'move' ? 'you want to move more' : 'you want to get stronger',
@@ -204,6 +207,12 @@ export function onboard({ cancellable = false } = {}) {
           + (pl.id === 'food' ? '' : pl.id === 'starter' || (pl.id === 'move' && pl.workouts !== 'circuit') ? line('STRENGTH', ...(d.who === 'erica' && pl.id === 'starter' ? [`${days} workout${days === '1' ? '' : 's'} a week, A and B in turn`, 'One set of 8 to 12 reps of each move, no timer. The CDC advises at least 2 strength days a week.'] : ['2 Starter workouts a week', 'One set of 8 to 12 reps of each move, about 10 minutes, no timer. The CDC advises 2 strength days a week.']), pl.id === 'move' ? '' : 'plan')
             : pl.id === 'comeback' ? line('STRENGTH', `${days} timed circuits a week, starting at Easy`, 'After two solid weeks, Goku offers the next level.', 'plan')
             : line('STRENGTH', `${days} timed circuits a week at ${({ 10: 'Easy', 20: 'Medium', 50: 'Hard', 100: 'Max' })[startGravity(d.about)]}`, 'Short circuits with a rest timer and your last workout to race.', pl.id === 'move' ? '' : 'plan'));
+        // 2.37.1 (review 58): Lennon gets kid mode, not the adult plan, so his summary describes kid mode.
+        if (kidOn(d)) { const mins = roundMinutes({ about: d.about, kid: { push: 0, plank: 0, rounds: 1 } });
+          return `${label('Your coach')}<h1>Here's where I'd start ${esc(kidName(d))}</h1><p class="sub">${esc(kidName(d))} gets kid mode, made for kids.</p>
+          <section class="card"><ul class="list">${line('KID MODE', `${mins / 2} moves with pictures`, `One round of about ${mins} minutes. Each finished workout earns a Dragon Ball, and 7 balls earn a prize.`)}${d.safety === true ? line('DOCTOR', 'Check with his doctor first', 'Ask what kinds and amounts of activity are safe for him before he starts.') : ''}</ul>
+            ${sources([SRC.cdcKids])}</section>
+          <p class="note" style="text-align:center">A starting point, not medical advice.</p>`; }
         return `${label('Your coach')}<h1>Here's where I'd start you</h1><p class="sub">Because ${esc(why)}.</p>
           <section class="card"><ul class="list">${train}${pl.id === 'food' ? line('PLAN', 'Food Only', 'No training screens. You can add workouts any time in Settings.', 'plan') : ''}
             ${line('FOOD', 'Log what you eat', goal() === 'lose' && !minor ? 'No calorie target to start. Look at a week of your own numbers first; you can set a target any time in Nutrition.' : 'A protein range sized for you shows in Nutrition. If a coach gave you a number, type it in Settings.')}
