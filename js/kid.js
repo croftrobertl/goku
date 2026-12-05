@@ -94,11 +94,11 @@ export function kidHome(p) {
 }
 
 // Today's moves as big picture cards (2.36, review 55, from the kids' design app on Dribbble). After today's workout they
-// turn gold, each with a star.
+// turn gold, each with a star. 2.38 (review 60): all of them at once as a sticker sheet, with a count above.
 function moveCards(p) {
   const done = (p.kid.days || []).includes(today(p));
   const one = steps({ ...p, kid: { ...p.kid, rounds: 1 } });
-  return `<div class="kcards" role="list" aria-label="${done ? "Today's moves, all done" : "Today's moves"}">${one.map(s => { const a = s.id && artOf(s.id);
+  return `<p class="kcount">${done ? `All ${one.length} moves done today!` : `Today's moves: 0 of ${one.length} done.`}</p><div class="kcards" role="list" aria-label="${done ? "Today's moves, all done" : "Today's moves"}">${one.map(s => { const a = s.id && artOf(s.id);
     return `<div class="kcard${done ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
 }
 

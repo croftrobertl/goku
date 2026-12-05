@@ -1,0 +1,188 @@
+{
+  "batch": "2026-12-ui-60",
+  "title": "Master Roshi Test",
+  "bigPreviews": true,
+  "items": [
+    {
+      "id": "intro",
+      "area": "Start Here",
+      "title": "What I Checked",
+      "why": "This audit covers Goku 2.37.1, the live version, and looks hardest at what changed since the last Master Roshi Test (review 55). I took 205 screenshots: Rob, Erica, Alice, Lennon and the Plain look, in light and dark, on the smallest phone, a normal phone and desktop, plus all 10 themes. No screen had a console error or a layout problem my checks could catch. Speed is good: the first screen draws in under a tenth of a second, and food search answers in under a tenth of a second once it is ready. Every theme passes the text contrast check. Nothing in Goku was changed. Each item below has my pick first.",
+      "now": [
+        {"img": "themes-light.png", "caption": "All 10 themes, light"},
+        {"img": "themes-dark.png", "caption": "All 10 themes, dark"}
+      ],
+      "options": [
+        {"id": "ok", "label": "Start", "desc": "", "rec": true}
+      ]
+    },
+    {
+      "id": "bodymap",
+      "area": "Fix · Serious",
+      "title": "Body Map Taps Miss the Muscles",
+      "why": "On Stats, tapping a muscle on the body map is supposed to open what trained it. The tap areas are measured without the drawing's own shifts, so they sit above and to the left of the figures (red outlines in the first picture). Tapping the drawn chest opens nothing. The test from review 55 missed this because it tapped the hidden area directly, not the drawing.",
+      "now": [
+        {"img": "body-now.png", "caption": "Tap areas now (red outlines)"}
+      ],
+      "options": [
+        {"id": "fix", "label": "Fix it and test real taps", "desc": "Measure each muscle where it is drawn on screen. Add a test that taps the middle of the drawn chest and expects the Chest sheet. Mock-up: the tap areas line up, and tapping the chest opens it.", "img": "body-after-tap.png", "rec": true},
+        {"id": "fix-only", "label": "Fix it only", "desc": "Same fix, with no new test.", "img": "body-after.png"},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "trend",
+      "area": "Fix",
+      "title": "Weight Trend Falls Behind",
+      "why": "The trend line takes one step per weigh-in, not per day. Someone who weighs in every 3 days for 4 weeks sees a trend of 171.2 lb when they are really near 169.8. The line floats above the dots, and the card says down 0.8 lb when it is closer to 1.6 lb.",
+      "now": [
+        {"img": "trend-now.png", "caption": "Now: weigh-ins every 3 days"}
+      ],
+      "options": [
+        {"id": "fix", "label": "Count the days between weigh-ins", "desc": "A long gap moves the trend further, so the line follows the dots. Same data: 170.4 lb trend, down 1.6 lb in 4 weeks.", "img": "trend-after.png", "rec": true},
+        {"id": "fix-forecast", "label": "Fix it and add a forecast line", "desc": "Also add one sentence: \"At this pace: about 168.9 lb by Fri, Jan 1.\" From the \"Health & Fitness App UI – Weight Tracking Mobile UX\" shot on Dribbble, which shows weight predictions.", "img": "trend-forecast.png"},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "sync",
+      "area": "Fix",
+      "title": "Cloud Sync Redraws the Screen After Your Own Edits",
+      "why": "From reading the code, not seen live: after you change your profile, the cloud sends the same change back to the phone. Goku treats it as new, applies it, and redraws the screen a few seconds later. That could interrupt typing, for example in a note or a food name. No data is lost. I have not proven it on a real phone yet.",
+      "now": [],
+      "options": [
+        {"id": "prove", "label": "Prove it first, then fix it", "desc": "Run a local sync test that edits a profile and counts redraws. Fix it only if it happens: skip records the phone just sent.", "rec": true},
+        {"id": "fix", "label": "Fix it now", "desc": "Skip records the phone just sent, without the extra proof."},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "dots",
+      "area": "Polish",
+      "title": "Lines Start With a Dot",
+      "why": "Lines break before the \"·\" separator, so a line can start with \"· 45 s rest\" or \"· Show\". I saw this on every theme on phones. In the runner on the smallest phone, the timer line also wraps, and \"exercise 1 of 5\" starts in lowercase.",
+      "now": [
+        {"img": "polish-now.png", "caption": "Now: \"· 45 s rest\" and \"· Show\""}
+      ],
+      "options": [
+        {"id": "fix", "label": "Keep the dot on the line before", "desc": "The dot stays with the word before it, so no line starts with one. Also tidy the runner line.", "img": "polish-after.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "math",
+      "area": "Polish",
+      "title": "The Minus Sign Looks Like an Underscore",
+      "why": "In the Nutrition strip \"2,300 − 625 = 1,675\", the minus and equals signs sit low, so the minus reads like \"_\".",
+      "now": [
+        {"img": "math-now.png", "caption": "Now (smallest phone)"}
+      ],
+      "options": [
+        {"id": "fix", "label": "Center the signs", "desc": "Raise the minus and equals signs to the middle of the numbers.", "img": "math-after.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "tiles",
+      "area": "Polish",
+      "title": "Recap Tile Labels Break Oddly",
+      "why": "On the Arc Recap tiles, the small labels wrap mid-phrase: \"of 7 logged / days\" and \"on 7 / days\". In Erica's Weezy look the gaps between words also look uneven.",
+      "now": [
+        {"img": "tiles-now.png", "caption": "Now (smallest phone)"}
+      ],
+      "options": [
+        {"id": "fix", "label": "Put the label on its own line", "desc": "The big number stays on top, and the label sits under it as one short line.", "img": "tiles-after.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "library-desk",
+      "area": "Desktop",
+      "title": "Library Has Big Gaps on Desktop",
+      "why": "On a wide screen, the Library cards line up in rows. A tall card makes its whole row tall, so short cards like Push and Pull leave a big empty space under them.",
+      "now": [
+        {"img": "library-desktop.png", "caption": "Now: Library on desktop"}
+      ],
+      "options": [
+        {"id": "pack", "label": "Pack the cards into columns", "desc": "Each card sits right under the one above it, with no row gaps. No picture of this yet.", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "backstage",
+      "area": "Behind the Scenes",
+      "title": "Five Small Fixes You Won't See",
+      "why": "1. Rebuilding the food word list reuses the old list, so new words never get in. 2. If a food search fails, nothing tells you; the list just stays empty. 3. The calorie slider only counts the first 60 foods shown. 4. Some leftover code no longer does anything (the old Dragon Ball card and a few unused styles). 5. The Coach notes count can stay stale after a new week starts, until you go back to Home.",
+      "now": [],
+      "options": [
+        {"id": "all", "label": "Fix all five", "desc": "", "rec": true},
+        {"id": "some", "label": "Fix some", "desc": "Type the numbers in the notes."},
+        {"id": "leave", "label": "Leave them", "desc": ""}
+      ]
+    },
+    {
+      "id": "restfirst",
+      "area": "Idea",
+      "title": "When the Check-In Says Rest, Lead With Rest",
+      "why": "If your check-in says you are worn out, Home still leads with \"Enter the Chamber\" and \"Ghost… Beat it.\" The rest card sits below the workout. The coach says two things at once.",
+      "now": [
+        {"img": "rest-now.png", "caption": "Now: tired check-in"}
+      ],
+      "options": [
+        {"id": "first", "label": "Rest card first", "desc": "On a tired day the rest card moves above the workout. The workout is still one scroll away.", "img": "rest-first.png", "rec": true},
+        {"id": "line", "label": "One line in the workout card", "desc": "Keep the order, and add one line: \"Your check-in says rest. A light day or a rest day keeps your streak going.\"", "img": "rest-line.png"},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "kidgrid",
+      "area": "Idea · Lennon",
+      "title": "Lennon's Sticker Sheet",
+      "why": "Lennon's moves are a sideways strip. He sees about 2½ of his 9 cards, with a big empty space below. From the \"Gamified Kids Learning Mobile App UI\" shot on Dribbble, which shows all of a child's rewards at once.",
+      "now": [
+        {"img": "kid-now.png", "caption": "Now: sideways strip"}
+      ],
+      "options": [
+        {"id": "grid", "label": "Show all 9 as a sticker sheet", "desc": "A 3 by 3 grid with a count: \"3 of 9 moves done today.\" Done moves turn gold.", "img": "kid-grid.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "notestap",
+      "area": "Idea",
+      "title": "Coach Notes You Can Tap",
+      "why": "Coach notes tell you about things in other places, like your Saga or Nutrition, but you have to find them yourself.",
+      "now": [
+        {"img": "notes-now.png", "caption": "Now"}
+      ],
+      "options": [
+        {"id": "tap", "label": "Each note opens its place", "desc": "Tap a note to go there: \"Open Your Saga\", \"Open Nutrition\" or \"Try Quick Add\".", "img": "notes-tap.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "quickcheck",
+      "area": "Idea",
+      "title": "One-Tap Check-In on Home",
+      "why": "The full check-in has many questions, so on a busy day it gets skipped, and the coach plans without it. From the \"Mobile App Design for Fitness & Health — Daily Check-In\" shot on Dribbble, which asks one question and lets you skip.",
+      "now": [
+        {"img": "polish-now.png", "caption": "Now: no check-in on Home"}
+      ],
+      "options": [
+        {"id": "add", "label": "Add a one-tap card", "desc": "\"How do you feel today?\" with five faces. One tap saves it and hides the card. The full check-in is one tap away.", "img": "check-quick.png", "rec": true},
+        {"id": "leave", "label": "Leave it", "desc": ""}
+      ]
+    },
+    {
+      "id": "audit2",
+      "area": "Audit of the Audit",
+      "title": "Audit of the Audit",
+      "why": "What I corrected: I first thought Lennon could skip setting his grown-up code by tapping Switch Profile. I tested it in the app, and he can't; the code screen comes back every time, so I dropped it. I also dropped a Coach notes count mismatch (opening Quick Add caused it) and the flames over the name button (that's on purpose). The vest walk in kid mode was your choice, so I left it alone. Sync redraws are from reading code only, so that item asks to prove it first. What I did not cover: text at 125% size, a real iPhone, landscape phones, tablet widths, and food search on a slow phone (my slow-phone setting may not slow the search helper). The body map bug got past review 55's test, so the fix adds a test that taps the drawing itself.",
+      "now": [],
+      "options": [
+        {"id": "ok", "label": "Understood", "desc": "", "rec": true},
+        {"id": "recheck", "label": "Re-check something", "desc": "Type what in the notes."}
+      ]
+    }
+  ]
+}

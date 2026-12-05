@@ -3,7 +3,8 @@
 // Gymnastics setup promises weight is never shown on any screen, chart or summary.
 // Smoothing: John Walker, The Hacker's Diet, "Pencil and Paper" (fourmilab.ch/hackdiet):
 // today's trend = yesterday's trend + a tenth of (today's weight − yesterday's trend);
-// the first weigh-in starts the trend. Here one step is taken per weigh-in.
+// the first weigh-in starts the trend. A weigh-in after a gap of several days takes that many daily steps
+// toward it (2.38, review 60: one step per weigh-in left the line far behind people who weigh in every few days).
 import { esc, toast, overlay, sources } from './ui.js';
 import { profile, saveProfile, saveEntry, deleteEntry, entries, today, on } from './state.js';
 import { weight, weightUnit, toLb } from './units.js';
@@ -15,8 +16,12 @@ export const weightOn = p => p.kind === 'engine' && on(p, 'weight') && (!isMinor
 // [{ day, lb, trend }] oldest first.
 export function weightTrend(all) {
   const list = all.filter(e => e.type === 'weigh').sort((a, b) => a.day.localeCompare(b.day));
-  let tr = null;
-  return list.map(e => { tr = tr == null ? e.data.lb : tr + (e.data.lb - tr) / 10; return { day: e.day, lb: e.data.lb, trend: tr }; });
+  let tr = null, last = null;
+  return list.map(e => {
+    const gap = last ? Math.max(1, daysBetween(last, e.day)) : 1; last = e.day;
+    tr = tr == null ? e.data.lb : tr + (e.data.lb - tr) * (1 - 0.9 ** gap);
+    return { day: e.day, lb: e.data.lb, trend: tr };
+  });
 }
 // The trend on a day: the last value on or before it, else the first one after.
 export const trendOn = (pts, day) => (pts.filter(x => x.day <= day).pop() || pts[0])?.trend ?? null;
@@ -37,12 +42,17 @@ export function weightCard(p, all, t) {
   const now = shown.at(-1).trend, then = trendOn(pts, from), diff = now - then;
   const change = Math.abs(diff) < 0.1 ? 'steady' : `${diff < 0 ? 'down' : 'up'} ${weight(Math.abs(diff), p)} ${u}`;
   const span = Math.max(1, Math.round(daysBetween(shown[0].day, t) / 7));
+  // Where the trend points 4 weeks out (2.38, review 60, from the "Weight Tracking Mobile UX" shot on Dribbble):
+  // only with 2+ weeks of weigh-ins, at least 4 of them, and a real change.
+  const days = daysBetween(shown[0].day, shown.at(-1).day), ahead = addDays(t, 28);
+  const pace = days >= 14 && shown.length >= 4 && Math.abs(diff) >= 0.1 ? now + (now - shown[0].trend) / days * daysBetween(shown.at(-1).day, ahead) : null;
   return `<section class="card wtrend">${head}
     <svg viewBox="0 0 ${W} ${H}" class="wtchart" role="img" aria-label="Weight trend ${change} over ${span} week${span === 1 ? '' : 's'}">${dots}<path d="${line}" class="wt-line"/></svg>
     <p style="margin:0"><b class="num">${weight(now, p)} ${u}</b> trend · ${change} in ${span} week${span === 1 ? '' : 's'}</p>
+    ${pace != null ? `<p class="wtpace" style="margin:4px 0 0">At this pace: about <b class="num">${weight(pace, p)} ${u}</b> by ${prettyDay(ahead)}.</p>` : ''}
     <p class="sub" style="margin:4px 0 0">Dots are weigh-ins; the line is the trend. Daily ups and downs are mostly water. Last weigh-in: ${prettyDay(pts.at(-1).day)}.</p>
     ${btns}
-    ${sources(['Trend: John Walker, <a href="https://www.fourmilab.ch/hackdiet/e4/pencilpaper.html" target="_blank" rel="noopener">The Hacker\'s Diet, “Pencil and Paper”</a> (each day moves the trend a tenth of the way to that day\'s weight).'])}</section>`;
+    ${sources(['Trend: John Walker, <a href="https://www.fourmilab.ch/hackdiet/e4/pencilpaper.html" target="_blank" rel="noopener">The Hacker\'s Diet, “Pencil and Paper”</a> (each day moves the trend a tenth of the way to that day\'s weight; a gap of several days counts as that many days). The pace line assumes the last few weeks continue.'])}</section>`;
 }
 
 export function bindWeight(root, p, all) {

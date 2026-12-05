@@ -10,7 +10,7 @@ import { fuelCard, fuelRanges, timingCard, fuelNowCard } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
 import { loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
 import { openNutritionDay, nutritionDays, dayTotals } from './nutrition.js';
-import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
+import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge, quickFeelCard } from './homecards.js';
 import { trendCard } from './trend.js';
 import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
 import { scouterCard } from './scouter.js';
@@ -25,7 +25,7 @@ import { planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, m
 import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, REGIONS } from './muscles.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
 import { duelCard } from './duel.js';
-import { milestones, ballsCard, bindBalls, wishCard, bindWish } from './milestones.js';
+import { milestones, ballsCard, wishCard, bindWish } from './milestones.js';
 import { whyBtn } from './why.js';
 import { compareCard, feelGrid } from './compare.js';
 import { choices } from './coach.js';
@@ -296,6 +296,7 @@ export async function home() {
       ['timing', `${on(p, 'fuel') ? timingCard(p, trainedToday || cap, { open: trainedToday > 0 }) : ''}`],
       ['risk', riskCard(p, all, t)],
       ['restday', restCard(p, all, t)],
+      ['qfeel', quickFeelCard(p, all, t)],
       ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { lastEnd: Math.max(0, ...[...sessions.filter(s => s.day === t), ...todayActs].map(e => e.ts)) }) : ''],
       ['saga', sagaCard(arcs, t, { sessions, weighs })],
       ['hardsets', `${on(p, 'hypertrophy') ? `<section class="card">
@@ -312,7 +313,7 @@ export async function home() {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, ctx, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindBalls(root, p); bindSaga(root, arcs); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
+      bindShared(root, p, t); bindSaga(root, arcs); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.coach')) return;
         if (b.dataset.prog) { p.coach = { ...(p.coach || {}), progSeen: b.dataset.prog }; if (!b.dataset.g) await saveProfile(p); }
@@ -520,8 +521,8 @@ function openRunner(run) {
     const t = Date.now() - run.startedAt;
     const capLeft = run.cap * 60000 - t;
     if (!run.starter && capLeft <= 0 && !capBeeped) { capBeeped = true; beep(660, 260, 2); announce('Time cap reached. Finish when you are ready.'); }
-    put('#clock', run.starter ? clock(t) : clock(t) + (capLeft > 0 ? ' · cap ' + clock(capLeft) : ' · cap reached')); // a Starter workout has no time cap
-    put('#where', run.routine ? `Workout ${run.routine} · set ${run.round} of ${run.rounds} · move ${run.ex + 1} of ${run.plan.length}` : run.starter ? `Set ${run.round} of ${run.rounds} · move ${run.ex + 1} of ${run.plan.length}` : `Round ${run.round} of ${run.rounds} · exercise ${run.ex + 1} of ${run.plan.length}`);
+    put('#clock', run.starter ? clock(t) : clock(t) + (capLeft > 0 ? ' · cap\u00a0' + clock(capLeft) : ' · cap\u00a0reached')); // a Starter workout has no time cap
+    put('#where', run.routine ? `Workout ${run.routine} · set ${run.round} of ${run.rounds} · move ${run.ex + 1} of ${run.plan.length}` : run.starter ? `Set ${run.round} of ${run.rounds} · move ${run.ex + 1} of ${run.plan.length}` : `Round ${run.round} of ${run.rounds} · move ${run.ex + 1} of ${run.plan.length}`);
     const dk = run.round + '/' + run.rounds;
     if (dotsFor !== dk) { dotsFor = dk; $('#rdots').innerHTML = Array.from({ length: run.rounds }, (_, i) => `<i class="${i + 1 < run.round ? 'done' : i + 1 === run.round ? 'now' : ''}"></i>`).join(''); }
     // You against the ghost as a race bar (2.16, review 10): your reps fill it, a mark shows where the ghost was at this minute.

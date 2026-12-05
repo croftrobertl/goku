@@ -6,7 +6,7 @@ import { esc, round, toast } from './ui.js';
 import { prettyDay, weekday, minutesNow, clockOf } from './time.js';
 import { streak, lastWeek, recapNumbers } from './insights.js';
 import { whyBtn } from './why.js';
-import { dayProtein, quickLog, quickWater, addFood, nowMeal } from './nutrition.js';
+import { dayProtein, quickLog, quickWater, addFood, nowMeal, gutId } from './nutrition.js';
 import { sumN } from './foods.js';
 import { volume, volumeUnit } from './units.js';
 import { fuelRanges } from './fuel.js';
@@ -45,7 +45,7 @@ export function restCard(p, all, today) {
   const ci = day.find(e => e.type === 'checkin')?.data, g = day.find(e => e.type === 'gut')?.data;
   const tired = p.kind === 'perf' ? !!ci && readiness(ci, sleepTargetFor(p)) < 50 : !!g && (g.energy <= 2 || g.soreness >= 4);
   if (!plannedRest && !tired) return '';
-  return `<section class="card restcard"><img src="${art('pose/recharge.png')}" alt="" aria-hidden="true" width="200" height="200">
+  return `<section class="card restcard" data-lead><img src="${art('pose/recharge.png')}" alt="" aria-hidden="true" width="200" height="200">
     <p style="text-align:center;font-weight:700">${plannedRest ? 'Today is a planned rest day.' : 'Your check-in says your body could use a break.'}</p>
     <p class="sub" style="text-align:center">Relax and recharge. A rest day keeps your streak going.</p>
     <button class="cta2" data-restday style="margin-top:8px;width:100%">Log a rest day</button></section>`;
@@ -113,7 +113,7 @@ export function kiGauge(p, all, today) {
       ${pct >= 100 ? `<g class="rays">${rays}</g>` : ''}
       <circle class="core${pct ? '' : ' ember'}" cx="32" cy="32" r="19"/>
       <text x="32" y="36.5" text-anchor="middle"${pct >= 100 ? ' style="font-size:10.5px"' : ''}>${pct}%</text></svg>
-      <span><b>Today's ${esc(w('ki'))}</b><span class="sub">${what} today<span class="kitap"></span></span></span></button>
+      <span><b>Today's ${esc(w('ki'))}</b><span class="sub">${what} <span class="nw">today<span class="kitap"></span></span></span></span></button>
     <ul class="list kirows" id="kirows">${rows.map(([k, v]) => `<li><span>${esc(k)}</span><b class="num">${esc(v)}</b></li>`).join('')}
       <li><button class="link" data-hview="stats">Streak</button><b class="num">${s.days} day${s.days === 1 ? '' : 's'}${s.todayDone ? '' : ' · log today'}</b></li>
       <li><button class="link" data-go="saga">${esc(W('power'))} · ${esc(W('saga'))}</button><b class="num">${pl.toLocaleString('en-US')}</b></li></ul></section>`;
@@ -178,7 +178,28 @@ export function recapCard(p, all, today) {
     <div class="rtiles">${r.rows.map(tile).join('')}</div></section>`;
 }
 
+// One-tap check-in (2.38, review 60, from the "Daily Check-In" shot on Dribbble): energy in one tap on Home, until today
+// has an answer. It is the Energy answer in Nutrition's How you feel today, where sleep, soreness and the rest are.
+const FACES = [['Drained', 'M13 28q7-6 14 0'], ['Low', 'M13 27q7-3 14 0'], ['Okay', 'M13 26h14'], ['Good', 'M13 25q7 4 14 0'], ['Great', 'M12 24q8 7 16 0']];
+const face = m => `<svg viewBox="0 0 40 40" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="14" cy="16" r="1.6" fill="currentColor"/><circle cx="26" cy="16" r="1.6" fill="currentColor"/><path d="${m}"/></svg>`;
+export function quickFeelCard(p, all, today) {
+  if (p.kind === 'perf' || p.modules?.gut === false || p.modules?.nutrition === false) return '';
+  if (all.find(e => e.type === 'gut' && e.day === today)?.data?.energy != null) return '';
+  return `<section class="card qfeel"><h2>How's your energy today?</h2><p class="sub">One tap. It helps plan today's workout.</p>
+    <div class="qfaces" role="group" aria-label="Energy today">${FACES.map(([n, m], i) => `<button class="cta2" data-qfeel="${i + 1}" aria-label="${n}, ${i + 1} of 5">${face(m)}<span>${n}</span></button>`).join('')}</div>
+    <button class="link" data-qmore>Add sleep, soreness and more</button></section>`;
+}
+
 export function bindShared(root, p, today) {
+  root.querySelectorAll('[data-qfeel]').forEach(b => b.addEventListener('click', async () => {
+    const id = gutId(p, today), old = (await (await import('./db.js')).get('entries', id))?.data;
+    const g = old || { bloat: null, foods: [], supplements: [], fluidsOz: 0, protein: [], amWaist: null, pmWaist: null };
+    await saveEntry('gut', { ...g, energy: +b.dataset.qfeel }, { id, day: today });
+    toast('Saved. Add sleep, soreness and more in Nutrition.'); window.goku.render();
+  }));
+  root.querySelector('[data-qmore]')?.addEventListener('click', async () => {
+    const c = await import('./coach.js'); if (!c.isOpen('symptoms')) c.flipChoice('symptoms'); window.goku.go('nutrition');
+  });
   root.querySelectorAll('[data-restday]').forEach(b => b.addEventListener('click', async () => {
     b.disabled = true;
     await saveEntry('rest', {}, { id: p.id + ':rest:' + today, day: today }); toast('Rest day logged. Recovery is training too.', 6000, ['Undo', async () => { await deleteEntry(p.id + ':rest:' + today); window.goku.render(); }]); window.goku.render();

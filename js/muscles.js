@@ -189,7 +189,12 @@ function regionBoxes() {
   host.style.cssText = 'position:absolute;left:-9999px;top:0;width:407px;height:355px;visibility:hidden';
   host.innerHTML = `<svg viewBox="${VIEW}" width="407" height="355">${svgInner}</svg>`;
   document.body.append(host);
-  boxes = [...host.querySelectorAll('.m')].map(el => { const r = [...el.classList].find(c => c.startsWith('m-'))?.slice(2), b = el.getBBox(); return { r, x: b.x, y: b.y, w: b.width, h: b.height }; })
+  // getBBox ignores the groups' transforms, so each box goes through the shape's own matrix into the drawing's
+  // coordinates (2.38, review 60: the tap areas sat above and left of the figures).
+  const place = el => { const b = el.getBBox(), m = el.getCTM(); if (!m) return b;
+    const xs = [], ys = []; for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) { xs.push(m.a * x + m.c * y + m.e); ys.push(m.b * x + m.d * y + m.f); }
+    const x = Math.min(...xs), y = Math.min(...ys); return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }; };
+  boxes = [...host.querySelectorAll('.m')].map(el => { const r = [...el.classList].find(c => c.startsWith('m-'))?.slice(2), b = place(el); return { r, x: b.x, y: b.y, w: b.width, h: b.height }; })
     .filter(b => b.r && REGIONS[b.r] && b.r !== 'neck' && b.w > 0).sort((a, b) => b.w * b.h - a.w * a.h);
   host.remove();
   return boxes;

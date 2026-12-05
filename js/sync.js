@@ -136,6 +136,7 @@ async function run(pid) {
     if (hash !== link.profileHash) out.push({ id: PROFILE_ID, updatedAt: p.updatedAt || now, profile: shared });
     // 2 send in batches; every reply also brings what other phones changed
     let i = 0, more = true, got = 0;
+    const sent = new Set(); // what this run sent; the reply echoes it back, and it isn't news (2.38, review 60: it redrew the screen after every own edit)
     while (i < out.length || more) {
       const batch = []; let bytes = 0;
       while (i < out.length && batch.length < MAX_BATCH && bytes < MAX_BATCH_BYTES) {
@@ -143,8 +144,9 @@ async function run(pid) {
         batch.push({ rid: await K.rid(keys, o.id), v: o.updatedAt, del: !!o.deleted, blob, _o: o });
       }
       const res = await call('sync', { since: link.since, push: batch.map(({ _o, ...x }) => x) }, link.token);
+      for (const b of batch) sent.add(b.rid + ':' + b.v);
       for (const b of batch) { const o = b._o; if (o.id === PROFILE_ID) link.profileHash = hash; else if (o.deleted) delete link.known[o.id]; else link.known[o.id] = o.updatedAt; }
-      got += await apply(pid, keys, link, res.pull);
+      got += await apply(pid, keys, link, res.pull, sent);
       more = res.more;
     }
     link.lastAt = Date.now(); link.error = '';
@@ -164,11 +166,11 @@ async function run(pid) {
 }
 
 // Writes what came from the cloud, keeping whichever copy was edited last.
-async function apply(pid, keys, link, pull) {
+async function apply(pid, keys, link, pull, sent = new Set()) {
   applying = true; let n = 0;
   try {
     for (const x of pull) {
-      n += await applyOne(pid, keys, link, x);
+      if (!sent.has(x.rid + ':' + x.v)) n += await applyOne(pid, keys, link, x);
       link.since = Math.max(link.since, x.seq); // 2.36 (review 55): only after the record is written, so a failed write is fetched again
     }
   } finally { applying = false; }

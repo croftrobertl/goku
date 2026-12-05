@@ -63,7 +63,7 @@ const saveDay = (p, day, food, keep = false) => {
   if (!keep) hist = null; // water taps keep the cached history; foods change the pattern finder
   return food.items.length || food.water ? saveEntry('food', food, { id: foodId(p, day), day }) : db.del('entries', foodId(p, day));
 };
-const gutId = (p, day) => p.id + ':gut:' + day;
+export const gutId = (p, day) => p.id + ':gut:' + day;
 // The last four weeks of days (2.19, review 12), today at the right end; swipe for older days. Each ring shows how much
 // of the calorie target that day logged, or, with no target, whether anything was logged.
 async function dayRow(p, day, t, target) {
@@ -416,7 +416,9 @@ function foodSheet(meal, day, { scan = false } = {}) {
     if (q) {
       if (!all) { $('#fstat').textContent = failed ? "The food list couldn't load. Check your connection once, then it works offline." : 'Loading the food list…'; if (failed) { failed = false; foodsReady().then(() => { all = true; draw(); }).catch(() => { failed = true; draw(); }); } return; }
       if (q.length < 2) { $('#fstat').textContent = 'Keep typing…'; $('#fsugg').innerHTML = ''; $('#fres').innerHTML = ''; return; } // one letter matches nearly all 125,000 foods
-      const a2 = parseAmount(q), res = await findFoods(q, a2.q, mine);
+      const a2 = parseAmount(q); let res;
+      try { res = await findFoods(q, a2.q, mine); }
+      catch { if (seq === drawn) { $('#fstat').textContent = 'The search stopped working. Change a letter to try again.'; $('#fsugg').innerHTML = ''; $('#fres').innerHTML = ''; } return; } // 2.38 (review 60): never a silent empty list
       if (seq !== drawn) return;
       if (res.parts) return drawMulti(res.parts, seq);
       amt = a2;
@@ -424,7 +426,9 @@ function foodSheet(meal, day, { scan = false } = {}) {
       const wide = res.wide, kindOf = f => f.src === 'chain' ? 'rest' : f.src === 'brand' ? 'brand' : f.src === 'mine' ? 'mine' : 'basic';
       const counts = { basic: 0, rest: 0, brand: 0, mine: 0 }; for (const f of wide) counts[kindOf(f)]++;
       if (fkind !== 'all' && !counts[fkind]) fkind = 'all';
-      shown = Object.assign((fkind === 'all' ? wide : wide.filter(f => kindOf(f) === fkind)).slice(0, 60), { suggest: wide.suggest });
+      // A restaurant's whole menu stays in the list (2.38, review 60), so sorting and the calorie slider count every item, not the first 60.
+      const pool = fkind === 'all' ? wide : wide.filter(f => kindOf(f) === fkind), isOwn = f => res.chain && f.src === 'chain' && f.brand === res.chain;
+      shown = Object.assign(pool.slice(0, Math.max(60, pool.filter(isOwn).length)), { suggest: wide.suggest });
       // A dropdown since 2.31 (review 42).
       const chips = wide.length > 8 && Object.values(counts).filter(Boolean).length > 1 ? `<div class="fkindsel" data-raw>${choices([['all', 'All'], ['basic', 'Basic foods'], ['rest', 'Restaurants'], ['brand', 'Brands'], ['mine', 'My foods']]
         .filter(([k]) => k === 'all' || counts[k]).map(([k, n]) => [k, k === 'all' ? n : `${n} ${counts[k] >= 400 ? '400+' : counts[k]}`]), { id: 'fd-kind', attr: 'data-fkind', sel: [fkind], label: 'Show' })}</div>` : '';

@@ -284,8 +284,16 @@ const tcText = el => {
   }
 };
 const tcIn = root => { if (root.nodeType !== 1) return; if (root.matches(TC)) tcText(root); root.querySelectorAll(TC).forEach(tcText); };
+// No line starts with a "·" separator (2.38, review 60): the space before it becomes a no-break space, so the dot
+// stays at the end of the line before. One pass over every new piece of text, wherever it is drawn.
+function glueDots(root) {
+  if (root.nodeType === 3) { if (root.nodeValue.includes(' ·')) root.nodeValue = root.nodeValue.replace(/ ·/g, '\u00a0·'); return; }
+  if (root.nodeType !== 1 || !root.textContent.includes(' ·')) return;
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = tw.nextNode())) if (n.nodeValue.includes(' ·')) n.nodeValue = n.nodeValue.replace(/ ·/g, '\u00a0·');
+}
 export function startTitleCase() {
-  tcIn(document.body);
-  new MutationObserver(list => { for (const m of list) { const host = m.target.nodeType === 1 ? m.target : m.target.parentElement; const near = host?.closest(TC); if (near) tcText(near); m.addedNodes.forEach(tcIn); } })
+  tcIn(document.body); glueDots(document.body);
+  new MutationObserver(list => { for (const m of list) { const host = m.target.nodeType === 1 ? m.target : m.target.parentElement; const near = host?.closest(TC); if (near) tcText(near); m.addedNodes.forEach(tcIn); m.addedNodes.forEach(glueDots); } })
     .observe(document.body, { childList: true, subtree: true });
 }

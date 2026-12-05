@@ -92,25 +92,6 @@ export function ballsCard(list) {
     ${n === 7 ? '<p class="note">All seven gathered. Make a wish, then go set a new record.</p>' : ''}</section>`;
 }
 
-// Home: a one-time card for balls gathered since the last visit.
-export function newBallsCard(p, list) {
-  const seen = new Set(p.coach?.balls || []);
-  const fresh = list.filter(m => m.earned && !seen.has(m.stars));
-  if (!fresh.length) return '';
-  return `<section class="card coachnote"><p class="lbl">${esc(W(fresh.length > 1 ? 'balls' : 'ball'))} gathered</p>
-    <div class="ballrow">${fresh.map(m => ballSVG(m.stars, true, 44)).join('')}</div>
-    <p>${fresh.map(m => `<b>${skinOf(profile()) === 'dbz' ? `${m.stars}-star ball` : `${W('ball')} ${m.stars}`}:</b> ${esc(m.title)}.`).join(' ')}</p>
-    <button class="cta2" id="ballsSeen" data-stars="${fresh.map(m => m.stars).join(',')}" style="margin-top:10px;width:100%">Nice</button></section>`;
-}
-
-export function bindBalls(root, p) {
-  root.querySelector('#ballsSeen')?.addEventListener('click', async e => {
-    const add = e.target.dataset.stars.split(',').map(Number);
-    p.coach = { ...(p.coach || {}), balls: [...new Set([...(p.coach?.balls || []), ...add])].sort() };
-    await saveProfile(p); window.goku.render();
-  });
-}
-
 // Shenron's wish (2.2): with all seven balls gathered, one wish, once. The wish is a reward
 // inside the app: a hidden theme, an eternal aura, or a title beside your name.
 export const WISHES = [['theme', 'A new theme', () => `Unlock the ${themeName("eternal", THEMES.eternal)} theme: emerald and wish gold.`], ['aura', 'An eternal aura', 'Your avatar keeps a shimmering aura every day.'],

@@ -30,7 +30,7 @@ const shortLabel = s => s ? (s === W('enter') ? 'Train' : SHORT[s] || s.split(' 
 const QA_SHORT = { 'Add exercise': 'Exercise', 'Add Exercise': 'Exercise', 'Log a session': 'Session', 'Log a Session': 'Session', 'Add a skill': 'Skill', 'Add a Skill': 'Skill' };
 const qaLabel = s => QA_SHORT[s] || (s === W('enter') ? 'Train' : titleCase(shortLabel(s)));
 async function kiMenu(p, action, scr) {
-  db.setMeta('kiHint', true); document.querySelector('.kihint')?.remove();
+  db.setMeta('kiHint', true);
   const main = scr.mainAction ? await scr.mainAction() : null;
   const food = [], act = [];
   if (p.modules?.nutrition !== false) {
@@ -200,8 +200,10 @@ async function drawNow() {
     <p class="sub">${esc(e?.message || e)}</p><p class="note">Your data is untouched. Other screens still work, and Settings can export a backup.</p>
     ${tab === 'settings' ? '' : '<button class="cta" id="errSettings" style="margin-top:12px">Open Settings</button>'}</section>` }; }
   // Coach notes (2.36, review 55): Home works them out; other tabs show the last count until Home is drawn again.
-  if (view.notes) lastNotes[p.id] = view.notes;
-  const notes = notesFrom(p, { ...(lastNotes[p.id] || {}), tipSeen: !!(await db.getMeta('kiHint')) });
+  if (view.notes) lastNotes[p.id] = { ...view.notes, day: today() };
+  // 2.38 (review 60): off Home, last week's focus is dropped once the day changes, so the count isn't stale after a new week.
+  const ln = lastNotes[p.id] || {}, fresh = ln.day === today() ? ln : { balls: ln.balls };
+  const notes = notesFrom(p, { ...fresh, tipSeen: !!(await db.getMeta('kiHint')) });
   const fk = focusKey();
   const age = backupAgeDays(p);
   const stale = age === null ? Date.now() - p.createdAt > 7 * 86400000 : age >= 7;

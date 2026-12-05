@@ -17,7 +17,7 @@ import { sagaCard, bindSaga, arcsOf } from './saga.js';
 import { homeLayout, bindRows } from './homelayout.js';
 import { duelCard } from './duel.js';
 import { skillSummary, skillList } from './skills.js';
-import { milestones, ballsCard, bindBalls, wishCard, bindWish } from './milestones.js';
+import { milestones, ballsCard, wishCard, bindWish } from './milestones.js';
 import { whyBtn } from './why.js';
 import { perfCompareCard, feelGrid, PERF_Q } from './compare.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
@@ -151,7 +151,7 @@ export async function home() {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, {}, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindBalls(root, p); bindSaga(root, arcs); bindWish(root, p);
+      bindShared(root, p, t); bindSaga(root, arcs); bindWish(root, p);
       root.addEventListener('click', e => {
         if (e.target.closest('[data-ci]')) return openCheckin(e.target.closest('[data-ci]').dataset.ci);
         if (e.target.closest('[data-act]')) return editActivityById(e.target.closest('[data-act]').dataset.act);

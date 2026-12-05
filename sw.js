@@ -1,6 +1,6 @@
 // Offline cache. Release with tools/release.sh, which bumps CACHE_VERSION here and
 // VERSION in js/version.js together. The app then offers "Update" and never reloads on its own.
-const CACHE_VERSION = '2.37.1';
+const CACHE_VERSION = '2.38.0';
 const CACHE = 'goku-app-' + CACHE_VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
@@ -13,7 +13,8 @@ const FILES = [
 ];
 
 // The food list and barcode scanner are big and rarely change, so they live in their own
-// cache that survives app updates; bump DATA_VERSION only when tools/build-foods.py or build-foundation.py runs again.
+// cache that survives app updates; bump DATA_VERSION only when tools/build-foods.py or build-foundation.py runs again,
+// or when tools/build-vocab.mjs says the spelling list changed.
 const DATA_VERSION = 'foods-2026-11-06b';
 const DATA = 'goku-data-' + DATA_VERSION;
 const DATA_FILES = ['./data/foods.json', './data/foodvocab.json', './vendor/zxing.min.js']; // 2.36: foodvocab.json is new, so phones fetch only it

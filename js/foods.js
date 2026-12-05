@@ -42,7 +42,6 @@ export function tidyName(name, src) {
 const quiet = label => label.replace(/\b[A-Z]{2,}\b/g, w => w.toLowerCase()).replace(/(\d)\.0\b/g, '$1');
 export const tidyServing = p => String(p || '').split(';').map(x => { const [label, ...rest] = x.split('|'); return [quiet(label), ...rest].join('|'); }).join(';').replace(/(^|;)\s*[\d./]+\s*(?:ONZ|OZA|GRM|GR|MLT|Z)\s*\(([^()|;]+)\)(?=\|)/gi, '$1$2')
   .replace(/\(([^()|;]+)\) \(([^()|;]+)\)/g, '($1, $2)');
-export const foodAt = i => db?.[i] || null;
 
 // Serving choices: the food's own portions, then standard weights or volumes.
 export function portionsOf(f) {

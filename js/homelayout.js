@@ -7,7 +7,7 @@ import { W, skinOf } from './skins.js';
 // [id, name, can hide?] in the default order.
 export const CARDS = {
   engine: [['risk', 'Streak at risk', true], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Arc recap', true], ['coach', 'Coach questions', true], ['levelup', 'Level up', true],
-    ['nudge', 'Coach nudge', true], ['chamber', "Today's workout", false], ['restday', 'Rest day', true], ['circuit', 'Circuit', true], ['fuelnow', 'Fuel now', true], ['scouter', 'Scouter', true], ['duel', 'Duel', true], ['streak', 'Streak', true],
+    ['nudge', 'Coach nudge', true], ['qfeel', 'One-tap check-in', true], ['chamber', "Today's workout", false], ['restday', 'Rest day', true], ['circuit', 'Circuit', true], ['fuelnow', 'Fuel now', true], ['scouter', 'Scouter', true], ['duel', 'Duel', true], ['streak', 'Streak', true],
     ['activity', 'Other training', true], ['senzu', 'Body map', true], ['compare', 'This week vs last week', true], ['trend', 'Training trend', true], ['weight', 'Weight trend', true], ['feelgrid', 'Check-ins, last 2 weeks', true], ['stats', 'Last session and food', true],
     ['sleep', 'Sleep note', true], ['fuel', 'Fuel ranges', true], ['timing', 'Fuel timing', true], ['saga', 'Saga map', true], ['hardsets', 'Hard sets', true]],
   perf: [['risk', 'Streak at risk', true], ['ready', 'Scouter and readiness', false], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Arc recap', true], ['coach', 'Coach questions', true],
@@ -54,6 +54,10 @@ export function homeLayout(p, cards, { strip = '', rows = {}, side = '' } = {}) 
   const html = Object.fromEntries(cards), off = hidden(p);
   let ids = order(p).filter(id => !off.has(id) && html[id]?.trim() && sectionOf(id) === view);
   if (view === 'today') ids = [...ids.filter(id => !rows[id]), ...ids.filter(id => rows[id])]; // panels first, then the rows
+  // When the check-in says rest, the rest card leads, above the workout (2.38, review 60); the workout is still there below it.
+  if (view === 'today' && / data-lead[ >]/.test(html.restday || '') && ids.includes('restday') && ids.includes('chamber') && ids.indexOf('restday') > ids.indexOf('chamber')) {
+    ids = ids.filter(id => id !== 'restday'); ids.splice(ids.indexOf('chamber'), 0, 'restday');
+  }
   const item = id => view === 'today' && rows[id] ? row(id, html[id], rows[id]) : html[id];
   const body = ids.length ? `<div class="homecards">${ids.map(item).join('\n')}</div>`
     : `<p class="sub" style="text-align:center;margin-top:16px">${view === 'stats' ? 'Your stats show up here once you log a few days.' : 'Nothing here yet.'}</p>`;
