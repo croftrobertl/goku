@@ -120,12 +120,13 @@ export function wishCard(p, list) {
   if (p.coach?.wish || list.filter(m => m.earned).length < 7) return '';
   // Shenron rises (2.21, Rob's render) in the Dragon Ball skin; other skins keep the row of charms.
   // The Eras look (2.28): the finale snake rises from the seven bracelets.
+  // 2.39.1: the Dragon Ball look shows only the character (no rings), so Shenron offers no aura wish there.
   const dbz = skinOf(profile()) === 'dbz', drawn = hasArt(profile());
   return `<section class="card wish"><p class="lbl">All seven ${esc(w('balls'))}</p>
     ${drawn ? `<img class="shenron" src="${art('pose/shenron.png')}" alt="${dbz ? 'Shenron rises from the seven Dragon Balls' : `${esc(W('wisher'))} rises from the seven ${esc(w('balls'))}`}" width="240" height="${dbz ? 358 : 240}">`
       : `<div class="ballrow" style="justify-content:center">${list.map(m => ballSVG(m.stars, true, 32)).join('')}</div>`}
     ${encoreOn(p) ? `${encoreHTML(p)}<p class="orwish">Then make a wish in the app.</p>` : `<p style="text-align:center;font-weight:700">${esc(W('wisher'))} ${skinOf(profile()) === 'dbz' ? 'appears' : 'is here'}. Make one wish.</p>`}
-    <div class="moregrid">${WISHES.map(([k, n, d]) => `<button class="card pick" data-wish="${k}"><span><b>${n}</b><br><span class="sub">${esc(wishText(k, d))}</span></span></button>`).join('')}</div></section>`;
+    <div class="moregrid">${WISHES.filter(([k]) => !(k === 'aura' && dbz)).map(([k, n, d]) => `<button class="card pick" data-wish="${k}"><span><b>${n}</b><br><span class="sub">${esc(wishText(k, d))}</span></span></button>`).join('')}</div></section>`;
 }
 export function bindWish(root, p) {
   root.querySelectorAll('[data-pz]').forEach(b => b.addEventListener('click', () => {
