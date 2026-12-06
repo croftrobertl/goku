@@ -183,9 +183,11 @@ async function drawNow() {
   const charged = await poweredUp(p).catch(() => false);
   // Transformation stages (2.2): the streak powers the aura up; a wish can make it eternal.
   const days = streakSeen[p.id] || 0;
-  // Dragon Ball skin (2.20): the Super Saiyan forms, drawn as flames. Other skins keep the gold and blue rings.
-  const form = hasArt(p) && SKINS[skinOf(p)].auras !== false && p.coach?.wish !== 'aura' ? formFor(days) : null; // the Weezy look keeps the gold and blue rings
-  const [stage, stageName] = p.coach?.wish === 'aura' ? ['st-eternal', 'Eternal aura'] : form ? ['st-form', `${formName(form)} · ${days}-day streak`]
+  // Super Saiyan forms (2.20) are drawn as rings in the Eras look; Plain keeps the gold and blue rings.
+  // 2.39 (Rob's pick): the Dragon Ball look shows only the chosen character, with no flames, rings or glow.
+  const bare = skinOf(p) === 'dbz';
+  const form = !bare && hasArt(p) && SKINS[skinOf(p)].auras !== false && p.coach?.wish !== 'aura' ? formFor(days) : null; // the Weezy look keeps the gold and blue rings
+  const [stage, stageName] = bare ? ['', days ? `${days}-day streak` : 'Base form'] : p.coach?.wish === 'aura' ? ['st-eternal', 'Eternal aura'] : form ? ['st-form', `${formName(form)} · ${days}-day streak`]
     : days >= 30 ? ['st-blue', `Blue aura · ${days}-day streak`] : days >= 7 ? ['st-gold', `Gold aura · ${days}-day streak`] : ['', days ? `${days}-day streak` : 'Base form'];
   const kid = kidOn(p) && !grownUp(p); // 2.32: Lennon sees only kid mode; Grown-ups opens the rest
   const list = scr.tabs(p);
@@ -214,7 +216,7 @@ async function drawNow() {
     ${p.demo ? '<div class="demobar" role="status"><span>This is a sample with made-up data.</span><button class="cta2" id="demoEnd">Start my own</button></div>' : ''}
     <header class="top">
       ${kid ? `<span class="chip"><span class="aura">${avatarHTML(p, 36)}</span><span class="chipname"><span class="cn">${esc(p.name.trim().split(/\s+/)[0])}</span></span></span>` : `<button class="chip" id="switch" aria-label="Profile: ${esc(p.name)}. ${S.profiles.length > 1 ? 'Switch or add a profile' : 'Add a profile'}">
-        <span class="aura${charged ? ' charged' : ''} ${stage}" title="${esc(stageName)}${charged ? ' · protein goal reached today' : ''}">${form ? auraSVG(form, 36) : ''}${avatarHTML(p, 36)}</span><span class="chipname"><span class="cn">${esc(p.name.trim().split(/\s+/)[0])}</span>${p.coach?.wish === 'title' ? `<small class="wtitle">${esc(W('master'))}</small>` : ''}</span><span class="sub" aria-hidden="true">${GLY.swap}</span></button>`}
+        <span class="aura${charged && !bare ? ' charged' : ''} ${stage}" title="${esc(stageName)}${charged ? ' · protein goal reached today' : ''}">${form ? auraSVG(form, 36) : ''}${avatarHTML(p, 36)}</span><span class="chipname"><span class="cn">${esc(p.name.trim().split(/\s+/)[0])}</span>${p.coach?.wish === 'title' ? `<small class="wtitle">${esc(W('master'))}</small>` : ''}</span><span class="sub" aria-hidden="true">${GLY.swap}</span></button>`}
       <div class="meta">${notes.length && !kid ? notesPill(notes) : `<div>${prettyDay(today())}</div>`}${stale && !kid ? `<button class="badge" id="bk">${age === null ? 'Not backed up' : `Backup: ${age} days ago`}</button>` : ''}</div>
     </header>
     <main id="main">${view.html}${view.cta && !view.ctaShown ? `<button class="cta pagecta" id="pageCta">${esc(view.cta[0])}</button>` : ''}</main>`;
