@@ -19,7 +19,7 @@ import { formFor, formName, auraSVG } from './auras.js';
 import { setResting } from './avatar.js';
 import { maybeOver9000 } from './scouter.js';
 import { loggedEntries } from './insights.js';
-import { $, esc, toast, ask, overlay, setAccent, setTheme, setFeedback, titleCase, startTitleCase, GLY } from './ui.js';
+import { $, esc, toast, ask, overlay, closeSheets, setAccent, setTheme, setFeedback, titleCase, startTitleCase, GLY } from './ui.js';
 
 // One word under the center button: "Enter chamber" → Train, "Check in · 30 s" → Check in.
 const SHORT = { 'Enter chamber': 'Train', 'Log a session': 'Log', 'Add exercise': 'Add', 'Add a skill': 'Add', 'Add food': 'Add' };
@@ -113,7 +113,7 @@ import { startSync } from './sync.js';
 // The Saga screen (2.5) is Home's game cards on a page of their own, reached from the status strip.
 const sagaOf = home => async () => {
   const was = homeView(); setHomeView('saga');
-  try { const v = await home(); return { ...v, cta: null, html: `<div class="row"><h1 style="margin:0">${esc(W('saga'))}</h1><button class="cta2" data-tab="home">Back to Home</button></div>${v.html}` }; }
+  try { const v = await home(); return { ...v, cta: null, html: `<div class="row" style="margin-bottom:14px"><h1 style="margin:0">${esc(W('saga'))}</h1><button class="cta2" data-tab="home">Back to Home</button></div>${v.html}` }; }
   finally { setHomeView(was === 'saga' ? 'today' : was); }
 };
 const SCREENS = {
@@ -263,7 +263,7 @@ async function prepare(p) {
 }
 
 async function open(id) {
-  if (S.current !== id) tabs[id] = 'home'; // opening someone else's profile starts on their Home
+  if (S.current !== id) { tabs[id] = 'home'; if (S.current) closeSheets(); } // opening someone else's profile starts on their Home, with nothing left open from the last one (2.40)
   S.current = id;
   const p = profile();
   await db.setMeta('lastProfile', id);

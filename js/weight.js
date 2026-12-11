@@ -43,9 +43,9 @@ export function weightCard(p, all, t) {
   const change = Math.abs(diff) < 0.1 ? 'steady' : `${diff < 0 ? 'down' : 'up'} ${weight(Math.abs(diff), p)} ${u}`;
   const span = Math.max(1, Math.round(daysBetween(shown[0].day, t) / 7));
   // Where the trend points 4 weeks out (2.38, review 60, from the "Weight Tracking Mobile UX" shot on Dribbble):
-  // only with 2+ weeks of weigh-ins, at least 4 of them, and a real change.
+  // only with a weigh-in in the last 7 days (2.40), 2+ weeks of weigh-ins, at least 4 of them, and a real change.
   const days = daysBetween(shown[0].day, shown.at(-1).day), ahead = addDays(t, 28);
-  const pace = days >= 14 && shown.length >= 4 && Math.abs(diff) >= 0.1 ? now + (now - shown[0].trend) / days * daysBetween(shown.at(-1).day, ahead) : null;
+  const pace = daysBetween(pts.at(-1).day, t) <= 7 && days >= 14 && shown.length >= 4 && Math.abs(diff) >= 0.1 ? now + (now - shown[0].trend) / days * daysBetween(shown.at(-1).day, ahead) : null;
   return `<section class="card wtrend">${head}
     <svg viewBox="0 0 ${W} ${H}" class="wtchart" role="img" aria-label="Weight trend ${change} over ${span} week${span === 1 ? '' : 's'}">${dots}<path d="${line}" class="wt-line"/></svg>
     <p style="margin:0"><b class="num">${weight(now, p)} ${u}</b> trend · ${change} in ${span} week${span === 1 ? '' : 's'}</p>

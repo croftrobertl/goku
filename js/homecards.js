@@ -1,7 +1,7 @@
 // Home cards both profile types share: the streak with Senzu saves and the weekly arc recap.
 import { starterOn } from './plan.js';
 import { w, W, skinOf, art, hasArt } from './skins.js';
-import { saveEntry, saveProfile, deleteEntry, profile } from './state.js';
+import { saveEntry, saveProfile, deleteEntry, profile, restAllowance } from './state.js';
 import { esc, round, toast } from './ui.js';
 import { prettyDay, weekday, minutesNow, clockOf } from './time.js';
 import { streak, lastWeek, recapNumbers } from './insights.js';
@@ -18,26 +18,21 @@ import { powerLevel } from './scouter.js';
 const BEAN = () => skinOf(profile()) === 'plain' ? '<span class="pcheck" aria-hidden="true">✓</span>' // 2.36 (review 55): the Plain look shows a check, no Senzu bean
   : `<img class="sbean" src="${art('pose/senzu.png')}" alt="" aria-hidden="true" width="24" height="24">`;
 
-// Rest days that count each week: the days you don't plan to train (at least 1; 2 with no plan).
+export { restAllowance } from './state.js'; // kept with the profiles since 2.40
 const offDay = d => d.gym + d.vault === 0;
-export function restAllowance(p) {
-  if (p.kind === 'engine') return p.about?.days ? Math.max(1, 7 - +p.about.days) : 2;
-  const plan = p.settings.weekPlan || [], off = plan.filter(offDay).length;
-  return !plan.length || off === 7 ? 2 : Math.max(1, off);
-}
 
 // The last streak seen per profile, so the header can show the aura stage on any tab.
 export const streakSeen = {};
 
-// Rest day card (2.21, review 22), Dragon Ball skin. After a rest day is logged: Goku asleep on the Nimbus.
+// Rest day card (2.21, review 22). After a rest day is logged: Goku asleep on the Nimbus.
 // Before, when today looks like a recovery day, Relax & Recharge with a button to log the rest.
 //   Gymnastics: a planned rest day, or readiness under 50 in today's check-in.
 //   Strength: today's check-in says energy 1–2 or soreness 4–5.
 export function restCard(p, all, today) {
-  if (!hasArt(p)) return '';
+  const pic = (n, alt, px) => hasArt(p) ? `<img src="${art(`pose/${n}.png`)}" alt="${alt}"${alt ? '' : ' aria-hidden="true"'} width="${px}" height="${px}">` : ''; // 2.40 (review 61): the Plain look gets the card too, without a picture
   const day = all.filter(e => e.day === today), has = t => day.some(e => e.type === t);
   if (has('session') || has('activity')) return ''; // trained after all: no rest card
-  if (has('rest')) return `<section class="card restcard"><img src="${art('pose/restday.png')}" alt="Rest day" width="220" height="220">
+  if (has('rest')) return `<section class="card restcard">${pic('restday', 'Rest day', 220)}
     <p class="sub" style="text-align:center">Rest day logged. Recovery is training too.</p></section>`;
   const s = streak(all, today, restAllowance(p)); if (!s.restLeft) return '';
   const plan = p.kind === 'perf' ? p.settings.weekPlan || [] : [];
@@ -45,7 +40,7 @@ export function restCard(p, all, today) {
   const ci = day.find(e => e.type === 'checkin')?.data, g = day.find(e => e.type === 'gut')?.data;
   const tired = p.kind === 'perf' ? !!ci && readiness(ci, sleepTargetFor(p)) < 50 : !!g && (g.energy <= 2 || g.soreness >= 4);
   if (!plannedRest && !tired) return '';
-  return `<section class="card restcard" data-lead><img src="${art('pose/recharge.png')}" alt="" aria-hidden="true" width="200" height="200">
+  return `<section class="card restcard" data-lead>${pic('recharge', '', 200)}
     <p style="text-align:center;font-weight:700">${plannedRest ? 'Today is a planned rest day.' : 'Your check-in says your body could use a break.'}</p>
     <p class="sub" style="text-align:center">Relax and recharge. A rest day keeps your streak going.</p>
     <button class="cta2" data-restday style="margin-top:8px;width:100%">Log a rest day</button></section>`;
@@ -185,7 +180,7 @@ const face = m => `<svg viewBox="0 0 40 40" width="34" height="34" fill="none" s
 export function quickFeelCard(p, all, today) {
   if (p.kind === 'perf' || p.modules?.gut === false || p.modules?.nutrition === false) return '';
   if (all.find(e => e.type === 'gut' && e.day === today)?.data?.energy != null) return '';
-  return `<section class="card qfeel"><h2>How's your energy today?</h2><p class="sub">One tap. It helps plan today's workout.</p>
+  return `<section class="card qfeel"><h2>How's your energy today?</h2><p class="sub">One tap. On a low day, Goku suggests rest.</p>
     <div class="qfaces" role="group" aria-label="Energy today">${FACES.map(([n, m], i) => `<button class="cta2" data-qfeel="${i + 1}" aria-label="${n}, ${i + 1} of 5">${face(m)}<span>${n}</span></button>`).join('')}</div>
     <button class="link" data-qmore>Add sleep, soreness and more</button></section>`;
 }

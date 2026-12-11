@@ -54,6 +54,7 @@ function form(html, label, onSubmit, { goback } = {}) {
   return new Promise(resolve => {
     const { el, close } = overlay(`<div class="scroll">${html}<p class="msg" id="m" role="status"></p></div>`, { label });
     const msg = t => { el.querySelector('#m').textContent = t; };
+    el.addEventListener('shut', () => resolve(null));
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-close')) { close(); resolve(null); return; }

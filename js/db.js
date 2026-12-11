@@ -75,7 +75,27 @@ const changed = (s, v) => { if (s !== 'meta') for (const f of listeners) f(s); r
 export const get = (s, key) => shared(`g|${s}|${JSON.stringify(key)}`, () => req1(s, 'readonly', os => os.get(key)));
 export const all = s => req1(s, 'readonly', os => os.getAll());
 export const put = (s, val) => { wrote(); return req1(s, 'readwrite', os => os.put(val)).then(wrote).then(v => changed(s, v)); };
-export const del = (s, key) => { wrote(); return req1(s, 'readwrite', os => os.delete(key)).then(wrote).then(v => changed(s, v)); };
+export const del = (s, key) => { wrote(); return (s === 'entries' ? delEntry(key) : req1(s, 'readwrite', os => os.delete(key))).then(wrote).then(v => changed(s, v)); };
+// 2.40 (review 61): when an entry goes away, the moment it happened is kept (meta "gone:<profile>") for entries the
+// cloud knows about, in the same transaction. Sync sends that time, so a change made later on another phone wins.
+const delEntry = id => withDb(db => run(db, ['entries', 'meta'], 'readwrite', tx => {
+  const os = tx.objectStore('entries'), g = os.get(id);
+  g.onsuccess = () => { if (g.result) { os.delete(id); noteGone(tx, g.result.profileId, [id]); } };
+}));
+function noteGone(tx, pid, ids) {
+  const ms = tx.objectStore('meta'), l = ms.get('sync:' + pid);
+  l.onsuccess = () => {
+    const known = l.result?.value?.known, mine = known ? ids.filter(id => id in known) : [];
+    if (!mine.length) return;
+    const r = ms.get('gone:' + pid), now = Date.now();
+    r.onsuccess = () => ms.put({ key: 'gone:' + pid, value: { ...(r.result?.value || {}), ...Object.fromEntries(mine.map(id => [id, now])) } });
+  };
+}
+// Forgets the times of deletes the cloud has already heard about.
+export const pruneGone = (pid, known) => withDb(db => run(db, 'meta', 'readwrite', tx => {
+  const ms = tx.objectStore('meta'), r = ms.get('gone:' + pid);
+  r.onsuccess = () => { if (r.result) ms.put({ key: 'gone:' + pid, value: Object.fromEntries(Object.entries(r.result.value || {}).filter(([id]) => id in known)) }); };
+})).then(wrote);
 export const byIndex = (s, index, key) => shared(`i|${s}|${index}|${JSON.stringify(key)}`, () => req1(s, 'readonly', os => os.index(index).getAll(key)));
 export const byIndexRange = (s, index, lo, hi) => req1(s, 'readonly', os => os.index(index).getAll(IDBKeyRange.bound(lo, hi)));
 
@@ -86,13 +106,13 @@ export const putMany = (s, vals) => (wrote(), withDb(db => run(db, s, 'readwrite
 
 // Deletes a profile's entries and writes the new ones in ONE transaction:
 // if any write fails, nothing is deleted.
-export const replaceProfileEntries = (profileId, vals) => (wrote(), withDb(db => run(db, 'entries', 'readwrite', tx => {
-  const os = tx.objectStore('entries');
+export const replaceProfileEntries = (profileId, vals) => (wrote(), withDb(db => run(db, ['entries', 'meta'], 'readwrite', tx => {
+  const os = tx.objectStore('entries'), kept = new Set(vals.map(v => v.id)), gone = [];
   const cur = os.index('profile').openKeyCursor(IDBKeyRange.only(profileId));
   cur.onsuccess = () => {
     const c = cur.result;
-    if (c) { os.delete(c.primaryKey); c.continue(); }
-    else for (const v of vals) os.put(v);
+    if (c) { os.delete(c.primaryKey); if (!kept.has(c.primaryKey)) gone.push(c.primaryKey); c.continue(); }
+    else { for (const v of vals) os.put(v); noteGone(tx, profileId, gone); }
   };
 })).then(wrote).then(v => changed('entries', v)));
 
@@ -102,7 +122,7 @@ export const deleteProfile = profileId => (wrote(), withDb(db => run(db, ['profi
   const os = tx.objectStore('entries');
   const cur = os.index('profile').openKeyCursor(IDBKeyRange.only(profileId));
   cur.onsuccess = () => { const c = cur.result; if (c) { os.delete(c.primaryKey); c.continue(); } };
-  for (const k of ['run:', 'seeded:', 'sync:']) tx.objectStore('meta').delete(k + profileId);
+  for (const k of ['run:', 'seeded:', 'sync:', 'gone:']) tx.objectStore('meta').delete(k + profileId);
 })).then(wrote));
 
 // Everything on this phone, every profile, log and setting (2.27, the family reset).

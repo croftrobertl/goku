@@ -4,7 +4,7 @@ import * as db from './db.js';
 import { addDays, weekStart, daysBetween } from './time.js';
 import { activityGroups } from './activity.js';
 
-const LOGGED = ['session', 'activity', 'checkin', 'gut', 'rest', 'food'];
+const LOGGED = ['session', 'activity', 'checkin', 'gut', 'rest', 'food', 'weigh']; // 2.40 (review 61): a weigh-in counts as logging something
 export async function loggedEntries(p) {
   return (await db.byIndex('entries', 'profile', p.id)).filter(e => LOGGED.includes(e.type));
 }
@@ -15,7 +15,9 @@ export async function loggedEntries(p) {
 // earns a Senzu bean (up to 3). A missed day spends a bean instead of ending the streak.
 // Rest logged before the cap arrived (1.4.1, week of Oct 25 2026) always counts, so updating never costs a streak.
 const REST_CAP_FROM = '2026-10-25';
-export function streak(all, today, restPerWeek = 2) {
+// restPerWeek: a number, or a function from a day to the number that applied then (2.40).
+export function streak(all, today, restRule = 2) {
+  const allow = typeof restRule === 'function' ? restRule : () => restRule, restPerWeek = allow(today);
   const days = new Set(all.filter(e => e.type !== 'rest').map(e => e.day));
   const rest = new Set(all.filter(e => e.type === 'rest' && !days.has(e.day)).map(e => e.day));
   const thisWeek = weekStart(today);
@@ -28,7 +30,7 @@ export function streak(all, today, restPerWeek = 2) {
   const reached = {}; // the first day a run hit 7 and 30 days, for milestones
   for (let d = first; d <= today; d = addDays(d, 1)) {
     const ws = weekStart(d); if (ws !== week) { week = ws; used = 0; }
-    const counts = days.has(d) || (rest.has(d) && (d < REST_CAP_FROM || used++ < restPerWeek));
+    const counts = days.has(d) || (rest.has(d) && (d < REST_CAP_FROM || used++ < allow(d)));
     if (counts) { run++; if (run % 7 === 0 && beans < 3) beans++; for (const n of [7, 30]) if (run === n) reached[n] ||= d; }
     else if (d === today) break; // today isn't over yet
     else if (run > 0 && beans > 0) { beans--; saved++; savedDays.push(d); }

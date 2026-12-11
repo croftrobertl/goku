@@ -8,7 +8,7 @@
 import { profile, saveProfile, today } from './state.js';
 import { art } from './skins.js';
 import { artOf } from './muscles.js';
-import { overlay, esc, beep, unlockAudio, ask } from './ui.js';
+import { overlay, esc, beep, unlockAudio, ask, keepAwake } from './ui.js';
 import { showLock } from './lock.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
 import { prizesOf, prizeName, editPrizes } from './rewards.js';
@@ -84,7 +84,7 @@ export function kidHome(p) {
   const k = p.kid;
   return { html: `<div class="kid">${k.balls >= 7 ? wishHTML(p)
     : `<img class="kpose big kcards-on" src="${art('pose/letstrain.png')}" alt="" width="240" height="240">${moveCards(p)}
-    <button class="cta kgo" id="kidGo">Let's train!</button>${row7(k.balls)}`}
+    ${ballLine(p)}<button class="cta kgo" id="kidGo">${starsToday(p) ? 'Keep Going!' : "Let's train!"}</button>${row7(k.balls)}`}
     <p class="kgrown"><button class="link" id="kidGrown">Grown-ups</button></p></div>`,
   bind: root => {
     root.querySelector('#kidGo')?.addEventListener('click', () => kidRun(p));
@@ -95,11 +95,19 @@ export function kidHome(p) {
 
 // Today's moves as big picture cards (2.36, review 55, from the kids' design app on Dribbble). After today's workout they
 // turn gold, each with a star. 2.38 (review 60): all of them at once as a sticker sheet, with a count above.
+// 2.40 (review 61): today's stars are kept, so stopping and coming back picks up at the next move. A new day starts fresh.
+const starsToday = p => p.kid.today?.day === today(p) ? Math.min(p.kid.today.done, steps(p).length) : 0;
+const NUMBER = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'];
+// The next Dragon Ball, counting down today's moves (2.40, review 61).
+function ballLine(p) {
+  const n = p.kid.balls, left = steps(p).length - starsToday(p), name = `${NUMBER[n]}-star Dragon Ball`;
+  return `<div class="kroad">${ball(n + 1, true, 64)}<span>${left ? `${left} more move${left === 1 ? '' : 's'} to your<br>${name}!` : `Your ${name}<br>is ready!`}</span></div>`;
+}
 function moveCards(p) {
   const done = (p.kid.days || []).includes(today(p));
-  const one = steps({ ...p, kid: { ...p.kid, rounds: 1 } });
-  return `<p class="kcount">${done ? `All ${one.length} moves done today!` : `Today's moves: 0 of ${one.length} done.`}</p><div class="kcards" role="list" aria-label="${done ? "Today's moves, all done" : "Today's moves"}">${one.map(s => { const a = s.id && artOf(s.id);
-    return `<div class="kcard${done ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
+  const one = steps({ ...p, kid: { ...p.kid, rounds: 1 } }), got = starsToday(p), all = steps(p).length;
+  return `<p class="kcount">${done && !got ? `All ${one.length} moves done today!` : `Today's moves: ${got} of ${all} done.`}</p><div class="kcards" role="list" aria-label="${done && !got ? "Today's moves, all done" : "Today's moves"}">${one.map((s, n) => { const a = s.id && artOf(s.id);
+    return `<div class="kcard${(done && !got) || n < got ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
 }
 
 function wishHTML(p) {
@@ -125,12 +133,14 @@ async function collectAgain(p) {
 async function kidRun(p) {
   await unlockAudio();
   const list = steps(p);
-  let i = 0, count = 0, got = 0, phase = 'move', timer = null, left = 0;
+  let got = starsToday(p), i = Math.min(got, list.length - 1), count = 0, phase = got >= list.length ? 'star' : 'move', timer = null, left = 0;
+  keepAwake(true); // the screen stays on through the vest walk and the holds (2.40, review 61)
   const { el, close } = overlay('', { label: 'Workout', id: 'kidrun' });
   el.classList.add('kidrun');
   const inner = el.querySelector('.inner');
   const stop = () => { clearInterval(timer); timer = null; try { speechSynthesis.cancel(); } catch { /* none */ } };
-  const done = () => { stop(); close(); window.goku.render(); };
+  const done = () => { stop(); keepAwake(false); close(); window.goku.render(); };
+  el.addEventListener('shut', () => { stop(); keepAwake(false); }); // someone switched profiles
   function draw() {
     const s = list[i], a = s && s.id && artOf(s.id);
     if (phase === 'move') inner.innerHTML = `<div class="kid">
@@ -157,7 +167,7 @@ async function kidRun(p) {
     inner.querySelector('#kYay')?.addEventListener('click', done);
     inner.querySelector('#kTap, #kNext, #kYay')?.focus({ preventScroll: true });
   }
-  function star() { stop(); got++; phase = 'star'; beep(1046, 140, 2); draw(); }
+  function star() { stop(); got++; phase = 'star'; p.kid = { ...p.kid, today: { day: today(p), done: got } }; saveProfile(p); beep(1046, 140, 2); draw(); }
   function tap() {
     const s = list[i];
     if (s.hold) {
@@ -173,10 +183,11 @@ async function kidRun(p) {
   async function next() {
     if (i + 1 < list.length) { i++; count = 0; phase = 'move'; draw(); say(p, line(list[i])); return; }
     if (finished) return; finished = true;
-    p.kid = { ...p.kid, balls: Math.min(7, p.kid.balls + 1), days: [...(p.kid.days || []), today(p)].slice(-200) };
+    const { today: _, ...kid } = p.kid; // the day's stars became a Dragon Ball
+    p.kid = { ...kid, balls: Math.min(7, p.kid.balls + 1), days: [...(p.kid.days || []), today(p)].slice(-200) };
     await saveProfile(p); phase = 'ball'; beep(880, 180, 3); draw();
   }
-  draw(); say(p, line(list[0]));
+  draw(); if (phase === 'move') say(p, line(list[i]));
 }
 
 // Grown-ups: the passcode, then the prize, the levels and the full app.

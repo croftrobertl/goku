@@ -101,7 +101,8 @@ export async function home() {
           <button class="cta2" data-ci="${t}" style="margin-top:8px">Check in</button></div>` })],
       ['risk', riskCard(p, all, t)],
       ['restday', restCard(p, all, t)],
-      ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { at: planned.at ?? null, minutes: planned.gym + planned.vault, lastEnd: Math.max(0, ...todays.map(s => s.ts)) }) : ''],
+      ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { at: planned.gym + planned.vault ? planned.at ?? null : null, // 2.40: no practice, nothing to eat for
+        minutes: planned.gym + planned.vault, lastEnd: Math.max(0, ...todays.map(s => s.ts)) }) : ''],
       ['balls', ''], // 2.36 (review 55): new Dragon Balls are a Coach note now (notes.js)
       ['wish', wishCard(p, milestones(p, all, t, skills))],
       ['recap', `${recapCard(p, all, t)}`],
@@ -141,7 +142,7 @@ export async function home() {
       ['feelgrid', feelGrid(all.filter(e => e.type === 'checkin'), t, { q: PERF_Q, sleepTarget: sleepTarget(p), attr: 'ci', where: 'as a check-in' })],
       ['fuel', `${on(p, 'fuel') ? fuelCard(p, fuelMin, { title: fuelMin ? 'Fuel today' : 'Fuel · rest day' }) : ''}`],
       ['timing', `${on(p, 'fuel') ? timingCard(p, fuelMin) : ''}`],
-      ['saga', sagaCard(arcs, t, { skills })],
+      ['saga', sagaCard(arcs, t, { skills, all })],
       ['longday', `${on(p, 'fuel') && planned.gym + planned.vault >= 240 ? `<section class="card"><p class="lbl">Long day</p>
         <p>Pack a snack for the break, a water bottle, and something to eat soon after you finish.</p></section>` : ''}`]
     ], { strip: kiGauge(p, all, t), side: goalsSide, rows: {
@@ -151,7 +152,7 @@ export async function home() {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, {}, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindSaga(root, arcs); bindWish(root, p);
+      bindShared(root, p, t); bindSaga(root, arcs, { all }); bindWish(root, p);
       root.addEventListener('click', e => {
         if (e.target.closest('[data-ci]')) return openCheckin(e.target.closest('[data-ci]').dataset.ci);
         if (e.target.closest('[data-act]')) return editActivityById(e.target.closest('[data-act]').dataset.act);
@@ -164,7 +165,7 @@ export async function home() {
 // ---------- Check-in (any of the last 14 days) ----------
 // 2.36 (review 55): a picked day belongs to one profile on one day. Opening Check-in later, or as someone else, starts on today
 // (it used to reopen an old day and overwrite it).
-let checkinDay = null, checkinFor = '';
+let checkinDay = null, checkinFor = '', draft = null; // draft: answers not saved yet, kept through a redraw (2.40, review 61)
 export const openCheckin = day => { checkinDay = day; checkinFor = profile().id + '|' + today(); window.goku.go('checkin'); };
 
 // The body map (2.31, review 43): the Library's OpenStax drawing, front and back, with a ring to tap on each area.
@@ -193,7 +194,8 @@ export async function checkinView() {
   const existing = (await db.get('entries', id))?.data;
   const prev = (await entries('checkin')).filter(x => x.day < day).pop()?.data;
   const health = (await entries('sleep')).find(x => x.day === day)?.data.hours; // from the Scouter link, if used
-  const c = existing ? structuredClone(existing) : {
+  const key = p.id + '|' + day; if (draft?.key !== key) draft = null;
+  const c = draft ? draft.c : existing ? structuredClone(existing) : {
     sleepH: health ? Math.round(health * 2) / 2 : prev?.sleepH ?? 9, sleepQ: 3, fatigue: 3, stress: 2, mood: 3, fun: 3, sore: [],
     archPain: false, techPain: false, dizzy: false,
   };
@@ -208,7 +210,7 @@ export async function checkinView() {
     cta: [existing ? 'Update check-in' : 'Save check-in', guard(async () => {
       await saveEntry('checkin', c, { id, day });
       toast(day === t ? 'Check-in saved' : 'Saved for ' + prettyDay(day));
-      checkinDay = null; window.goku.go('home');
+      checkinDay = null; draft = null; window.goku.go('home');
     })],
     html: `<div class="row"><h1>Check-in</h1>${dayPicker(day, t, 'Check-in day')}</div>
     <p class="sub">${existing ? 'Already saved. Change anything and tap Update.' : 'About 30 seconds. There are no wrong answers.'}</p>
@@ -236,6 +238,7 @@ export async function checkinView() {
     bind(root) {
       const toggleSore = a => { c.sore = c.sore.includes(a) ? c.sore.filter(x => x !== a) : [...c.sore, a]; sync(); };
       function sync() {
+        draft = { key, c };
         root.querySelectorAll('[data-area],[data-sore]').forEach(n => n.setAttribute('aria-pressed', c.sore.includes(n.dataset.area || n.dataset.sore)));
         root.querySelectorAll('[data-sc]').forEach(n => n.setAttribute('aria-pressed', c[n.dataset.sc] === +n.dataset.v));
         root.querySelectorAll('[data-yn]').forEach(n => n.setAttribute('aria-pressed', !!c[n.dataset.yn] === !!+n.dataset.v));

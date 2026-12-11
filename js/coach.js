@@ -251,8 +251,9 @@ export function questionRead(q, p, root) {
     const errs = [!q.onlyWeight && v('#q-h') && (hi === null || hi < 36 || hi > 96) ? `That height doesn't look right. Use ${lengthUnit(p)}.` : '',
       v('#q-w') && (lb === null || lb < 40 || lb > 600) ? `That weight doesn't look right. Use ${weightUnit(p)}.` : ''].filter(Boolean);
     if (errs.length) return errs.join(' ');
-    if (!q.onlyWeight && v('#q-h')) a.heightIn = round(hi, 2);
-    if (v('#q-w')) { a.weightLb = round(lb, 1); a.weightAt = Date.now(); }
+    if (!q.onlyWeight && v('#q-h') && v('#q-h') !== String(length(a.heightIn, p) ?? '')) a.heightIn = round(hi, 2);
+    if (v('#q-w') && v('#q-w') !== String(weight(a.weightLb, p) ?? '')) { // 2.40 (review 61): an untouched box isn't a new weigh-in
+      a.weightLb = round(lb, 1); a.weightAt = Date.now(); }
   }
   if (q.type === 'number' && v('#q-n')) {
     const n = +v('#q-n');

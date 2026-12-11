@@ -8,7 +8,7 @@ import { cleanBackup } from './validate.js';
 import { planId, onHold } from './plan.js';
 import { esc, ask, overlay, toast, guard, GLY } from './ui.js';
 import { VERSION } from './version.js';
-import { dayKey } from './time.js';
+import { dayKey, activeSecs } from './time.js';
 import { phoneCheck } from './devcheck.js';
 import { THEMES, MODES } from './themes.js';
 import { w, W, SKINS, skinOf, themeName, art } from './skins.js';
@@ -201,6 +201,7 @@ export async function applyBackup(cur, prof, entries, choice) {
     Object.assign(cur, { name: rest.name, accent: rest.accent || cur.accent, dayEndsAt: rest.dayEndsAt, modules: { ...cur.modules, ...rest.modules },
       units: rest.units || cur.units, tz: rest.tz || cur.tz, custom: rest.custom, about: rest.about || cur.about, coach: rest.about ? rest.coach || cur.coach : cur.coach,
       avatar: rest.avatar === undefined ? cur.avatar : rest.avatar,
+      ...(rest.restLog ? { restLog: rest.restLog } : {}), // 2.40
       ...(rest.kid ? { kid: rest.kid } : {}), ...(rest.prizes ? { prizes: rest.prizes } : {}), ...(rest.encore ? { encore: rest.encore } : {}), // 2.33: kid mode and the prize list come back too
       ...(rest.plan && cur.kind === 'engine' ? { plan: rest.plan } : {}), // 2.36 (review 55): and the starting plan
       // Duels stay as chosen on this phone, and an older backup without a Home layout keeps this one.
@@ -264,7 +265,7 @@ async function deleteThisProfile() {
     [{ label: 'Export a backup first', value: 'export' }, { label: 'Delete profile', value: 'delete', danger: true }]);
   if (sure === 'export') return exportNow(false);
   if (sure !== 'delete') return;
-  if (!(await showLock(p, { mode: 'verify', cancellable: true }))) return;
+  if (p.lock.pin && !(await showLock(p, { mode: 'verify', cancellable: true }))) return; // 2.40: with no passcode there is nothing to check
   await db.deleteProfile(p.id);
   S.profiles = S.profiles.filter(x => x.id !== p.id);
   toast('Profile deleted');
@@ -346,6 +347,8 @@ const GROUPS = [
 ];
 let openGroup = null, findText = '';
 export const openSettingsGroup = g => { openGroup = g; findText = ''; };
+// A section named the same as its page drops its own heading (2.40, review 61: "About You" twice in a row).
+const onceOnly = ({ h, label }, title) => label.toLowerCase() === title.toLowerCase() ? h.replace(/<p class="lbl"[^>]*>[\s\S]*?<\/p>\s*/, '') : h;
 const plain = h => h.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 export async function settingsView() {
   const p = profile(), full = await settingsFull();
@@ -370,7 +373,7 @@ export async function settingsView() {
   const q = findText.trim().toLowerCase();
   const hits = q ? secs.filter(x => plain(x.h).toLowerCase().includes(q)) : [];
   const html = openGroup
-    ? `<div class="row"><button class="cta2" id="sback" aria-label="Back to Settings">${GLY.left} Settings</button></div><h1>${GROUPS.find(g => g[0] === openGroup)[1]}</h1>${secs.filter(x => x.g === openGroup).map(x => x.h).join('')}`
+    ? `<div class="row"><button class="cta2" id="sback" aria-label="Back to Settings" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">${GLY.left} Settings</button></div><h1>${GROUPS.find(g => g[0] === openGroup)[1]}</h1>${secs.filter(x => x.g === openGroup).map(x => onceOnly(x, GROUPS.find(g => g[0] === openGroup)[1])).join('')}`
     : `<h1>Settings</h1><input type="search" id="sfind" placeholder="Search settings" aria-label="Search settings" value="${esc(findText)}" style="width:100%;margin-bottom:12px">
       ${q ? (hits.length ? hits.map(x => x.h).join('') : '<div class="empty"><p>Nothing in Settings matches that.</p></div>')
         : `<section class="card"><ul class="list">${GROUPS.slice(0, 5).map(row).join('')}</ul></section><section class="card"><ul class="list">${GROUPS.slice(5).map(row).join('')}</ul></section>`}`;
@@ -434,7 +437,7 @@ export async function goalsCard(p) {
   const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li class="goal"><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
     ${pct != null ? `<span class="gbar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span>` : ''}</span><button class="cta2 rowedit" data-goal="${k}" ${extra} aria-label="${set ? 'Edit' : 'Set'} ${name}">${set ? 'Edit' : 'Set'}</button></li>`);
   if (eng && planId(p) !== 'food') { const d = +p.about?.days || 0; row('days', IC.bolt, 'Workouts', d ? `${d} a week · ${sessions.length} so far this week` : 'Not set', d ? sessions.length / d : null, !!d, 'data-setup="days"'); }
-  if (eng && planId(p) === 'move') { const m = Math.round(sessions.reduce((a, s) => a + Math.max(1, (s.data.endedAt - s.data.startedAt) / 60000), 0) + acts.reduce((a, x) => a + (x.data.minutes || 0), 0)), g = moveGoal(p);
+  if (eng && planId(p) === 'move') { const m = Math.round(sessions.reduce((a, s) => a + Math.max(1, activeSecs(s.data) / 60), 0) + acts.reduce((a, x) => a + (x.data.minutes || 0), 0)), g = moveGoal(p);
     row('move', IC.run, 'Move minutes', `${g} a week · ${m} so far this week`, m / g, true); }
   if (eng) { const g = p.settings.proteinTarget; row('protein', IC.drumstick, 'Protein', g ? `${g} g ${p.settings.proteinPer === 'meal' ? 'a meal' : 'a day'} · ${sum('p')} g today` : 'Not set · a range sized for you shows in Nutrition', g && p.settings.proteinPer !== 'meal' ? sum('p') / g : null, !!g); }
   if (bodyOn && p.modules.nutrition !== false) { const g = p.settings.kcalTarget; row('kcal', IC.flame, 'Calories', g ? `${g.toLocaleString('en-US')} a day · ${sum('kcal').toLocaleString('en-US')} today` : 'Not set', g ? sum('kcal') / g : null, !!g); }
@@ -546,7 +549,7 @@ async function settingsFull() {
       <button class="cta2" id="imp" style="width:100%;margin-top:8px">Import a backup</button>
     </section>
     <section class="card"><p class="lbl">${esc(W('scouter'))} link · Apple Health</p>
-      <p class="sub">Bring sleep and workouts from the Health app into Goku with an Apple Shortcut. Everything stays on this phone.</p>
+      <p class="sub">Bring sleep and workouts from the Health app into Goku with an Apple Shortcut.${link?.token ? ' It is saved with the rest of your profile, in Cloud Sync too.' : ' Everything stays on this phone.'}</p>
       <button class="cta2" id="health" style="width:100%;margin-top:8px">Import from Health</button>
       <button class="link" id="healthHow" style="width:100%">How to set up the shortcut</button>
     </section>
@@ -565,7 +568,7 @@ async function settingsFull() {
     <section class="card"><p class="lbl">About</p>
       <p class="sub">Goku ${esc(VERSION)} · data format ${SCHEMA_VERSION}</p>
       <p class="sub">Storage: ${persisted ? 'protected from automatic clearing' : 'not yet protected; keep regular backups'}</p>
-      <p class="note">No accounts, no servers, no tracking. Nothing you enter leaves this phone unless you export it.</p>
+      <p class="note">${link?.token ? 'No ads and no tracking. Cloud Sync is on, so a locked copy of this profile is kept in the cloud. Only your password or recovery key opens it.' : 'No ads and no tracking. Nothing you enter leaves this phone unless you export it or turn on Cloud Sync.'}</p>
       <p class="note">Goku is a fan-made app. Dragon Ball belongs to Akira Toriyama, Bird Studio, Shueisha and Toei Animation. Goku is not affiliated with them.</p>
       <button class="cta2 danger" id="delp" style="width:100%;margin-top:12px">Delete this profile</button>
     </section>

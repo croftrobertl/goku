@@ -65,10 +65,30 @@ export const on = (p, key) => p.modules[key] !== false;
 
 export const S = { profiles: [], current: null };
 
+// Rest days that count each week: the days you don't plan to train (at least 1; 2 with no plan).
+export function restNow(p) {
+  if (p.kind === 'engine') return p.about?.days ? Math.max(1, 7 - +p.about.days) : 2;
+  const plan = p.settings?.weekPlan || [], off = plan.filter(d => d.gym + d.vault === 0).length;
+  return !plan.length || off === 7 ? 2 : Math.max(1, off);
+}
+// 2.40 (review 61): when that number changes, the day it changed is kept, so past weeks keep the rule they were earned
+// under and the streak doesn't jump. p.restLog = [{ from: first day, n }], starting with from ''.
+function noteRest(p) {
+  const n = restNow(p), log = p.restLog?.length ? p.restLog : (p.restLog = [{ from: '', n }]), last = log.at(-1);
+  if (last.n === n) return;
+  const t = today(p);
+  if (last.from !== t) log.push({ from: t, n }); else if (log.at(-2)?.n === n) log.pop(); else last.n = n;
+}
+export function restAllowance(p) {
+  const t = today(p), log = p.restLog || [];
+  return day => day >= t ? restNow(p) : log.findLast(x => x.from <= day)?.n ?? restNow(p);
+}
+
 export async function loadProfiles() {
   S.profiles = (await db.all('profiles')).sort((a, b) => a.createdAt - b.createdAt);
   // Symptom check-ins (1.9) start off for practice-log profiles made before they existed.
   for (const p of S.profiles) if (p.kind === 'perf' && p.modules && !('gut' in p.modules)) { p.modules.gut = false; await db.put('profiles', p); }
+  for (const p of S.profiles) if (!p.restLog) { noteRest(p); await db.put('profiles', p); } // 2.40: today's rule covers everything so far
   return S.profiles;
 }
 
@@ -82,6 +102,7 @@ export async function saveLock(p) {
   if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
 }
 export async function saveProfile(p) {
+  noteRest(p);
   p.updatedAt = Date.now();
   await db.put('profiles', p);
   const i = S.profiles.findIndex(x => x.id === p.id);

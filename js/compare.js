@@ -1,12 +1,12 @@
 // Two Stats cards from review 12 (2.19): this week against the same days last week, and the last two weeks of check-ins.
 import { esc, round } from './ui.js';
-import { addDays, weekStart } from './time.js';
+import { addDays, weekStart, activeSecs } from './time.js';
 import { weight, weightUnit } from './units.js';
 import { weightTrend, trendOn } from './weight.js';
 import { minutesOf } from './activity.js';
 
 const reps = s => s.data.sets.reduce((a, set) => a + set.stages.reduce((b, st) => b + st.reps, 0), 0);
-const mins = s => Math.max(1, (s.data.endedAt - s.data.startedAt) / 60000);
+const mins = s => Math.max(1, activeSecs(s.data) / 60);
 const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
 
 // One "was → now" row. better: true when higher is better, false when lower is, null for no color.

@@ -36,7 +36,7 @@ export function announce(text) {
 // A quick second tap on a sheet's button would land on whatever sits under it once the sheet
 // closes (a double-tapped "Add" opened the camera), so real taps are ignored for a moment after.
 function swallowTaps(ms = 350) {
-  const stop = e => { if (e.isTrusted) { e.stopPropagation(); e.preventDefault(); } };
+  const stop = e => { if (e.isTrusted || e.fast) { e.stopPropagation(); e.preventDefault(); } }; // e.fast: the fast-tap click below, which used to slip through (2.40, review 61)
   document.addEventListener('click', stop, true);
   setTimeout(() => document.removeEventListener('click', stop, true), ms);
 }
@@ -66,6 +66,7 @@ export function overlay(content, { label = 'Dialog', id } = {}) {
   if (id) el.id = id;
   el.innerHTML = `<div class="inner">${content}</div>`;
   document.body.append(el);
+  swallowTaps(); // a double tap that opens a sheet doesn't also press what appears under the finger (2.40)
   // A search sheet starts in its search box, so typing and Enter search instead of pressing Close.
   // Otherwise the sheet itself takes focus (2.9), so no orange ring lands on Close when it opens.
   el.tabIndex = -1;
@@ -91,6 +92,13 @@ export function overlay(content, { label = 'Dialog', id } = {}) {
   return { el, close: () => { el.remove(); swallowTaps(); if (before?.isConnected) before.focus({ preventScroll: true }); } };
 }
 
+// Switching profiles (2.40, review 61): every sheet closes without saving or asking, so nothing opened for one person
+// can save into another's profile. "shut" lets a sheet stop its camera or answer its question with nothing. The lock stays.
+export function closeSheets() {
+  document.querySelectorAll('.overlay').forEach(o => { if (o.id === 'lock') return; o.dispatchEvent(new Event('shut')); o.remove(); });
+  document.querySelector('.toast')?.remove(); // its Undo belongs to the profile just left
+}
+
 // For long forms (2.15): resolves true when it's fine to close, asking first if anything was typed or tapped.
 export function discardGuard(el) {
   let dirty = false;
@@ -107,6 +115,7 @@ export function ask(title, body, buttons, { nobal = false } = {}) { // nobal: ke
         ${buttons.map((b, i) => `<button class="${b.danger ? 'cta danger-fill' : i === 0 ? 'cta' : 'cta2'}" data-i="${i}" style="margin-top:10px;width:100%">${esc(b.label)}</button>`).join('')}
         <button class="${buttons.length ? 'cta2' : 'cta'}" data-i="-1" data-close style="margin-top:10px;width:100%">${buttons.length ? 'Cancel' : 'OK'}</button>
       </div></div>`, { label: title }); // auto margins centre a short question; a tall one starts at the top so its title can be scrolled to
+    el.addEventListener('shut', () => resolve(null));
     el.addEventListener('click', e => {
       const b = e.target.closest('button[data-i]'); if (!b) return;
       close(); resolve(+b.dataset.i < 0 ? null : buttons[+b.dataset.i].value);
@@ -237,7 +246,8 @@ document.addEventListener('touchend', e => {
   e.preventDefault();
   const a = document.activeElement;
   if (a && a !== s.b && a.matches('input, textarea, select')) a.blur();
-  s.b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); // SVG has no .click()
+  const ev = new MouseEvent('click', { bubbles: true, cancelable: true }); ev.fast = true; // SVG has no .click()
+  s.b.dispatchEvent(ev);
 }, { passive: false });
 
 

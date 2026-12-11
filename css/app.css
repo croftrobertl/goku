@@ -616,7 +616,7 @@ nav.tabs .center > span:last-child { max-width: 5.5rem; text-align: center; line
 /* 2.5 Nutrition: one calorie ring; tap it for protein and nutrients */
 .ringd > summary { list-style: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
 .ringd > summary::-webkit-details-marker { display: none; }
-.ring { position: relative; display: block; width: 168px; height: 168px; }
+.ring { position: relative; display: block; width: max(168px, 10.5rem); height: max(168px, 10.5rem); } /* grows with larger text (2.40) */
 .ring svg { width: 100%; height: 100%; }
 .ring .rt { fill: none; stroke: var(--line); stroke-width: 10; }
 .ring .rf { fill: none; stroke: var(--accent-line); stroke-width: 10; stroke-linecap: round; }
@@ -1238,7 +1238,8 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .kdual input::-webkit-slider-runnable-track { background: none; }
 .kslide .sub { margin: 6px 0 0; font-size: .8rem; }
 /* 2.36 (review 55): Lennon's moves as cards on his Home */
-.kid .kpose.big.kcards-on { width: 150px; height: auto; }
+.kid .kpose.big.kcards-on { width: 96px; height: auto; }
+.kroad { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 4px; font-weight: 800; font-size: 1.1rem; line-height: 1.4; color: var(--tx); } /* 2.40 (review 61): the next Dragon Ball */
 /* 2.38 (review 60): a sticker sheet, three across, so Lennon sees all of today's moves at once */
 .kcount { margin: 2px 0 6px; text-align: center; font-weight: 800; color: var(--tx); }
 .kcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 0 10px; margin: 0 0 8px; }
@@ -1250,9 +1251,28 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .kcard.done .kcs { opacity: 1; }
 /* 2.38 (review 60): the one-tap check-in on Home */
 .qfeel { text-align: center; }
-.qfeel h2 { margin: 0 0 2px; }
+.card.qfeel:not(.pick) > h2 { margin: 0 0 2px; text-align: center; }
 .qfeel .sub { margin: 0 0 10px; }
 .qfaces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .qfaces button { display: grid; justify-items: center; gap: 2px; min-height: 64px; padding: 8px 0; }
 .qfaces button span { font-size: .72rem; font-weight: 700; }
 .qfeel .link { margin-top: 10px; }
+
+/* 2.40 (review 61): the rest screen. A ring that empties, the next move and the number to beat. */
+.tap.resting > span:first-child { display: none; }
+.tap > .restbox { gap: 12px; padding: 12px; width: 100%; min-width: 0; }
+.tap > .restbox[hidden] { display: none; }
+.restbox .rtitle { font-size: 1.5rem; font-weight: 800; }
+.restbox #rrec:empty { display: none; }
+.rring { position: relative; display: block; width: min(13rem, 70vw, 34vh); aspect-ratio: 1; }
+.rring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.rring circle { fill: none; stroke-width: 14; } .rring .rt { stroke: var(--line); } .rring .rf { stroke: var(--accent-line); stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.rring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(2.2rem, 7vh, 3.2rem); font-weight: 800; color: var(--tx); }
+.rnext { display: flex; gap: 12px; align-items: center; text-align: left; max-width: 100%; }
+.rnext > span { min-width: 0; } .rnext > span > * { display: block; } .rnext b { font-size: 1.15rem; line-height: 1.25; overflow-wrap: anywhere; }
+.rnext img { flex: none; width: 84px; height: 84px; object-fit: contain; background: #fff; border: 2px solid #141414; border-radius: 12px; padding: 4px; } .rnext img[hidden] { display: none; }
+.runfoot #add15 { flex: none; min-width: 72px; } .runfoot #add15[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .rring .rf { transition: none; } }
+/* 2.40 (review 61): the first Saga's three goals */
+.arcgoal { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px 14px; min-height: 60px; }
+.arcgoal > span { display: block; } .arcgoal .sub { font-weight: 400; margin-top: 2px; }

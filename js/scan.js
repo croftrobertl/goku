@@ -35,6 +35,7 @@ export function scanBarcode() {
       <label class="f" style="margin-top:8px"><span>Or type the numbers under the barcode</span><input id="code" inputmode="numeric" maxlength="14" autocomplete="off"></label>
       <button class="cta2" id="go" style="width:100%;margin-top:8px">Look it up</button>`, { label: 'Scan a barcode' });
     const finish = v => { if (done) return; done = true; try { reader?.reset(); } catch { /* already stopped */ } close(); resolve(v); };
+    el.addEventListener('shut', () => finish(null)); // the camera stops too (2.40)
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'x') finish(null);

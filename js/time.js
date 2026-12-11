@@ -71,3 +71,14 @@ export function clock(ms) {
 }
 
 export const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / DAY);
+
+// A workout's training time in seconds (2.40, review 61): any stretch over 10 minutes without a rep, like a break to
+// answer the door, is left out. Workouts with no rep times (samples, older ones) count from start to end.
+const LONG_BREAK = 600;
+export function activeSecs(d) {
+  const total = Math.max(0, (d.endedAt - d.startedAt) / 1000);
+  if (!d.repTimes?.length) return total;
+  let at = 0, idle = 0;
+  for (const x of [...d.repTimes, total]) { if (x - at > LONG_BREAK) idle += x - at; at = Math.max(at, x); }
+  return Math.max(0, total - idle);
+}

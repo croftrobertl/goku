@@ -2,11 +2,11 @@
 // (minutes × effort, the session-RPE method); strength counts training minutes, because
 // circuits don't ask for an effort score. Trend only: no zones, no risk score.
 import { esc } from './ui.js';
-import { addDays, weekStart, prettyDay } from './time.js';
+import { addDays, weekStart, prettyDay, activeSecs } from './time.js';
 import { whyBtn } from './why.js';
 
 const WEEKS = 8;
-const circuitMinutes = s => Math.max(0, (s.data.endedAt - s.data.startedAt) / 60000);
+const circuitMinutes = s => activeSecs(s.data) / 60;
 
 export function weeklyLoad(p, all, today) {
   const first = addDays(weekStart(today), -7 * (WEEKS - 1));

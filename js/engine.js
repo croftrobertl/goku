@@ -3,7 +3,7 @@ import { w, W, skinOf, art, hasArt } from './skins.js';
 import { profile, saveProfile, entries, saveEntry, deleteEntry, today, on } from './state.js';
 import * as db from './db.js';
 import { discardGuard, esc, toast, ask, overlay, stepper, unlockAudio, beep, soundReady, awake, keepAwake, round, guard, announce, dayPicker } from './ui.js';
-import { clock, prettyDay, weekStart, addDays, dayKey } from './time.js';
+import { clock, prettyDay, weekStart, addDays, dayKey, activeSecs } from './time.js';
 import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volume, volumeUnit, volumeSteps } from './units.js';
 import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard } from './fuel.js';
@@ -106,7 +106,7 @@ async function sessionsInOrder() { return (await entries('session')).sort(byDay)
 const ghostFor = (sessions, g) => sessions.filter(s => s.data.gravity === g && !s.data.starter).pop() || null; // a Starter workout has no clock, so it's never a ghost
 
 const sessionTotal = s => s.data.sets.reduce((a, set) => a + set.stages.reduce((b, st) => b + st.reps, 0), 0);
-const minutes = s => Math.max(1, (s.data.endedAt - s.data.startedAt) / 60000);
+const minutes = s => Math.max(1, activeSecs(s.data) / 60);
 
 // Sleep: the last 7 nights imported from Health if there are any, else the coach answer.
 async function recentSleep(p) {
@@ -208,7 +208,9 @@ export async function home() {
   const feel = p.coach?.feel, levels = [10, 20, 50, 100];
   const fresh = feel && feel.day >= addDays(today(), -7);
   const asked = fresh && (feel.g ?? g) === g; // one answer suggests one step, not a run through every level
-  const nudge = asked && feel.v === 'easy' && g < 100 ? levels[levels.indexOf(g) + 1] : asked && feel.v === 'hard' && g > 10 ? levels[levels.indexOf(g) - 1] : null;
+  // 2.40 (review 61): Starter has no levels, so "too easy" offers the Circuit instead. Erica's routine steps up on its own.
+  const toCircuit = fresh && feel.v === 'easy' && starterOn(p) && !routineOn(p);
+  const nudge = starterOn(p) ? null : asked && feel.v === 'easy' && g < 100 ? levels[levels.indexOf(g) + 1] : asked && feel.v === 'hard' && g > 10 ? levels[levels.indexOf(g) - 1] : null;
   const sleepMin = isMinor(p) ? 8 : 7;
   const sleepH = await recentSleep(p);
   const lowSleep = sleepH && sleepH < sleepMin;
@@ -248,7 +250,8 @@ export async function home() {
       <div class="row" style="margin-top:8px;justify-content:flex-start;gap:8px">${nextG ? `<button class="cta2" data-g="${nextG}" data-prog="${esc(prog.latest.id)}">Move up to ${lvl(nextG)}</button>` : ''}
       <button class="cta2" id="addLoad" data-prog="${esc(prog.latest.id)}">Add load to an exercise</button>
       <button class="link" data-prog="${esc(prog.latest.id)}" id="progLater">Stay here</button></div></section>` : ''}`],
-      ['nudge', `${nudge && !showProg ? `<section class="card coach"><p class="lbl">Coach</p><p>Last week felt ${feel.v === 'easy' ? 'too easy' : 'too hard'}. Try ${lvl(nudge)}${feel.v === 'easy' ? ' to keep progressing' : ' while you recover'}.</p>
+      ['nudge', `${toCircuit ? `<section class="card coachnote"><p class="lbl">Coach</p><p>Last week felt too easy. The Circuit is the next step up from Starter.</p>
+      <button class="cta2" id="tryCircuit" style="margin-top:8px">Try the Circuit</button></section>` : nudge && !showProg ? `<section class="card coachnote"><p class="lbl">Coach</p><p>Last week felt ${feel.v === 'easy' ? 'too easy' : 'too hard'}. Try ${lvl(nudge)}${feel.v === 'easy' ? ' to keep progressing' : ' while you recover'}.</p>
       <button class="cta2" data-g="${nudge}" style="margin-top:8px">Switch to ${lvl(nudge)}</button></section>` : ''}`],
       ['chamber', trainOff(p) ? (onHold(p) ? holdCard() : '') : (planId(p) === 'move' ? moveCard(p, weekMin) : '') + (routineOn(p) ? routineCard(p, circuit, sessions, weekCount, routineShown(sessions)) : starterOn(p) ? starterCard(p, circuit, sessions, weekCount) : `<section class="card chamber" aria-labelledby="h-today">
       <p class="lbl">Today's workout</p>
@@ -298,7 +301,7 @@ export async function home() {
       ['restday', restCard(p, all, t)],
       ['qfeel', quickFeelCard(p, all, t)],
       ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { lastEnd: Math.max(0, ...[...sessions.filter(s => s.day === t), ...todayActs].map(e => e.ts)) }) : ''],
-      ['saga', sagaCard(arcs, t, { sessions, weighs })],
+      ['saga', sagaCard(arcs, t, { sessions, weighs, all, exs: libNow })],
       ['hardsets', `${on(p, 'hypertrophy') ? `<section class="card">
       <p class="lbl">Hard sets this week</p>
       ${GROUPS.filter(([id]) => SLOTS.includes(id) || sets[id]).map(([id, name]) => `<div class="row" style="margin-top:8px"><span>${name}</span><span class="num sub">${sets[id] || 0}</span></div>`).join('')}
@@ -313,7 +316,7 @@ export async function home() {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, ctx, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindSaga(root, arcs); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
+      bindShared(root, p, t); bindSaga(root, arcs, { sessions, all, exs: libNow }); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.coach')) return;
         if (b.dataset.prog) { p.coach = { ...(p.coach || {}), progSeen: b.dataset.prog }; if (!b.dataset.g) await saveProfile(p); }
@@ -330,6 +333,9 @@ export async function home() {
         if (b.id === 'moreSets') { if (starterSets(p) < 3) { p.plan = { ...p.plan, sets: starterSets(p) + 1 }; toast(`${starterSets(p)} sets from now on`); }
           else { p.plan = { ...p.plan, id: planId(p) === 'move' ? 'move' : 'comeback', workouts: 'circuit' }; p.settings.gravity = 10; toast('Timed circuits at Easy from now on'); }
           await saveProfile(p); return window.goku.render(); }
+        if (b.id === 'tryCircuit') { const { feel: _, ...rest } = p.coach || {}; // answered: the next question asks about the Circuit
+          p.coach = rest; p.plan = { ...p.plan, id: planId(p) === 'move' ? 'move' : 'comeback', workouts: 'circuit' }; p.settings.gravity = 10;
+          await saveProfile(p); toast('Timed circuits at Easy from now on'); return window.goku.render(); }
         if (b.id === 'stepUp') { p.settings.gravity = 20; p.plan = { ...p.plan, id: 'strength' }; await saveProfile(p); toast('Medium from now on'); return window.goku.render(); }
         if (b.id === 'sameLast') return trainByFeel(lastCircuit);
         if (b.id === 'addLoad') return window.goku.go('library');
@@ -417,7 +423,7 @@ async function saveRun(run, endedAt) {
   if (run.routine) showRoutine(null); // Home offers the other workout next
   await db.setMeta(runKey(), null);
   const reps = run.sets.reduce((a, s) => a + s.stages.reduce((b, x) => b + x.reps, 0), 0);
-  toast(run.sets.length ? `Saved · ${reps} reps in ${Math.max(1, round((endedAt - run.startedAt) / 60000))} min` : 'Nothing logged, so nothing saved');
+  toast(run.sets.length ? `Saved · ${reps} reps in ${Math.max(1, round(activeSecs({ startedAt: run.startedAt, endedAt, repTimes: run.repTimes }) / 60))} min` : 'Nothing logged, so nothing saved');
   if (run.sets.length) moment(art('pose/yougotthis.png'), 'You got this!', 2200);
   window.goku.render();
 }
@@ -451,13 +457,16 @@ function openRunner(run) {
       <span class="exname" id="ex" data-raw></span>
       <span class="sub" id="stage" data-raw></span>
       <span class="reps num" id="reps" aria-live="polite">0</span>
-      <span class="sub lastline" id="last" data-raw></span></span></button>
+      <span class="sub lastline" id="last" data-raw></span></span><span class="restbox" id="restbox" hidden data-raw>
+      <span class="rtitle">Rest</span><span class="sub" id="rrec"></span>
+      <span class="rring"><svg viewBox="0 0 210 210" aria-hidden="true"><circle cx="105" cy="105" r="94" class="rt"/><circle cx="105" cy="105" r="94" class="rf" id="rfill" pathLength="100" stroke-dasharray="100 100"/></svg><b class="num" id="rclock"></b></span>
+      <span class="rnext"><img id="rpic" alt="" hidden><span><span class="sub">Next</span><b id="rname"></b><span class="sub" id="rbeat"></span></span></span></span></button>
     <div class="wrow" id="wrow" role="group" aria-label="Weight for this stage">
       <button class="cta2" id="wDown" aria-label="Less weight">−</button><b class="num" id="wval"></b><button class="cta2" id="wUp" aria-label="More weight">+</button></div>
     <p class="sub plates" id="plates" data-raw></p>
     <div class="ghost" id="ghost"><div class="row grace" id="grace"><span><b>You</b> <span class="num" id="gyou">0</span></span><span>Ghost <span class="num" id="gghost">0</span></span></div>
       <div class="gbar" id="gbar" aria-hidden="true"><i id="gfill"></i><i class="gmark" id="gmark"></i></div><span id="gnote" data-raw></span></div>
-    <div class="row runfoot"><button class="cta2" id="howEx" data-raw hidden>? How</button><button class="cta" id="next" data-raw></button></div>`, { label: 'Session in progress', id: 'runner' });
+    <div class="row runfoot"><button class="cta2" id="howEx" data-raw hidden>? How</button><button class="cta2" id="add15" data-raw hidden aria-label="15 more seconds of rest">+15 s</button><button class="cta" id="next" data-raw></button></div>`, { label: 'Session in progress', id: 'runner' });
   const $ = s => el.querySelector(s);
 
   // Every change is written straight away; a failed write is retried once and reported.
@@ -543,7 +552,15 @@ function openRunner(run) {
       put('#ex', 'Rest'); put('#stage', 'Next: ' + curEx().name);
       put('#reps', String(clock(left)));
       $('#wrow').hidden = true; put('#last', run.recNote ? run.recNote + '. Rest ends on its own.' : 'Breathe. Rest ends on its own.'); put('#plates', '');
-      { const how = moveFor(curEx()); $('#howEx').hidden = !how; if (how) attr('#howEx', 'aria-label', `How to do the next exercise, ${curEx().name}`); }
+      // 2.40 (review 61): a ring that empties as you rest, then the next move and the number to beat. +15 s stands where How was.
+      $('#howEx').hidden = true; $('#add15').hidden = false; $('#restbox').hidden = false;
+      { const full = run.restTotal || left, ex = curEx(), st0 = ex.stages[0], prev = st0 && run.last?.[ex.id + '|' + st0.label], a = artOf(moveFor(ex)?.id);
+        const off = String(Math.round((1 - Math.max(0, Math.min(1, left / full))) * 1000) / 10);
+        if ($('#rfill').style.strokeDashoffset !== off) $('#rfill').style.strokeDashoffset = off;
+        put('#rclock', String(clock(left))); put('#rrec', run.recNote ? run.recNote + '.' : ''); put('#rname', ex.name);
+        put('#rbeat', prev ? `Last time: ${prev.reps} rep${prev.reps === 1 ? '' : 's'}${prev.load ? ` at ${weight(prev.load, p)} ${weightUnit(p)}` : ''}. Beat it with ${prev.reps + 1}.` : st0?.label || '');
+        if (!a !== $('#rpic').hidden) $('#rpic').hidden = !a;
+        if (a) attr('#rpic', 'src', a.end); }
       attr('#tap', 'aria-label', `Resting, ${Math.ceil(left / 1000)} seconds left`);
       $('#tap').classList.add('resting');
       put('#next', String('Skip Rest'));
@@ -562,7 +579,7 @@ function openRunner(run) {
     restBeeped = false; said10 = false;
     ensureSet();
     const st = run.cur.stages[run.stage];
-    $('#tap').classList.remove('resting');
+    $('#tap').classList.remove('resting'); $('#restbox').hidden = true; $('#add15').hidden = true;
     attr('#reps', 'aria-live', 'polite');
     put('#stage', String(run.cur.stages.length > 1 ? `Stage ${run.stage + 1} of ${run.cur.stages.length} · ${st.label}` : run.routine ? amountText(curEx(), st.load, p) : st.label));
     put('#reps', String(st.reps));
@@ -591,7 +608,7 @@ function openRunner(run) {
     if (run.ex >= run.plan.length) { run.ex = 0; run.round++; }
     if (run.round > run.rounds) { if (run.recNote) toast(run.recNote); return finish(); }
     if (run.starter) { run.phase = 'set'; save(); return draw(); } // Starter: rest as long as you need, no clock
-    run.phase = 'rest'; run.restUntil = Date.now() + restS * 1000;
+    run.phase = 'rest'; run.restTotal = restS * 1000; run.restUntil = Date.now() + run.restTotal;
     bookRestCue(); save(); draw();
   }
 
@@ -615,6 +632,11 @@ function openRunner(run) {
     const b = e.target.closest('button'); if (!b || closed) return;
     unlockAudio();
     if (b.id === 'howEx') { const m = moveFor(curEx()); if (m) showMove(m.id); return; }
+    if (b.id === 'add15') {
+      if (run.phase !== 'rest') return;
+      run.restUntil += 15000; run.restTotal = (run.restTotal || 0) + 15000; said10 = false; restBeeped = false;
+      bookRestCue(); save(); draw(); announce('15 seconds added'); return;
+    }
     if (b.id === 'tap') {
       if (run.phase === 'rest') return; // a stray rep-tap never skips rest
       remember(); ensureSet();
@@ -960,7 +982,7 @@ function editSession(s) {
     if (b.id === 'save') {
       const reps = d.sets.reduce((a, set) => a + set.stages.reduce((x, st) => x + st.reps, 0), 0);
       if (reps !== d.repTimes.length) {
-        const secs = Math.max(60, (d.endedAt - d.startedAt) / 1000);
+        const secs = Math.max(60, activeSecs(d));
         d.repTimes = Array.from({ length: reps }, (_, i) => round((i + 1) * secs / reps, 1));
       }
       for (const [i, m] of pending) if (d.sets[i] && !d.sets[i].exId) { // the same set, not removed since

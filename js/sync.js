@@ -130,8 +130,8 @@ async function run(pid) {
     const local = await db.byIndex('entries', 'profile', pid), byId = new Map(local.map(e => [e.id, e]));
     const out = [];
     for (const e of local) if (link.known[e.id] !== e.updatedAt) out.push(entryOut(e));
-    const now = Date.now();
-    for (const id of Object.keys(link.known)) if (!byId.has(id)) out.push({ id, updatedAt: Math.max(now, link.known[id] + 1), deleted: true });
+    const now = Date.now(), gone = (await db.getMeta('gone:' + pid)) || {}; // 2.40 (review 61): a delete counts from when it happened, not from when it synced, so it can't undo newer changes
+    for (const id of Object.keys(link.known)) if (!byId.has(id)) out.push({ id, updatedAt: Math.max(gone[id] || 0, link.known[id] + 1), deleted: true });
     const shared = shareable(p), hash = await hashOf(shared);
     if (hash !== link.profileHash) out.push({ id: PROFILE_ID, updatedAt: p.updatedAt || now, profile: shared });
     // 2 send in batches; every reply also brings what other phones changed
@@ -162,6 +162,7 @@ async function run(pid) {
   }
   if (!(await getLink(pid))) return; // 2.36 (review 55): signed out while this ran; don't write the link back
   await setLink(pid, link);
+  await db.pruneGone(pid, link.known);
   dispatchEvent(new CustomEvent('goku-sync', { detail: { pid, error: link.error, lastAt: link.lastAt } })); // for a status line on screen
 }
 

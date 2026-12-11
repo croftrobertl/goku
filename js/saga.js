@@ -4,7 +4,9 @@ import { w, W, skinOf } from './skins.js';
 import { entries, saveEntry, deleteEntry, today, profile } from './state.js';
 import { stagesFor } from './skills.js';
 import { esc, overlay, guard, toast, ask } from './ui.js';
-import { addDays, daysBetween, prettyDay } from './time.js';
+import { addDays, daysBetween, prettyDay, weekStart } from './time.js';
+import { moveFor } from './movepicker.js';
+import { dayProtein, proteinGoal } from './nutrition.js';
 import { isMinor } from './coach.js';
 import { weightTrend, trendOn, weightOn } from './weight.js';
 import { weight, weightUnit, toLb } from './units.js';
@@ -64,6 +66,31 @@ export function arcProgress(a, { sessions = [], skills = [], weighs = [] } = {})
   return { have, need: l.target, label: `${st[sk.data.stage] || ''} · goal: ${st[l.target] || ''}`, pct: l.target ? have / l.target : 1 };
 }
 
+// Before the first arc (2.40, review 61): three goals from the list above, each with where the person is now when Goku
+// knows it. Goals already reached are left out; ones with a number come first.
+const doneFor = (goal, p, t, { sessions = [], all = [], exs = [] }) => {
+  const last7 = addDays(weekStart(t), -7), inLast = d => d >= last7 && d < weekStart(t);
+  let m = /^Train (\d) days every week$/.exec(goal);
+  if (m) { const n = new Set(all.filter(e => (e.type === 'session' || e.type === 'activity') && inLast(e.day)).map(e => e.day)).size;
+    return { have: n, need: +m[1], now: n ? `You trained ${n} day${n === 1 ? '' : 's'} last week.` : '' }; }
+  m = /^Protein goal (\d) days a week$/.exec(goal);
+  if (m) { const g = proteinGoal(p); if (!g) return null;
+    const by = {}; for (const e of all) if ((e.type === 'food' || e.type === 'gut') && inLast(e.day)) (by[e.day] ||= {})[e.type] = e.data;
+    const n = Object.values(by).filter(d => dayProtein(d.food, d.gut) >= g).length;
+    return { have: n, need: +m[1], now: n ? `You reached it ${n} day${n === 1 ? '' : 's'} last week.` : '' }; }
+  // Strict push-ups, pull-ups and the plank: the person's best at the full version, from their workouts.
+  const [, id, easier, unit] = [[/push-ups in one set$/, 'pushup', /knee|wall|incline|chair|bench/i, ''], [/pull-ups$/, 'pullup', /negative|jump|band|assist/i, ''], [/-second plank$/, 'plank', /knee/i, ' seconds']].find(([rx]) => rx.test(goal)) || [];
+  const need = +/\d+/.exec(goal)?.[0];
+  if (!id || !need) return null;
+  let best = null;
+  for (const ex of exs.filter(e => moveFor(e.data)?.id === id)) for (const st of ex.data.stages) { if (easier.test(st.label)) continue;
+    let have = 0; for (const s of sessions) for (const set of s.data.sets || []) if (set.exId === ex.id) for (const x of set.stages || []) if (x.label === st.label && x.reps > have) have = x.reps;
+    if (!best || have > best.have) best = { have, link: { type: 'ex', id: ex.id, stage: st.label, target: need } }; }
+  return best && { ...best, need, now: best.have ? `Your best is ${best.have}${unit}.` : '' };
+};
+const threeGoals = (p, t, ctx) => sportIdeas(p).map(goal => ({ goal, ...doneFor(goal, p, t, ctx) }))
+  .filter(g => !(g.have >= g.need)).sort((a, b) => !!b.now - !!a.now).slice(0, 3);
+
 export const arcsOf = async p => (await entries('arc', p)).sort((a, b) => a.data.start.localeCompare(b.data.start) || a.ts - b.ts);
 
 export function sagaCard(arcs, t, ctx = {}) {
@@ -72,8 +99,9 @@ export function sagaCard(arcs, t, ctx = {}) {
   const cleared = arcs.filter(a => a.data.done);
   const n = a => arcs.indexOf(a) + 1;
   if (!arcs.length) return `<section class="card saga"><p class="lbl">Your ${esc(w('saga').toLowerCase())}</p>
-    <p class="sub" style="text-align:center">Turn your next 4 weeks into ${/^[aeiou]/i.test(w('arc')) ? 'an' : 'a'} ${esc(w('arc').toLowerCase())} with a ${esc(w('boss').toLowerCase())} to beat: a goal you pick, like 20 push-ups or a 60-second plank.</p>
-    <button class="cta2" id="arcNew" style="width:100%;margin-top:10px">Start your first ${esc(w('arc').toLowerCase())}</button></section>`;
+    <p class="sub" style="text-align:center">Pick a goal to beat in the next ${WEEKS} weeks.</p>
+    ${threeGoals(profile(), t, ctx).map(g => `<button class="cta2 arcgoal" data-arcgoal="${esc(g.goal)}"><span>${esc(g.goal)}</span>${g.now ? `<span class="sub" data-raw>${esc(g.now)}</span>` : ''}</button>`).join('')}
+    <p style="text-align:center;margin:10px 0 0"><button class="link" id="arcNew">Make my own</button></p></section>`;
   const arcHTML = a => {
     const day = Math.max(0, daysBetween(a.data.start, t)), len = (a.data.weeks || WEEKS) * 7, wk = Math.min(a.data.weeks || WEEKS, Math.floor(day / 7) + 1);
     const over = day >= len, pr = arcProgress(a, ctx), won = pr && pr.have >= pr.need;
@@ -95,7 +123,9 @@ export function sagaCard(arcs, t, ctx = {}) {
   </section>`;
 }
 
-export function bindSaga(root, arcs) {
+export function bindSaga(root, arcs, ctx = {}) {
+  root.querySelectorAll('[data-arcgoal]').forEach(b => b.addEventListener('click', () => { const p = profile(), goal = b.dataset.arcgoal;
+    editArc(null, arcs, { boss: goal, link: doneFor(goal, p, today(), ctx)?.link || null }); }));
   root.querySelectorAll('#arcNew').forEach(b => b.addEventListener('click', () => editArc(null, arcs)));
   root.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -121,12 +151,13 @@ function cleared(a, arcs) {
   el.querySelector('#nx').addEventListener('click', async () => { close(); editArc(null, await arcsOf(profile())); });
 }
 
-async function editArc(a, arcs) {
+// first: a goal already picked, from the three on the card (2.40).
+async function editArc(a, arcs, first = null) {
   const p = profile();
   const exs = p.kind === 'engine' ? await entries('exercise', p) : [], sks = p.kind === 'perf' ? await entries('skill', p) : [];
   const t = today(), wOn = weightOn(p);
   const last = arcs.filter(x => !x.data.done).map(x => addDays(x.data.start, (x.data.weeks || WEEKS) * 7)).sort().pop();
-  const d = a ? { ...a.data } : { name: NAMES()[arcs.length % NAMES().length], boss: '', start: last && last > t ? last : t, weeks: WEEKS, done: null };
+  const d = a ? { ...a.data } : { name: NAMES()[arcs.length % NAMES().length], boss: '', start: last && last > t ? last : t, weeks: WEEKS, done: null, ...(first || {}) };
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${a ? 'Edit ' + esc(w('arc').toLowerCase()) : 'New ' + esc(w('arc').toLowerCase())}</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="scroll">
       <label class="f"><span>${esc(W('arc'))} name</span><input id="an" maxlength="40" value="${esc(d.name)}"></label>

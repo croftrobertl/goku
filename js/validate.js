@@ -7,7 +7,7 @@ import { GEAR } from './moves.js';
 const ID = /^[A-Za-z0-9:._-]{1,100}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // A real calendar day between 2000 and tomorrow (2.15): impossible or ancient dates would break the streak count.
-const realDay = d => { if (!DAY.test(d || '')) return false; if (d === '1970-01-01') return true; /* library items (exercises, saved foods and meals) use this day */ const t = Date.parse(d + 'T00:00:00Z'); return isFinite(t) && new Date(t).toISOString().slice(0, 10) === d && d >= '2000-01-01' && t <= Date.now() + 2 * 86400000; };
+const realDay = (d, ahead = 2) => { if (!DAY.test(d || '')) return false; if (d === '1970-01-01') return true; /* library items (exercises, saved foods and meals) use this day */ const t = Date.parse(d + 'T00:00:00Z'); return isFinite(t) && new Date(t).toISOString().slice(0, 10) === d && d >= '2000-01-01' && t <= Date.now() + ahead * 86400000; };
 const KINDS = ['engine', 'perf'];
 
 const num = (v, lo, hi, d = null) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -125,6 +125,7 @@ function cleanKid(k) {
   const prize = k.prize && typeof k.prize === 'object' ? (typeof k.prize.own === 'string' && k.prize.own.trim() ? { own: k.prize.own.trim().slice(0, 60) }
     : PID.test(k.prize.pick || '') ? { pick: k.prize.pick } : null) : null;
   return { balls: int(k.balls, 0, 7, 0), push: int(k.push, 0, 2, 0), plank: int(k.plank, 0, 1, 0), rounds: int(k.rounds, 1, 2, 1), prize,
+    ...(DAY.test(k.today?.day || '') ? { today: { day: k.today.day, done: int(k.today.done, 0, 40, 0) } } : {}), // 2.40: today's stars
     days: Array.isArray(k.days) ? k.days.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-200) : [] };
 }
 
@@ -144,6 +145,13 @@ function cleanEncore(e) {
     claimed: c && typeof c.name === 'string' && c.name.trim() && Number.isFinite(c.at) ? { id: PID.test(c.id || '') ? c.id : 'own-0', name: c.name.trim().slice(0, 60), at: c.at } : null };
 }
 
+// 2.40: how many rest days counted each week, and from when.
+function cleanRestLog(list) {
+  if (!Array.isArray(list)) return undefined;
+  const out = list.slice(-100).filter(x => x && (x.from === '' || DAY.test(x.from || '')) && Number.isInteger(x.n) && x.n >= 1 && x.n <= 7).map(x => ({ from: x.from, n: x.n })).sort((a, b) => a.from.localeCompare(b.from));
+  return out.length ? out : undefined;
+}
+
 export function cleanBackup(prof, entries) {
   if (!prof || typeof prof !== 'object') throw new Error('This backup has no profile in it.');
   if (!ID.test(prof.id || '')) throw new Error('This backup has a damaged profile ID.');
@@ -156,6 +164,7 @@ export function cleanBackup(prof, entries) {
     id: prof.id, kind: prof.kind, name, ...(['rob', 'erica', 'alice', 'lennon', 'else'].includes(prof.who) ? { who: prof.who } : {}), accent: /^#[0-9a-f]{6}$/i.test(prof.accent || '') ? prof.accent : null,
     units: prof.units === 'metric' || prof.units === 'imperial' ? prof.units : undefined, tz: tzOk(prof.tz) ? prof.tz : undefined,
     about: prof.about ? cleanAbout(prof.about) : undefined, coach: cleanCoach(prof.coach), custom: cleanCustom(prof.custom), kid: prof.who === 'lennon' ? cleanKid(prof.kid) : undefined,
+    restLog: cleanRestLog(prof.restLog),
     prizes: ['lennon', 'alice'].includes(prof.who) ? cleanPrizes(prof.prizes) : undefined, encore: prof.who === 'alice' ? cleanEncore(prof.encore) : undefined,
     avatar: 'avatar' in prof ? cleanAvatar(prof.avatar) : undefined,
     dayEndsAt: int(prof.dayEndsAt, 0, 6, 3), createdAt: num(prof.createdAt, 0, 1e14, Date.now()),
@@ -183,7 +192,7 @@ export function cleanBackup(prof, entries) {
   let skipped = 0;
   const out = [];
   for (const e of Array.isArray(entries) ? entries : []) {
-    if (!e || !ID.test(e.id || '') || !DATA[e.type] || !realDay(e.day) || typeof e.data !== 'object' || !e.data) { skipped++; continue; }
+    if (!e || !ID.test(e.id || '') || !DATA[e.type] || !realDay(e.day, e.type === 'arc' ? 730 : 2) || typeof e.data !== 'object' || !e.data) { skipped++; continue; }
     const ts = Number.isFinite(e.ts) ? e.ts : Date.parse(e.day + 'T12:00:00Z');
     out.push({ id: e.id, profileId: clean.id, type: e.type, day: e.day, ts, updatedAt: Number.isFinite(e.updatedAt) ? e.updatedAt : ts, data: DATA[e.type](e.data) });
   }
