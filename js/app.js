@@ -125,7 +125,7 @@ let update = null; // { reg, dismissed }
 
 const goku = window.goku = { busy: false, toast, render, go, open, idle: () => render() };
 
-function go(tab) { if (tab !== 'nutrition') forgetHistory(); tabs[S.current] = tab; render().then(() => window.scrollTo(0, 0)); if (tab === 'nutrition') warmFoods(); }
+function go(tab) { if (tab !== 'nutrition') forgetHistory(); if (tab !== 'checkin') perf.forgetCheckinDraft(); tabs[S.current] = tab; render().then(() => window.scrollTo(0, 0)); if (tab === 'nutrition') warmFoods(); }
 // The food list (and its spelling index) loads quietly when Nutrition is opened (2.15; it used to load after every
 // launch and froze the screen for a moment even on days with no food to log).
 let warmed = false;
@@ -291,7 +291,7 @@ async function chooseProfile() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tab) { if (b.dataset.tab === 'settings') openSettingsGroup(null); go(b.dataset.tab); }
-  else if (b.dataset.hview && !b.closest('.overlay')) { setHomeView(b.dataset.hview); tabs[S.current] = 'home'; render().then(() => window.scrollTo(0, 0)); }
+  else if (b.dataset.hview && !b.closest('.overlay')) { setHomeView(b.dataset.hview); perf.forgetCheckinDraft(); tabs[S.current] = 'home'; render().then(() => window.scrollTo(0, 0)); }
   else if (b.dataset.go && !b.closest('.overlay')) go(b.dataset.go);
   else if (b.dataset.ki !== undefined) { const v = toggleKi(); b.closest('.ki').classList.toggle('open', v); b.setAttribute('aria-expanded', v); }
   else if (b.id === 'switch') {

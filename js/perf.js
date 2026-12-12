@@ -166,6 +166,9 @@ export async function home() {
 // 2.36 (review 55): a picked day belongs to one profile on one day. Opening Check-in later, or as someone else, starts on today
 // (it used to reopen an old day and overwrite it).
 let checkinDay = null, checkinFor = '', draft = null; // draft: answers not saved yet, kept through a redraw (2.40, review 61)
+// 2.41 (review 63): unsaved answers last only while Check-in is open. Leaving drops them, and a newer saved check-in
+// (from another phone) replaces them, so stale taps can never come back over newer answers.
+export const forgetCheckinDraft = () => { draft = null; };
 export const openCheckin = day => { checkinDay = day; checkinFor = profile().id + '|' + today(); window.goku.go('checkin'); };
 
 // The body map (2.31, review 43): the Library's OpenStax drawing, front and back, with a ring to tap on each area.
@@ -191,10 +194,11 @@ export async function checkinView() {
   if (!checkinDay || checkinDay > t || checkinFor !== p.id + '|' + t) { checkinDay = t; checkinFor = p.id + '|' + t; }
   const day = checkinDay;
   const id = p.id + ':checkin:' + day;
-  const existing = (await db.get('entries', id))?.data;
+  const saved = await db.get('entries', id), existing = saved?.data;
   const prev = (await entries('checkin')).filter(x => x.day < day).pop()?.data;
   const health = (await entries('sleep')).find(x => x.day === day)?.data.hours; // from the Scouter link, if used
-  const key = p.id + '|' + day; if (draft?.key !== key) draft = null;
+  const key = p.id + '|' + day, base = saved?.updatedAt || 0;
+  if (draft?.key !== key || draft.base !== base) draft = null;
   const c = draft ? draft.c : existing ? structuredClone(existing) : {
     sleepH: health ? Math.round(health * 2) / 2 : prev?.sleepH ?? 9, sleepQ: 3, fatigue: 3, stress: 2, mood: 3, fun: 3, sore: [],
     archPain: false, techPain: false, dizzy: false,
@@ -238,7 +242,7 @@ export async function checkinView() {
     bind(root) {
       const toggleSore = a => { c.sore = c.sore.includes(a) ? c.sore.filter(x => x !== a) : [...c.sore, a]; sync(); };
       function sync() {
-        draft = { key, c };
+        draft = { key, base, c };
         root.querySelectorAll('[data-area],[data-sore]').forEach(n => n.setAttribute('aria-pressed', c.sore.includes(n.dataset.area || n.dataset.sore)));
         root.querySelectorAll('[data-sc]').forEach(n => n.setAttribute('aria-pressed', c[n.dataset.sc] === +n.dataset.v));
         root.querySelectorAll('[data-yn]').forEach(n => n.setAttribute('aria-pressed', !!c[n.dataset.yn] === !!+n.dataset.v));

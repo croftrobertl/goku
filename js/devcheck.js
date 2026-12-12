@@ -15,6 +15,8 @@ export async function phoneCheck() {
   // Close must also release whatever step is waiting, or Settings stays busy behind it.
   let stopped = false, release = null;
   el.addEventListener('click', e => { if (e.target.closest('#x')) { stopped = true; keepAwake(false); release?.(); close(); } });
+  // Switching profiles closes this sheet without Close (2.41, review 63): stop the test and let the screen turn off.
+  el.addEventListener('shut', () => { stopped = true; keepAwake(false); release?.(); });
 
   const show = () => { $('#res').innerHTML = results.map(([ok, name, note]) =>
     `<li><span><b>${ok === true ? '✓' : ok === false ? '✗' : '–'} ${esc(name)}</b>${note ? `<br><span class="chain">${esc(note)}</span>` : ''}</span></li>`).join(''); };

@@ -415,6 +415,7 @@ export async function resumeRun() {
 
 async function saveRun(run, endedAt) {
   if (run.cur && run.cur.stages.some(s => s.reps)) run.sets.push(run.cur);
+  const before = run.sets.length ? records(await sessionsInOrder()) : {}; // the records from before this workout is saved
   run.cur = null;
   if (run.sets.length) {
     await saveEntry('session', { gravity: run.gravity, startedAt: run.startedAt, endedAt, sets: run.sets, repTimes: run.repTimes, ...(run.starter ? { starter: true } : {}), ...(run.routine ? { routine: run.routine } : {}) },
@@ -423,9 +424,33 @@ async function saveRun(run, endedAt) {
   if (run.routine) showRoutine(null); // Home offers the other workout next
   await db.setMeta(runKey(), null);
   const reps = run.sets.reduce((a, s) => a + s.stages.reduce((b, x) => b + x.reps, 0), 0);
-  toast(run.sets.length ? `Saved · ${reps} reps in ${Math.max(1, round(activeSecs({ startedAt: run.startedAt, endedAt, repTimes: run.repTimes }) / 60))} min` : 'Nothing logged, so nothing saved');
-  if (run.sets.length) moment(art('pose/yougotthis.png'), 'You got this!', 2200);
+  if (!run.sets.length) { toast('Nothing logged, so nothing saved'); return window.goku.render(); }
   window.goku.render();
+  await workoutSummary(run, reps, Math.max(1, round(activeSecs({ startedAt: run.startedAt, endedAt, repTimes: run.repTimes }) / 60)), before);
+  moment(art('pose/yougotthis.png'), 'You got this!', 2200);
+}
+
+// After Finish (2.41, review 63): each move with its sets and reps, and "New best" where a set beat the record from
+// before this workout. A first-ever set is not a new best. Done (or Escape) goes back to Home.
+function workoutSummary(run, reps, mins, before) {
+  const by = new Map();
+  for (const set of run.sets) {
+    const o = by.get(set.name) || { name: set.name, sets: 0, reps: 0, best: false, hold: moveFor(set)?.mode === 'hold' };
+    o.sets++;
+    for (const x of set.stages) { o.reps += x.reps; const k = set.exId + '|' + x.label; if (before[k] && x.reps > before[k].reps) o.best = true; }
+    by.set(set.name, o);
+  }
+  const rows = [...by.values()], nBest = rows.filter(o => o.best).length;
+  const unit = o => o.hold ? (o.reps === 1 ? 'hold' : 'holds') : o.reps === 1 ? 'rep' : 'reps';
+  return new Promise(resolve => {
+    const { el, close } = overlay(`<h1>Workout Saved</h1>
+      <p class="sub">${mins} minute${mins === 1 ? '' : 's'}, ${reps} rep${reps === 1 ? '' : 's'}.${nBest ? ` You beat your best on ${nBest} move${nBest === 1 ? '' : 's'}.` : ''}</p>
+      <div class="scroll"><section class="card wsum">${rows.map(o => `<div class="row"><span><b data-raw>${esc(o.name)}</b>${o.best ? ' <span class="newbest">New best</span>' : ''}<br><span class="sub">${o.sets} set${o.sets === 1 ? '' : 's'}</span></span><span class="num"><b>${o.reps}</b> <span class="sub">${unit(o)}</span></span></div>`).join('')}</section></div>
+      <button class="cta" id="done" data-close>Done</button>`, { label: 'Workout saved', id: 'wsum' });
+    const end = () => { close(); resolve(); };
+    el.querySelector('#done').addEventListener('click', end);
+    el.addEventListener('shut', () => resolve());
+  });
 }
 
 // Coach moments (2.21, review 22): a Goku pose shown for a moment over the screen, Dragon Ball skin only.

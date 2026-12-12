@@ -48,12 +48,21 @@ const bossIdeas = p => isMinor(p) ? sportIdeas(p) : [...sportIdeas(p), ...WEIGHT
 // sessions inside the arc) or to a skill (reaching a stage), so the boss's HP drops on its own.
 // link = { type: 'ex', id, stage, target } or { type: 'skill', id, target }, or (2.10) { type: 'weight', target }:
 // pounds to lose, measured on the weight trend from the arc's start.
+// The longest timed stage finished in a set: "60 seconds" with at least one hold counts as 60, "2 minutes" as 120. "knees down" has no time.
+const secsOf = label => { const m = /(\d+)\s*(sec|min)/i.exec(label || ''); return m ? +m[1] * (/min/i.test(m[2]) ? 60 : 1) : 0; };
+const heldSecs = set => Math.max(0, ...(set.stages || []).filter(x => x.reps > 0).map(x => secsOf(x.label)));
 export function arcProgress(a, { sessions = [], skills = [], weighs = [] } = {}) {
   const l = a.data.link; if (!l) return null;
   if (l.type === 'weight') {
     const pts = weightTrend(weighs); if (!pts.length) return { have: 0, need: l.target, label: 'Weigh in to track it', pct: 0 };
     const lost = Math.max(0, Math.round((trendOn(pts, a.data.start) - pts.at(-1).trend) * 10) / 10), p = profile();
     return { have: lost, need: l.target, label: `${weight(lost, p)} of ${weight(l.target, p)} ${weightUnit(p)} on the trend`, pct: Math.min(1, lost / l.target) };
+  }
+  // 2.41 (review 63): a hold (the plank) is won by time. A finished stage like "30 seconds" counts as 30 seconds held.
+  if (l.type === 'hold') {
+    let have = 0;
+    for (const s of sessions) if (s.day >= a.data.start) for (const set of s.data.sets || []) if (set.exId === l.id) have = Math.max(have, heldSecs(set));
+    return { have, need: l.target, label: `${have} of ${l.target} seconds`, pct: Math.min(1, have / l.target) };
   }
   if (l.type === 'ex') {
     let have = 0;
@@ -67,26 +76,32 @@ export function arcProgress(a, { sessions = [], skills = [], weighs = [] } = {})
 }
 
 // Before the first arc (2.40, review 61): three goals from the list above, each with where the person is now when Goku
-// knows it. Goals already reached are left out; ones with a number come first.
+// knows it, as "14 of 20 reps" with a bar (2.41, review 63). Goals already reached are left out; ones with a number come first.
 const doneFor = (goal, p, t, { sessions = [], all = [], exs = [] }) => {
   const last7 = addDays(weekStart(t), -7), inLast = d => d >= last7 && d < weekStart(t);
   let m = /^Train (\d) days every week$/.exec(goal);
   if (m) { const n = new Set(all.filter(e => (e.type === 'session' || e.type === 'activity') && inLast(e.day)).map(e => e.day)).size;
-    return { have: n, need: +m[1], now: n ? `You trained ${n} day${n === 1 ? '' : 's'} last week.` : '' }; }
+    return { have: n, need: +m[1], now: n ? `${n} of ${m[1]} days last week` : '' }; }
   m = /^Protein goal (\d) days a week$/.exec(goal);
   if (m) { const g = proteinGoal(p); if (!g) return null;
     const by = {}; for (const e of all) if ((e.type === 'food' || e.type === 'gut') && inLast(e.day)) (by[e.day] ||= {})[e.type] = e.data;
     const n = Object.values(by).filter(d => dayProtein(d.food, d.gut) >= g).length;
-    return { have: n, need: +m[1], now: n ? `You reached it ${n} day${n === 1 ? '' : 's'} last week.` : '' }; }
+    return { have: n, need: +m[1], now: n ? `${n} of ${m[1]} days last week` : '' }; }
   // Strict push-ups, pull-ups and the plank: the person's best at the full version, from their workouts.
   const [, id, easier, unit] = [[/push-ups in one set$/, 'pushup', /knee|wall|incline|chair|bench/i, ''], [/pull-ups$/, 'pullup', /negative|jump|band|assist/i, ''], [/-second plank$/, 'plank', /knee/i, ' seconds']].find(([rx]) => rx.test(goal)) || [];
   const need = +/\d+/.exec(goal)?.[0];
   if (!id || !need) return null;
   let best = null;
+  if (unit) { // the plank: the longest hold finished, in seconds (2.41, review 63)
+    for (const ex of exs.filter(e => moveFor(e.data)?.id === id)) {
+      let have = 0; for (const s of sessions) for (const set of s.data.sets || []) if (set.exId === ex.id) have = Math.max(have, heldSecs(set));
+      if (!best || have > best.have) best = { have, link: { type: 'hold', id: ex.id, target: need } }; }
+    return best && { ...best, need, now: best.have ? `${best.have} of ${need} seconds` : '' };
+  }
   for (const ex of exs.filter(e => moveFor(e.data)?.id === id)) for (const st of ex.data.stages) { if (easier.test(st.label)) continue;
     let have = 0; for (const s of sessions) for (const set of s.data.sets || []) if (set.exId === ex.id) for (const x of set.stages || []) if (x.label === st.label && x.reps > have) have = x.reps;
     if (!best || have > best.have) best = { have, link: { type: 'ex', id: ex.id, stage: st.label, target: need } }; }
-  return best && { ...best, need, now: best.have ? `Your best is ${best.have}${unit}.` : '' };
+  return best && { ...best, need, now: best.have ? `${best.have} of ${need} reps` : '' };
 };
 const threeGoals = (p, t, ctx) => sportIdeas(p).map(goal => ({ goal, ...doneFor(goal, p, t, ctx) }))
   .filter(g => !(g.have >= g.need)).sort((a, b) => !!b.now - !!a.now).slice(0, 3);
@@ -99,8 +114,8 @@ export function sagaCard(arcs, t, ctx = {}) {
   const cleared = arcs.filter(a => a.data.done);
   const n = a => arcs.indexOf(a) + 1;
   if (!arcs.length) return `<section class="card saga"><p class="lbl">Your ${esc(w('saga').toLowerCase())}</p>
-    <p class="sub" style="text-align:center">Pick a goal to beat in the next ${WEEKS} weeks.</p>
-    ${threeGoals(profile(), t, ctx).map(g => `<button class="cta2 arcgoal" data-arcgoal="${esc(g.goal)}"><span>${esc(g.goal)}</span>${g.now ? `<span class="sub" data-raw>${esc(g.now)}</span>` : ''}</button>`).join('')}
+    ${(goals => `<p class="sub" style="text-align:center">${goals.some(g => g.now) ? `Picked from your workouts. Tap one to beat in the next ${WEEKS} weeks.` : `Pick a goal to beat in the next ${WEEKS} weeks.`}</p>
+    ${goals.map(g => `<button class="cta2 arcgoal" data-arcgoal="${esc(g.goal)}"><span>${esc(g.goal)}</span>${g.now ? `<span class="sub" data-raw>${esc(g.now)}</span><span class="gbar" aria-hidden="true"><span style="width:${Math.round(Math.min(1, g.have / g.need) * 100)}%"></span></span>` : ''}</button>`).join('')}`)(threeGoals(profile(), t, ctx))}
     <p style="text-align:center;margin:10px 0 0"><button class="link" id="arcNew">Make my own</button></p></section>`;
   const arcHTML = a => {
     const day = Math.max(0, daysBetween(a.data.start, t)), len = (a.data.weeks || WEEKS) * 7, wk = Math.min(a.data.weeks || WEEKS, Math.floor(day / 7) + 1);
@@ -167,7 +182,8 @@ async function editArc(a, arcs, first = null) {
       ${isMinor(p) ? '' : `<p class="note">${esc(WEIGHT_SOURCE)} <a href="https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html" target="_blank" rel="noopener">Read it</a></p>`}
       ${exs.length || sks.length || wOn ? `<label class="f"><span>Track the ${esc(w('boss').toLowerCase())} automatically (optional)</span><select id="lk"><option value="">Don't track, I'll say when</option>
         ${wOn ? `<option value="weight|"${d.link?.type === 'weight' ? ' selected' : ''}>Weight trend · ${weightUnit(p)} to lose</option>` : ''}
-        ${exs.map(e => e.data.stages.map(st => `<option value="ex|${esc(e.id)}|${esc(st.label)}"${d.link?.type === 'ex' && d.link.id === e.id && d.link.stage === st.label ? ' selected' : ''}>${esc(e.data.name)} · ${esc(st.label)}</option>`).join('')).join('')}
+        ${exs.map(e => moveFor(e.data)?.mode === 'hold' ? `<option value="hold|${esc(e.id)}"${d.link?.type === 'hold' && d.link.id === e.id ? ' selected' : ''}>${esc(e.data.name)} · seconds held</option>`
+          : e.data.stages.map(st => `<option value="ex|${esc(e.id)}|${esc(st.label)}"${d.link?.type === 'ex' && d.link.id === e.id && d.link.stage === st.label ? ' selected' : ''}>${esc(e.data.name)} · ${esc(st.label)}</option>`).join('')).join('')}
         ${sks.map(k => `<option value="skill|${esc(k.id)}"${d.link?.id === k.id ? ' selected' : ''}>${esc(k.data.name)}</option>`).join('')}</select></label>
       <div id="lkt"></div>` : ''}
       <label class="f"><span>Starts</span><input id="as" type="date" value="${esc(d.start)}"></label>
@@ -180,6 +196,7 @@ async function editArc(a, arcs, first = null) {
   const target = () => { const v = $('#lk')?.value || '', [type, id] = v.split('|');
     if (!type) return $('#lkt') && ($('#lkt').innerHTML = '');
     if (type === 'weight') { $('#lkt').innerHTML = `<label class="f"><span>${weightUnit(p)} to lose on the weight trend</span><input id="lkn" inputmode="decimal" value="${d.link?.type === 'weight' ? esc(weight(d.link.target, p)) : weightUnit(p) === 'kg' ? 2 : 4}"></label>`; return; }
+    if (type === 'hold') { $('#lkt').innerHTML = `<label class="f"><span>Seconds to hold to beat the ${esc(w('boss').toLowerCase())}</span><input id="lkn" type="number" inputmode="numeric" min="5" max="600" value="${d.link?.type === 'hold' ? d.link.target : 60}"></label>`; return; }
     if (type === 'ex') $('#lkt').innerHTML = `<label class="f"><span>Reps in one set to beat the ${esc(w('boss').toLowerCase())}</span><input id="lkn" type="number" inputmode="numeric" min="1" max="999" value="${d.link?.type === 'ex' ? d.link.target : 20}"></label>`;
     else { const k = sks.find(x => x.id === id), st = stagesFor(k.data.event);
       $('#lkt').innerHTML = `<label class="f"><span>Stage that beats the ${esc(w('boss').toLowerCase())}</span><select id="lkn">${st.map((x, i) => i ? `<option value="${i}"${(d.link?.type === 'skill' ? d.link.target : st.length - 1) === i ? ' selected' : ''}>${esc(x)}</option>` : '').join('')}</select></label>`; }
@@ -200,7 +217,7 @@ async function editArc(a, arcs, first = null) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) { $('#am').textContent = 'Pick a start date.'; return; }
     const [lt, lid, lst] = ($('#lk')?.value || '').split('|'), n = lt === 'weight' ? toLb(($('#lkn')?.value || '').replace(',', '.'), p) || 0 : Math.round(+$('#lkn')?.value || 0);
     if (lt && !(n >= (lt === 'weight' ? 0.5 : 1))) { $('#am').textContent = `Set a number for the ${w('boss').toLowerCase()}.`; return; }
-    const link = lt === 'weight' ? { type: 'weight', target: Math.round(n * 10) / 10 } : lt === 'ex' ? { type: 'ex', id: lid, stage: lst, target: n } : lt === 'skill' ? { type: 'skill', id: lid, target: n } : null;
+    const link = lt === 'weight' ? { type: 'weight', target: Math.round(n * 10) / 10 } : lt === 'ex' ? { type: 'ex', id: lid, stage: lst, target: n } : lt === 'hold' ? { type: 'hold', id: lid, target: n } : lt === 'skill' ? { type: 'skill', id: lid, target: n } : null;
     await saveEntry('arc', { ...d, name, boss, start, link }, a ? { id: a.id, day: a.day, ts: a.ts } : { day: start });
     close(); toast(a ? `${W('arc')} saved` : `${W('arc')} started: ${name}`); window.goku.render();
   }));

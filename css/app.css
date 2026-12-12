@@ -1248,6 +1248,7 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .kcard b { display: block; margin-top: 4px; font-size: .8rem; line-height: 1.2; min-height: 2.4em; overflow-wrap: anywhere; } /* 2.37.1 (review 58): room for two lines, so every star lines up */
 .kcard .kcs { display: block; font-size: 1.25rem; line-height: 1; opacity: .2; }
 .kcard.done { background: #ffd84d; }
+.kcard.done img { background: transparent; mix-blend-mode: multiply; } /* 2.41 (review 63): the drawing sits on the yellow */
 .kcard.done .kcs { opacity: 1; }
 /* 2.38 (review 60): the one-tap check-in on Home */
 .qfeel { text-align: center; }
@@ -1271,8 +1272,20 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .rnext { display: flex; gap: 12px; align-items: center; text-align: left; max-width: 100%; }
 .rnext > span { min-width: 0; } .rnext > span > * { display: block; } .rnext b { font-size: 1.15rem; line-height: 1.25; overflow-wrap: anywhere; }
 .rnext img { flex: none; width: 84px; height: 84px; object-fit: contain; background: #fff; border: 2px solid #141414; border-radius: 12px; padding: 4px; } .rnext img[hidden] { display: none; }
+/* 2.41 (review 63): the ring fits short screens, and sideways it sits beside the next move, so nothing spills out of the box. */
+@media (max-height: 700px) { .rring { width: min(13rem, 70vw, 25vh); } .tap > .restbox { gap: 8px; } .restbox .rtitle { font-size: 1.25rem; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .tap > .restbox { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto auto 1fr; grid-template-areas: "ring ." "ring title" "ring rec" "ring next" "ring ."; column-gap: 24px; row-gap: 6px; justify-content: center; }
+  .restbox .rring { grid-area: ring; align-self: center; width: min(10rem, 40vh); } .restbox .rtitle { grid-area: title; text-align: left; }
+  .restbox #rrec { grid-area: rec; text-align: left; } .restbox .rnext { grid-area: next; } }
 .runfoot #add15 { flex: none; min-width: 72px; } .runfoot #add15[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .rring .rf { transition: none; } }
 /* 2.40 (review 61): the first Saga's three goals */
 .arcgoal { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 12px 14px; min-height: 60px; }
 .arcgoal > span { display: block; } .arcgoal .sub { font-weight: 400; margin-top: 2px; }
+.arcgoal .gbar { height: 8px; border-radius: 4px; background: var(--line); margin-top: 8px; overflow: hidden; } .arcgoal .gbar > span { display: block; height: 100%; background: var(--accent-line); border-radius: 4px; } /* 2.41 (review 63) */
+/* 2.41 (review 63): the summary after Finish */
+#wsum h1 { text-align: left; margin-bottom: 4px; } #wsum > .inner > .sub { margin: 0 0 12px; text-align: left; }
+.wsum .row { gap: 12px; align-items: center; } .wsum .row + .row { margin-top: 12px; } .wsum .row > span:first-child { min-width: 0; overflow-wrap: anywhere; } .wsum .num { flex: none; }
+.newbest { display: inline-block; font-size: .75rem; font-weight: 800; background: #ffd84d; color: #141414; border: 2px solid #141414; border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
+#wsum .cta { width: 100%; margin-top: 12px; }
