@@ -49,10 +49,23 @@ const bossIdeas = p => isMinor(p) ? sportIdeas(p) : [...sportIdeas(p), ...WEIGHT
 // link = { type: 'ex', id, stage, target } or { type: 'skill', id, target }, or (2.10) { type: 'weight', target }:
 // pounds to lose, measured on the weight trend from the arc's start.
 // The longest timed stage finished in a set: "60 seconds" with at least one hold counts as 60, "2 minutes" as 120. "knees down" has no time.
-const secsOf = label => { const m = /(\d+)\s*(sec|min)/i.exec(label || ''); return m ? +m[1] * (/min/i.test(m[2]) ? 60 : 1) : 0; };
+// 2.42 (review 65) also reads edited labels: "1.5 minutes" (90), "45s", "30-second", "1:00" and "1 min 30 sec".
+// A bare "m" is not minutes, since a sled push step like "20 m" is meters.
+export const secsOf = label => { const s = String(label || '').toLowerCase();
+  const c = /(\d+):([0-5]\d)/.exec(s); if (c) return +c[1] * 60 + +c[2];
+  let t = 0; for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*-?\s*(min(?:ute)?s?|s(?:ec(?:ond)?s?)?)\b/g)) t += +m[1] * (m[2].startsWith('min') ? 60 : 1);
+  return Math.round(t); };
 const heldSecs = set => Math.max(0, ...(set.stages || []).filter(x => x.reps > 0).map(x => secsOf(x.label)));
+// A hold whose steps have times (the plank) can be won by seconds held. One like the Copenhagen plank (long lever, short
+// lever) has no times, so it is tracked by its steps, as before 2.41 (2.42, review 65).
+export const timedHold = ex => moveFor(ex)?.mode === 'hold' && (ex.stages || []).some(st => secsOf(st.label) > 0);
+// 2.42 (review 65): a plank Saga made before 2.41 kept a stage link, such as "30 seconds" with the goal's 60 as its
+// target, so it counted holds. It is read as 60 seconds held, the goal its boss names. Editing it saves the new link.
+export const linkOf = d => { const l = d?.link;
+  if (l?.type === 'ex' && secsOf(l.stage) > 0 && secsOf(d.boss) > 0 && secsOf(d.boss) === l.target) return { type: 'hold', id: l.id, target: l.target };
+  return l || null; };
 export function arcProgress(a, { sessions = [], skills = [], weighs = [] } = {}) {
-  const l = a.data.link; if (!l) return null;
+  const l = linkOf(a.data); if (!l) return null;
   if (l.type === 'weight') {
     const pts = weightTrend(weighs); if (!pts.length) return { have: 0, need: l.target, label: 'Weigh in to track it', pct: 0 };
     const lost = Math.max(0, Math.round((trendOn(pts, a.data.start) - pts.at(-1).trend) * 10) / 10), p = profile();
@@ -172,7 +185,7 @@ async function editArc(a, arcs, first = null) {
   const exs = p.kind === 'engine' ? await entries('exercise', p) : [], sks = p.kind === 'perf' ? await entries('skill', p) : [];
   const t = today(), wOn = weightOn(p);
   const last = arcs.filter(x => !x.data.done).map(x => addDays(x.data.start, (x.data.weeks || WEEKS) * 7)).sort().pop();
-  const d = a ? { ...a.data } : { name: NAMES()[arcs.length % NAMES().length], boss: '', start: last && last > t ? last : t, weeks: WEEKS, done: null, ...(first || {}) };
+  const d = a ? { ...a.data, link: linkOf(a.data) } : { name: NAMES()[arcs.length % NAMES().length], boss: '', start: last && last > t ? last : t, weeks: WEEKS, done: null, ...(first || {}) };
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${a ? 'Edit ' + esc(w('arc').toLowerCase()) : 'New ' + esc(w('arc').toLowerCase())}</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="scroll">
       <label class="f"><span>${esc(W('arc'))} name</span><input id="an" maxlength="40" value="${esc(d.name)}"></label>
@@ -182,12 +195,13 @@ async function editArc(a, arcs, first = null) {
       ${isMinor(p) ? '' : `<p class="note">${esc(WEIGHT_SOURCE)} <a href="https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html" target="_blank" rel="noopener">Read it</a></p>`}
       ${exs.length || sks.length || wOn ? `<label class="f"><span>Track the ${esc(w('boss').toLowerCase())} automatically (optional)</span><select id="lk"><option value="">Don't track, I'll say when</option>
         ${wOn ? `<option value="weight|"${d.link?.type === 'weight' ? ' selected' : ''}>Weight trend · ${weightUnit(p)} to lose</option>` : ''}
-        ${exs.map(e => moveFor(e.data)?.mode === 'hold' ? `<option value="hold|${esc(e.id)}"${d.link?.type === 'hold' && d.link.id === e.id ? ' selected' : ''}>${esc(e.data.name)} · seconds held</option>`
+        ${exs.map(e => timedHold(e.data) ? `<option value="hold|${esc(e.id)}"${d.link?.type === 'hold' && d.link.id === e.id ? ' selected' : ''}>${esc(e.data.name)} · seconds held</option>`
+          + (d.link?.type === 'ex' && d.link.id === e.id ? `<option value="ex|${esc(e.id)}|${esc(d.link.stage)}" selected>${esc(e.data.name)} · ${esc(d.link.stage)}</option>` : '')
           : e.data.stages.map(st => `<option value="ex|${esc(e.id)}|${esc(st.label)}"${d.link?.type === 'ex' && d.link.id === e.id && d.link.stage === st.label ? ' selected' : ''}>${esc(e.data.name)} · ${esc(st.label)}</option>`).join('')).join('')}
         ${sks.map(k => `<option value="skill|${esc(k.id)}"${d.link?.id === k.id ? ' selected' : ''}>${esc(k.data.name)}</option>`).join('')}</select></label>
       <div id="lkt"></div>` : ''}
       <label class="f"><span>Starts</span><input id="as" type="date" value="${esc(d.start)}"></label>
-      <p class="note">Pick a goal that's a stretch but doable. A coach or the Library's easier versions can help you choose.</p>
+      <p class="note">Pick a goal that's a stretch but doable. ${p.kind === 'engine' ? "A coach or the Library's easier versions can help you choose." : 'A coach can help you choose.'}</p>
     </div>
     <p class="msg" id="am" role="status"></p>
     <button class="cta" id="ok">${a ? 'Save' : 'Start'} ${esc(w('arc').toLowerCase())}</button>

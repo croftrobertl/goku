@@ -792,7 +792,7 @@ function waterSheet(p, day, food, water) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.ws) { oz = Math.max(0, round(oz + +b.dataset.ws, 2)); el.querySelector('#wbody').innerHTML = body(); clearTimeout(saveT); saveT = setTimeout(save, 250); return; }
-    if (b.hasAttribute('data-close')) { await save(); close(); window.goku.render(); }
+    if (b.hasAttribute('data-close')) { e.preventDefault(); await save(); close(); window.goku.render(); } // Done waits for the save
   });
 }
 

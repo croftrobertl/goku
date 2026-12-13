@@ -869,7 +869,9 @@ html:has(.overlay.capsule-setup):not(:has(.overlay.capsule-setup ~ .overlay)), b
 /* 2.16 (review 10): this week at a glance on Home */
 .wkrow { display: flex; justify-content: space-between; width: 100%; background: none; border: 0; padding: 6px 6px 14px; color: var(--tx2); font: inherit; font-size: .75rem; font-weight: 700; min-height: 44px; }
 .wkrow span { display: grid; justify-items: center; gap: 4px; }
-.wkrow i { display: block; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); }
+.wkrow i { display: block; width: 100%; max-width: 34px; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--line); }
+/* 2.42 (review 65): in Home's narrow column (about 900 to 1080 px wide) the circles shrink a little, so today's ring has room. */
+.wkrow { gap: 6px; } .wkrow span { flex: 1 1 0; min-width: 0; }
 .wkrow i.rest { border-style: dashed; border-color: var(--tx3); }
 .wkrow i.done { background: #f7941d; border-color: #141414; }
 :root[data-skin="encore"] .wkrow i.done, :root[data-skin="plain"] .wkrow i.done { background: var(--accent); border-color: var(--ink); }

@@ -295,7 +295,8 @@ export function onboard({ cancellable = false } = {}) {
       if (qs && b.closest('.q')) { if (screenClick(qs, d, b, el)) keepFocus(el, draw); return; }
       if (b.dataset.avatar) { pickAvatar(d, b.dataset.avatar); draw(); return; }
       // A name already on this phone opens that profile instead of setting up a second one (review 32).
-      if (b.dataset.who) { const k = b.dataset.who, have = S.profiles.find(p => p.who === k);
+      // Somebody Else always starts a new setup, since it isn't one person (2.42, review 65).
+      if (b.dataset.who) { const k = b.dataset.who, have = k !== 'else' && S.profiles.find(p => p.who === k);
         if (have) { close(); resolve(have); return; }
         pickWho(k); return rebuild(); }
       if (b.dataset.goal) {

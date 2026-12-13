@@ -212,6 +212,19 @@ export async function checkinView() {
 
   return {
     cta: [existing ? 'Update check-in' : 'Save check-in', guard(async () => {
+      // 2.42 (review 65): sync can bring in this day's check-in from another phone while this screen is open, without
+      // redrawing it. Saving would then replace the other phone's answers, so ask which to keep.
+      const now = await db.get('entries', id);
+      if ((now?.updatedAt || 0) !== base && now?.data) {
+        const NAMES = { sleepH: 'Sleep', sleepQ: 'Sleep quality', fatigue: 'Tiredness', stress: 'Stress', mood: 'Mood', fun: 'Fun' };
+        const diff = Object.keys(NAMES).filter(k => now.data[k] !== c[k]).slice(0, 3).map(k => `${NAMES[k]} ${now.data[k]}`);
+        if (diff.length || ['sore', 'archPain', 'techPain', 'dizzy'].some(k => JSON.stringify(now.data[k]) !== JSON.stringify(c[k]))) {
+          const keep = await ask('This check-in changed on another phone.', `${diff.length ? `It now says ${diff.length > 1 ? diff.slice(0, -1).join(', ') + ' and ' + diff.at(-1) : diff[0]}. ` : ''}Which answers should Goku keep?`,
+            [{ label: 'Keep mine', value: 'mine' }, { label: "Keep the other phone's", value: 'theirs' }]);
+          if (!keep) return;
+          if (keep === 'theirs') { draft = null; toast("Kept the other phone's check-in"); return window.goku.render(); }
+        }
+      }
       await saveEntry('checkin', c, { id, day });
       toast(day === t ? 'Check-in saved' : 'Saved for ' + prettyDay(day));
       checkinDay = null; draft = null; window.goku.go('home');

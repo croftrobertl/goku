@@ -263,7 +263,7 @@ async function prepare(p) {
 }
 
 async function open(id) {
-  if (S.current !== id) { tabs[id] = 'home'; if (S.current) closeSheets(); } // opening someone else's profile starts on their Home, with nothing left open from the last one (2.40)
+  if (S.current !== id) { tabs[id] = 'home'; perf.forgetCheckinDraft(); if (S.current) closeSheets(); } // unsaved check-in taps go too (2.42, review 65) // opening someone else's profile starts on their Home, with nothing left open from the last one (2.40)
   S.current = id;
   const p = profile();
   await db.setMeta('lastProfile', id);

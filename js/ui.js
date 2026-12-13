@@ -89,7 +89,16 @@ export function overlay(content, { label = 'Dialog', id } = {}) {
     if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   });
-  return { el, close: () => { el.remove(); swallowTaps(); if (before?.isConnected) before.focus({ preventScroll: true }); } };
+  const close = () => { el.remove(); swallowTaps(); if (before?.isConnected) before.focus({ preventScroll: true }); };
+  // 2.42 (review 65): every plain Close works, so a new sheet can't forget it (Coach notes, a Body Map area and the
+  // History day sheets did). Once the tap is done, a [data-close] button without an id closes its sheet if the sheet
+  // is still open and on top and its own code didn't take the tap (preventDefault). Buttons with an id (#x and the like)
+  // always have their own handler, which may ask "Discard what you entered?" first. Escape and Back press this button too.
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-close]'); if (!b || b.id || b.closest('.overlay') !== el) return;
+    setTimeout(() => { const top = [...document.querySelectorAll('.overlay')].pop(); if (!e.defaultPrevented && el.isConnected && top === el) close(); }, 0);
+  });
+  return { el, close };
 }
 
 // Switching profiles (2.40, review 61): every sheet closes without saving or asking, so nothing opened for one person
