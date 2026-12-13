@@ -46,6 +46,13 @@ export const MOVES = [
   M('db-floor-press', 'Dumbbell floor press', 'push', 'db', 1, 'Chest, triceps', ['supineKnees', 'benchDown', ['db']], ['supineKnees', 'benchUp', ['db']],
     ['Lie on your back, knees bent, a dumbbell in each hand with your upper arms on the floor.', 'Press the weights up over your chest.', 'Lower until your upper arms touch the floor again.'],
     'A safe way to press without a bench.', ['heavy', 'medium', 'light']),
+  // 2.43 (review 66): floor versions of the chest fly and a squeeze press, for home without a bench.
+  M('db-floor-fly', 'Dumbbell floor fly', 'push', 'db', 1, 'Chest', ['supineKnees', 'flyOpen', ['db']], ['supineKnees', 'benchUp', ['db']],
+    ['Lie on your back, knees bent, a dumbbell in each hand held over your chest, palms facing each other.', 'With a slight bend in your elbows, open your arms out to the sides until your upper arms touch the floor.', 'Bring the weights back together over your chest.'],
+    'The floor stops your arms, so you can\'t lower too far.', ['light']),
+  M('db-squeeze-press', 'Dumbbell squeeze press', 'push', 'db', 1, 'Chest, triceps', ['supineKnees', 'benchDown', ['db']], ['supineKnees', 'benchUp', ['db']],
+    ['Lie on your back, knees bent, and press two dumbbells together over your chest.', 'Keep squeezing them together as you press them up.', 'Lower them to your chest without letting them come apart.'],
+    'The squeeze is the point, so use a lighter weight than the floor press.', ['light']),
   M('db-shoulder-press', 'Dumbbell shoulder press', 'push', 'db', 1, 'Shoulders, triceps', ['stand', 'rack', ['db']], ['stand', 'pressTop', ['db']],
     ['Stand tall holding dumbbells at shoulder height, palms facing forward.', 'Press the weights straight overhead until your arms are straight.', 'Lower them back to your shoulders with control.'],
     'Tighten your belly so your lower back doesn\'t arch.', ['heavy', 'medium', 'light']),
@@ -467,6 +474,9 @@ export const MOVES = [
   M('db-pullover', 'Dumbbell pullover', 'pull', 'db', 2, 'Lats, chest', ['benchLie', 'pullover', ['db1']], ['benchLie', 'benchUp', ['db1']],
     ['Lie on a bench holding one dumbbell with both hands straight over your chest.', 'With a slight bend in your elbows, lower the weight back behind your head until you feel a stretch.', 'Pull it back over your chest.'],
     'Only go as far back as your shoulders feel comfortable.', ['heavy', 'medium', 'light']),
+  M('db-floor-pullover', 'Dumbbell floor pullover', 'pull', 'db', 1, 'Lats, chest', ['supineKnees', 'pullover', ['db1']], ['supineKnees', 'benchUp', ['db1']],
+    ['Lie on your back, knees bent, holding one dumbbell with both hands over your chest.', 'With a slight bend in your elbows, lower it back behind your head until it nearly touches the floor.', 'Pull it back over your chest.'],
+    'Only go as far back as your shoulders feel comfortable.', ['light']), // 2.43 (review 66)
   M('muscle-up', 'Muscle-up', 'pull', 'bar', 3, 'Lats, chest, triceps, core', ['hang', 'hangBar', ['bar']], ['hang', 'down', ['barTop']],
     ['Hang from a bar with a firm grip.', 'Pull hard and fast toward your hips, then lean your chest over the bar.', 'Press down until your arms are straight above the bar, then lower slowly.'],
     'You need strong pull-ups and dips first. Learn the transition with a band or a low bar.', ['strict', 'band-assisted', 'jumping']),

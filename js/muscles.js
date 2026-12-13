@@ -24,7 +24,7 @@ const MAP = {
   pushup: m('chest', 'shoulders triceps abs'), 'decline-pushup': m('chest shoulders', 'triceps abs'), 'pike-pushup': m('shoulders', 'triceps traps'),
   'bench-dip': m('triceps', 'shoulders chest'), 'db-bench-press': m('chest', 'shoulders triceps'), 'db-floor-press': m('chest triceps', 'shoulders'),
   'db-shoulder-press': m('shoulders', 'triceps traps'), 'db-push-press': m('shoulders', 'triceps quads glutes'), 'lateral-raise': m('shoulders', 'traps'),
-  'front-raise': m('shoulders', 'chest'), 'db-fly': m('chest', 'shoulders'), 'overhead-tricep': m('triceps'), 'band-chest-press': m('chest', 'shoulders triceps'),
+  'front-raise': m('shoulders', 'chest'), 'db-fly': m('chest', 'shoulders'), 'db-floor-fly': m('chest', 'shoulders'), 'db-squeeze-press': m('chest triceps', 'shoulders'), 'db-floor-pullover': m('lats chest', 'triceps abs'), 'overhead-tricep': m('triceps'), 'band-chest-press': m('chest', 'shoulders triceps'),
   'bb-bench-press': m('chest', 'shoulders triceps'), 'bb-overhead-press': m('shoulders', 'triceps traps abs'), 'trx-chest-press': m('chest', 'shoulders triceps abs'),
   'db-row': m('lats upperback', 'biceps shoulders'), 'one-arm-row': m('lats upperback', 'biceps'), 'band-row': m('upperback lats', 'biceps'),
   'band-pull-apart': m('upperback shoulders', 'traps'), 'face-pull': m('shoulders upperback', 'traps'), 'inverted-row': m('lats upperback', 'biceps abs'),
