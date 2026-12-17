@@ -1,6 +1,6 @@
 // Moves, the first screen (2.44, review 72): one list of every exercise, skill and stretch, the same for everyone.
 // Search, filters, the person's Saved moves, then each group with its pictures. A tap opens the move's page.
-import { profile, entries, today, on } from './state.js';
+import { profile, entries, on } from './state.js';
 import { esc, guard } from './ui.js';
 import { art } from './skins.js';
 import { weight, weightUnit } from './units.js';
@@ -22,7 +22,7 @@ const ofKind = k => k === 'skills' ? SKILL_IDS.map(moveById).filter(Boolean) : M
 const fold = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[-–]/g, ' ');
 
 export async function movesView() {
-  const p = profile(), t = today();
+  const p = profile();
   if (f.who !== p.id) f = { who: p.id, kind: 'all', q: '' };
   await musclesReady().catch(() => {}); // the muscle maps on rows without a drawing
   const lib = p.kind === 'engine' ? await library() : await entries('exercise');
@@ -41,7 +41,7 @@ export async function movesView() {
   // A name they gave it themselves shows under the move's own name, and search finds both.
   const ownName = m => { const e = copies[m.id]; return e?.data.moveId && e.data.name !== m.name.slice(0, 40) ? `“${e.data.name}”` : ''; };
   const row = m => { const s = stageOf[m.id], w = loads(copies[m.id]);
-    return line(`data-mv="${m.id}"`, thumb(m), m.name, [ownName(m), s && stageName(s), videosFor(m.id, t).length && 'Video', w, equipName(m.equip), LEVELS[m.level]].filter(Boolean).map(esc).join(' · ')); };
+    return line(`data-mv="${m.id}"`, thumb(m), m.name, [ownName(m), s && stageName(s), videosFor(m.id).length && 'Video', w, equipName(m.equip), LEVELS[m.level]].filter(Boolean).map(esc).join(' · ')); };
   const extraRow = e => { const m = moveFor(e.data); return line(`data-ex="${esc(e.id)}"`, thumb(m), e.data.name, esc([loads(e), m ? `Another copy of ${m.name}` : 'Your own move'].filter(Boolean).join(' · '))); };
   const skillRow = s => line(`data-skill="${esc(s.id)}"`, `<span class="lthumb" aria-hidden="true"><img src="${art('ic/skills.png')}" alt=""></span>`, s.data.name, `${pips(s.data.stage)} ${esc(stageName(s))}`);
   const savedRow = ([e, m]) => m ? row(m) : extraRow(e);

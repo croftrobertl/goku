@@ -1304,6 +1304,7 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .showall { width: 100%; margin-top: 8px; }
 #mvOwn .toggle { border-top: 0; }
 .hview.wview { max-width: 440px; } .hview.wview button { flex: 1 1 0; min-width: max-content; padding: 0 8px; } /* wraps at the largest text sizes */
+.mhead { flex-wrap: wrap; } .mhead h1 { flex: 1 1 6.5em; font-size: min(1.6rem, 12vw); overflow-wrap: normal; min-width: min(6.5em, 100%); }
 #cal .row > h2, #cal .row > b { font-size: min(1.15rem, 7vw); min-width: 0; }
 .mrun { display: flex; flex-direction: column; text-align: center; } .mrun h1 { text-align: center; }
 .mrunpic { display: flex; justify-content: center; gap: 10px; margin: 8px 0; }

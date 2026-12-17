@@ -1,5 +1,5 @@
-// Follow-along videos on YouTube, by move: [label, video id]. The move page shows "Watch the video" only once a
-// video's first public day is here, so a private video never gets a dead button.
+// Follow-along videos on YouTube, by move: [label, video id]. All have been public since Dec 17, 2026. Add a new one
+// only once it is public, so nobody gets a dead button.
 export const VIDEOS = {
   'box-squat': [['Beginner', 'pdMKWSCl_uE'], ['Harder', '9InvNr5awRI']],
   'knee-pushup': [['Beginner', 'ggf4uX6v61k'], ['Harder', 'gb_iWpGV4JI']],
@@ -30,6 +30,4 @@ export const VIDEOS = {
   'middle-splits': [['Beginner', 'wy-GBz7za-A'], ['Splits and folds practice', 'd4SmOUyBD20']],
   'pike-fold': [['Beginner', 'O8_lx3AF45M'], ['Splits and folds practice', 'd4SmOUyBD20']],
 };
-// Video id → its first public day ('YYYY-MM-DD'). Empty until the YouTube schedule is set.
-export const PUBLIC = {};
-export const videosFor = (id, day) => (VIDEOS[id] || []).filter(([, v]) => PUBLIC[v] && PUBLIC[v] <= day);
+export const videosFor = id => VIDEOS[id] || [];

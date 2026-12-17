@@ -4,7 +4,7 @@ import { MOVES, GROUPS, EQUIP, LEVELS, moveById, searchMoves, suggestMoves, CARE
 import { GEAR_NOTE, VEST_MINOR, MOVE_SRC } from './gear.js';
 import { isMinor } from './coach.js';
 import { artOf, muscleMap, muscleLine } from './muscles.js';
-import { profile, saveEntry, entries, today } from './state.js';
+import { profile, saveEntry, entries } from './state.js';
 import { movesOn } from './plan.js';
 import { routineOn } from './routine.js';
 import { stagesFor, skillFor, setMoveStage } from './skills.js';
@@ -57,8 +57,8 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
   const steps = list => `<ol class="steps">${list.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   const pic = (src, alt) => `<img src="${src}" alt="${esc(alt)}" loading="lazy">`;
   const p = profile(), full = movesOn(p) && !added && !onAdd, busy = window.goku?.busy; // Lennon's grown-up side keeps the page as it was
-  const vids = full ? videosFor(m.id, today()) : [], event = full ? stageEvent(m) : null;
-  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left" data-raw>${esc(m.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
+  const vids = full ? videosFor(m.id) : [], event = full ? stageEvent(m) : null;
+  const { el, close } = overlay(`<div class="row mhead"><h1 style="text-align:left" data-raw>${esc(m.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
     ${full && !busy ? `<div class="mactions"><button class="cta" id="mvStart">Start</button>${vids.length ? '<button class="cta2" id="mvWatch">Watch the video</button>' : ''}<button class="cta2" id="mvSave" aria-pressed="false">Save</button></div>` : ''}
     <div class="scroll">
       ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art ? `<div class="figs art">
