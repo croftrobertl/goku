@@ -201,7 +201,7 @@ async function editArc(a, arcs, first = null) {
         ${sks.map(k => `<option value="skill|${esc(k.id)}"${d.link?.id === k.id ? ' selected' : ''}>${esc(k.data.name)}</option>`).join('')}</select></label>
       <div id="lkt"></div>` : ''}
       <label class="f"><span>Starts</span><input id="as" type="date" value="${esc(d.start)}"></label>
-      <p class="note">Pick a goal that's a stretch but doable. ${p.kind === 'engine' ? "A coach or the Library's easier versions can help you choose." : 'A coach can help you choose.'}</p>
+      <p class="note">Pick a goal that's a stretch but doable. ${p.kind === 'engine' ? "A coach or a move's easier versions can help you choose." : 'A coach can help you choose.'}</p>
     </div>
     <p class="msg" id="am" role="status"></p>
     <button class="cta" id="ok">${a ? 'Save' : 'Start'} ${esc(w('arc').toLowerCase())}</button>

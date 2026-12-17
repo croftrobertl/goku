@@ -1,6 +1,6 @@
 // Skill tree (gymnastics): each skill climbs Learning → With spot → Solo → Competition-ready.
 // The athlete moves a skill up when their coach says it's ready; Goku only keeps the record.
-import { entries, saveEntry, deleteEntry, today } from './state.js';
+import { entries, saveEntry, deleteEntry, today, profile } from './state.js';
 import { esc, ask, overlay, guard, toast } from './ui.js';
 import { prettyDay } from './time.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
@@ -21,45 +21,35 @@ const eventName = k => EVENTS.find(e => e[0] === k)?.[1] || 'Other';
 
 export const skillList = async () => entries('skill');
 
-const pips = stage => `<span class="pips" aria-hidden="true">${STAGES.map((_, i) => `<span class="pip ${i <= stage ? 'on' : ''}"></span>`).join('')}</span>`;
+export const pips = stage => `<span class="pips" aria-hidden="true">${STAGES.map((_, i) => `<span class="pip ${i <= stage ? 'on' : ''}"></span>`).join('')}</span>`;
 
 export function skillSummary(skills) {
   if (!skills.length) return `<section class="card"><p class="lbl">Skill tree</p><p class="sub">Track each skill from learning to competition-ready.</p>
-    <button class="cta2" data-tab="skills" style="margin-top:8px;width:100%">Add your first skill</button></section>`;
+    <button class="cta2" data-moves="skills" style="margin-top:8px;width:100%">Add your first skill</button></section>`;
   const moves = skills.filter(s => s.data.event !== 'flex'), flex = skills.filter(s => s.data.event === 'flex');
   const counts = STAGES.map((_, i) => moves.filter(s => s.data.stage === i).length);
-  return `<section class="card"><div class="row"><p class="lbl" style="margin:0">Skill tree</p><button class="cta2" data-tab="skills">Open</button></div>
+  return `<section class="card"><div class="row"><p class="lbl" style="margin:0">Skill tree</p><button class="cta2" data-moves="skills">Open</button></div>
     <ul class="list" style="margin-top:6px">${STAGES.map((n, i) => counts[i] ? `<li><span>${pips(i)} ${esc(n)}</span><b class="num">${counts[i]}</b></li>` : '').join('')}
       ${flex.length ? `<li><span>Flexibility goals at Full or better</span><b class="num">${flex.filter(s => s.data.stage >= 2).length} of ${flex.length}</b></li>` : ''}</ul></section>`;
 }
 
-export async function skillsView() {
-  const skills = await skillList();
-  const branches = EVENTS.map(([k, n]) => [k, n, skills.filter(s => s.data.event === k).sort((a, b) => b.data.stage - a.data.stage || a.data.name.localeCompare(b.data.name))])
-    .filter(([, , list]) => list.length);
-  return {
-    cta: ['Add a skill', () => editSkill()],
-    html: `<h1>Skill tree</h1>
-      <p class="sub" style="margin:4px 0 12px">Move a skill up when your coach says it's ready.</p>
-      ${branches.length ? branches.map(([k, n, list]) => `<section class="card branch"><p class="lbl">${esc(n)}</p>
-        <ul class="tree">${list.map(s => `<li class="node s${s.data.stage}">
-          <button class="skill" data-skill="${esc(s.id)}" aria-label="${esc(s.data.name)}, ${stage(s)}. Edit">
-            <b>${esc(s.data.name)}</b><span class="sub">${pips(s.data.stage)} ${stage(s)}</span></button>
-          ${s.data.stage < 3 ? `<button class="cta2" data-up="${esc(s.id)}" aria-label="Move ${esc(s.data.name)} up to ${stage(s, s.data.stage + 1)}">Move up</button>` : '<span class="done" aria-hidden="true">★</span>'}
-        </li>`).join('')}</ul></section>`).join('')
-        : `<section class="card"><div class="empty"><h2>No skills yet</h2><p>Add the skills you're working on. Each one climbs four stages: ${STAGES.join(' → ')}. Flexibility goals like splits climb Working on it → Close → Full → Held with control.</p></div></section>`}`,
-    bind(root) {
-      root.addEventListener('click', guard(async e => {
-        const b = e.target.closest('button'); if (!b) return;
-        const s = skills.find(x => x.id === (b.dataset.skill || b.dataset.up)); if (!s) return;
-        if (b.dataset.skill) return editSkill(s);
-        const next = s.data.stage + 1;
-        if (next === 3 && s.data.event !== 'flex' && !await ask(`${s.data.name}: competition-ready?`, 'Only when your coach agrees it is.', [{ label: 'Yes, competition-ready', value: true }])) return;
-        await setStage(s, next); toast(`${s.data.name}: ${stage(s, next)}`); window.goku.render();
-      }));
-    },
-  };
+// A catalog move's own record (2.44, review 72): the same kind of entry with the move's id, and a fixed entry id, so two
+// phones share one. Tapping the stage that is already on clears it.
+const moveSkillId = (pid, id) => `skill-${pid}-${id}`;
+export const skillFor = async id => (await entries('skill')).find(s => s.data.moveId === id) || null;
+export async function setMoveStage(m, event, i, s) {
+  if (s?.data.stage === i) {
+    if (!await ask('Clear where you are?', `${esc(m.name)} goes back to no stage, and its dates go too.`, [{ label: 'Clear it', value: true, danger: true }])) return false;
+    await deleteEntry(s.id); return true;
+  }
+  if (i === 3 && event !== 'flex' && !await ask(`${m.name}: competition-ready?`, 'Only when your coach agrees it is.', [{ label: 'Yes, competition-ready', value: true }])) return false;
+  if (s) await setStage(s, i);
+  else await saveEntry('skill', { name: m.name.slice(0, 40), event, stage: i, log: [{ stage: i, day: today() }], moveId: m.id }, { id: moveSkillId(profile().id, m.id) });
+  return true;
 }
+// The person's own skills (a back handspring, a kip) as rows for the Moves screen, highest stage first.
+export const stageName = s => stage(s);
+export const ownSkills = list => list.filter(s => !s.data.moveId).sort((a, b) => b.data.stage - a.data.stage || a.data.name.localeCompare(b.data.name));
 
 async function setStage(s, stage) {
   const d = { ...s.data, stage, log: [...(s.data.log || []), { stage, day: today() }].slice(-40) };

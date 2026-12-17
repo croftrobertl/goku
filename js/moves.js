@@ -17,6 +17,12 @@ export const LEVELS = ['', 'Beginner', 'Intermediate', 'Advanced'];
 const M = (id, name, group, equip, level, muscles, start, end, steps, tip, chain, mode = 'reps') =>
   ({ id, name, group, equip, level, muscles, start, end, steps, tip, chain, mode });
 
+// Steps the headstand moves share.
+const CROWN = 'Find your crown: put the heel of your hand at the top of your nose. The spot where your middle finger lands is the spot that goes on the mat.';
+const DOWN = "To come down, bend your knees to your chest and lower your feet slowly. Rest in Child's Pose.";
+const KNEES_DOWN = "Bring your knees to your chest, then lower both feet. Rest in Child's Pose.";
+const ADVANCED = 'Advanced. Learn this with a teacher.';
+
 export const MOVES = [
   // ---------- Push ----------
   M('wall-pushup', 'Wall push-up', 'push', 'wall', 1, 'Chest, shoulders, triceps', ['standLean', 'wallPush', ['wall']], ['standLean', 'wallBent', ['wall']],
@@ -324,8 +330,8 @@ export const MOVES = [
     ['Start on your hands and knees.', 'Round your back up like a cat, tucking your chin.', 'Then let your belly drop and lift your chest. Move slowly between the two.'],
     'Breathe out as you round and in as you arch.', ['cat-cow']),
   M('child-pose', "Child's pose", 'mobility', 'bw', 1, 'Back, hips, shoulders', ['allFours', 'floor', ['mat']], ['child', 'overheadLie', ['mat']],
-    ['Kneel and sit back on your heels.', 'Walk your hands forward and lower your chest toward the floor.', 'Relax and breathe for 30 to 60 seconds.'],
-    'Spread your knees wider for more room.', ['60 seconds', '30 seconds'], 'hold'),
+    ['Kneel with your big toes together and your knees wide.', 'Sit your hips back toward your heels.', 'Fold forward. Stretch your arms in front of you, or rest them by your ankles.', 'Rest your forehead on the floor and breathe slowly for 30 to 60 seconds.'],
+    'If your knees are sore, put a folded towel under them.', ['60 seconds', '30 seconds'], 'hold'),
   M('cobra', 'Cobra stretch', 'mobility', 'bw', 1, 'Abs, hip flexors, spine', ['prone', 'pushBottom', ['mat']], ['cobra', 'floor', ['mat']],
     ['Lie face down with your hands under your shoulders.', 'Gently press your chest up, keeping your hips on the floor.', 'Hold for a few breaths, then lower.'],
     'Only go as high as is comfortable for your lower back.', ['30 seconds', '15 seconds'], 'hold'),
@@ -394,14 +400,14 @@ export const MOVES = [
     ['Lie face down with your arms overhead.', 'Lift your arms, chest and legs together.', 'Hold the banana shape facing down.'],
     'Squeeze your glutes to protect your lower back.', ['30 seconds', '15 seconds'], 'hold'),
   M('wall-handstand', 'Wall handstand hold', 'push', 'wall', 3, 'Shoulders, core', ['pike', 'floorFront', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
-    ['Start in a plank with your feet against the wall, then walk your feet up the wall and your hands closer to it.', 'Push the floor away with straight arms and hold, looking at your hands.', 'Come down the way you went up: walk your hands out and your feet down the wall.'],
+    ['Start in downward dog with your feet a few inches from a wall.', 'Walk your feet up the wall until your hips are at a right angle. Push the floor away with straight arms and hold.', "Walk your feet back down the wall, then rest in Child's Pose."],
     'Learn this with a coach or spotter. Don\'t kick up, and stop if you get a headache or feel dizzy.', ['30 seconds', '10 seconds'], 'hold'),
   M('l-sit', 'Tuck L-sit', 'core', 'bench', 3, 'Abs, hip flexors, triceps', ['sit', 'lsitArms', ['mat']], ['tuckHold', 'lsitArms', ['benchHands']],
     ['Sit between two sturdy chairs or on the floor with hands beside your hips.', 'Push down to lift your hips, knees tucked.', 'Hold, then lower.'],
     'Straighten your legs once the tuck is easy.', ['straight legs', 'tuck'], 'hold'),
-  M('bridge-pose', 'Bridge (back bend)', 'mobility', 'bw', 3, 'Shoulders, spine, hip flexors', ['supineKnees', 'behindHead', ['mat']], ['wheel', 'wheelArms', ['mat']],
-    ['Lie on your back with your feet flat and hands by your ears, fingers toward your shoulders.', 'Push up through your hands and feet to lift into an arch.', 'Lower carefully, chin tucked.'],
-    'Warm up first, never rest your weight on your head or neck, and stop if your back hurts.', ['full bridge', 'glute bridge'], 'hold'),
+  M('bridge-pose', 'Bridge (hip lift)', 'mobility', 'bw', 1, 'Glutes, hamstrings, back', ['supineKnees', 'toFeet', ['mat']], ['bridge', 'toFeet', ['mat']],
+    ['Lie on your back with your knees bent, feet flat and hip-width apart, and arms at your sides.', 'Press through your feet and lift your hips.', 'Hold for 5 to 10 breaths, then lower slowly.'],
+    'Keep your neck still and look straight up.', ['10 breaths', '5 breaths'], 'hold'),
 
   // ---------- Gym: machines and cables (2.8) ----------
   M('machine-chest-press', 'Machine chest press', 'push', 'machine', 1, 'Chest, shoulders, triceps', ['seatTall', 'chest', ['stack', 'grip']], ['seatTall', 'front', ['stack', 'grip']],
@@ -617,7 +623,7 @@ export const MOVES = [
   // Ankle weights: Harvard Health (wearable weights), NHS North Tees (standing exercises), RNOH (functional fitness pack).
   // Legs and hips only, never for walking or aerobics (Harvard).
   M('aw-side-leg-lift', 'Side-lying leg lift', 'legs', 'ankle', 1, 'Outer hips, glutes', ['clamshell', 'toFeet', ['mat']], ['clamOpen', 'toFeet', ['mat']],
-    ['Lie on your side with both legs straight and an ankle weight on the top leg.', 'Lift the top leg toward the ceiling, keeping your hips stacked and facing forward. Hold for a moment.', 'Lower it slowly. Do 10, then switch sides.'],
+    ['Lie on your side with both legs straight.', 'Lift the top leg toward the ceiling, keeping your hips stacked and facing forward. Hold for a moment.', 'Lower it slowly. Do 12, then switch sides.'],
     'Don\'t let your hips roll back.', ['ankle weight', 'no weight']),
   M('aw-hip-abduction', 'Standing hip abduction', 'legs', 'ankle', 1, 'Outer hips', ['stand', 'wallPush', ['wall']], ['stand', 'wallPush', ['wall']],
     ['Face a wall or sturdy chair with a hand on it, feet together, and an ankle weight on one leg.', 'Keeping both legs straight, lift that leg out to the side.', 'Lower it with control. Finish one side, then switch.'],
@@ -645,7 +651,7 @@ export const MOVES = [
   // Half balance ball (2.37, review 56): dome side up, body weight only. ACE "7 Basic BOSU Balance Exercises" (Oct. 9, 2026)
   // and ACE Exercise Library (Decline Plank); safety from MD Anderson "BOSU ball basics" (July 31, 2026).
   M('dome-balance', 'Dome balance', 'legs', 'dome', 1, 'Ankles, legs, core', ['stand', 'side'], ['stand', 'side'],
-    ['Step onto the middle of the dome with your feet hip-width apart.', 'Stand tall with your arms by your sides and look at one spot ahead of you.', 'Breathe and hold.'],
+    ['Step onto the middle of the dome with your feet hip-width apart.', 'Stand tall with your arms out a little and look at one spot ahead of you.', 'Breathe and hold.'],
     'Hold a wall or chair until you feel steady.', ['30 seconds', '10 seconds', 'holding a wall'], 'hold'),
   M('dome-step-up', 'Dome step-up', 'legs', 'dome', 1, 'Thighs, glutes, calves', ['stand', 'side'], ['stand', 'side'],
     ['Stand facing the dome.', 'Step up onto the middle with one foot, then the other.', 'Step back down the same way. Halfway through, lead with the other foot.'],
@@ -665,13 +671,87 @@ export const MOVES = [
   M('dome-lunge', 'Dome split lunge', 'legs', 'dome', 2, 'Thighs, glutes', ['stand', 'hips'], ['lunge', 'hips'],
     ['Put one foot on the middle of the dome and the other foot behind you.', 'Lift your back heel and lower your back knee toward the floor.', 'Push back up. Do all your reps, then switch legs.'],
     'Keep your front knee over your toes.', ['deeper', 'small dip', 'holding a wall']),
+
+  // ---------- Headstands, balances and big stretches (review 71 and the Dec. 16 picks) ----------
+  // The videos (tools/video/skills.mjs) read their steps from here, so the app, the voice and YouTube always say the same thing.
+  // Sources are in MOVE_SRC (js/gear.js); who should skip a move is in CARE below.
+  M('crown-spot', 'Crown-spot drill', 'mobility', 'bw', 1, 'Practice for headstands', ['sit', 'down', ['mat']], ['sit', 'rack', ['mat']],
+    ['Sit or kneel with your back tall.', 'Put the heel of your hand at the top of your nose.', 'Lay your palm over your forehead and reach your fingers back over your head.', 'The spot where your middle finger lands is your crown. That is the spot that goes on the mat.', 'Take your hand away and find the spot again. Practice a few times before any headstand.'],
+    'This is only practice. Keep your head up and put no weight on it.', ['3 times']),
+  M('tripod-tuck', 'Tripod tuck', 'core', 'wall', 3, 'Shoulders, core', ['allFours', 'floor', ['mat']], ['child', 'floor', ['mat']],
+    [CROWN, 'Kneel facing a wall. Put your hands flat, shoulder-width apart, with your fingertips 8 to 10 inches from the wall.', 'Put your crown on the floor in front of your hands to make a triangle. Keep your elbows right above your wrists.', 'Hug your elbows in and press your hands down so your shoulders lift away from your ears.', 'Walk your feet in, then rest one knee on the back of the same arm, then the other.', "Lower one foot at a time and rest in Child's Pose."],
+    'Hold for 5 to 10 seconds at first, and build up over the weeks. Put a thin folded towel under your head, not a pillow.', ['10 seconds', '5 seconds', 'feet on the floor'], 'hold'),
+  M('tripod-headstand', 'Headstand at the wall', 'core', 'wall', 3, 'Shoulders, core', ['allFours', 'floor', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
+    [CROWN, 'Face the wall. Put your hands shoulder-width apart, 8 to 10 inches from the wall, and your crown on the floor in front of them.', 'Walk your feet in until your hips are over your shoulders. Bring one knee, then the other, onto your arms.', 'Slowly straighten your legs up the wall. Keep your elbows in and your shoulders lifted.', 'When you feel steady, squeeze your legs together and let your feet come off the wall.', DOWN],
+    'Learn the tripod tuck first. Hold for 5 to 10 seconds at first, and build up over the weeks. Put a thin folded towel under your head, not a pillow.', ['10 seconds', '5 seconds', 'tripod tuck'], 'hold'),
+  M('headstand-straddle', 'Headstand straddle', 'core', 'wall', 3, 'Shoulders, core, inner thighs', ['handstand', 'hsArms', ['wallFeet']], ['handstand', 'hsArms', ['wallFeet']],
+    [CROWN, 'Get into a steady tripod headstand at the wall with your legs straight.', 'Slowly open your legs out to the sides into a wide V. Keep your hips over your shoulders.', 'Bring your legs back together before you come down.', KNEES_DOWN],
+    'Do 3, slowly. If you wobble, bring your legs together and come down.', ['open and close 3 times', 'headstand at the wall']),
+  M('crow', 'Crow pose', 'core', 'bw', 2, 'Shoulders, arms, core', ['squat', 'floorFront', ['mat']], ['bear', 'floor', ['mat']],
+    ['Squat with your feet hip-width apart and your knees wide. Put your hands flat, 6 to 8 inches in front of your feet.', 'Lift your hips and rest your knees against the backs of your upper arms, as high as you can.', 'Lean forward onto your hands. Look a little ahead, not straight down.', 'Lift one foot, then the other, and bring your big toes together. Breathe and hold.', 'Lower both feet to the floor gently.'],
+    'Put a pillow in front of your hands. If it feels too hard, lift one foot at a time.', ['10 seconds', '5 seconds', 'one foot at a time'], 'hold'),
+  M('dolphin', 'Dolphin pose', 'core', 'bw', 1, 'Shoulders, hamstrings, calves', ['allFours', 'floor', ['mat']], ['downDog', 'floorFront', ['mat']],
+    ['Kneel, clasp your hands and put your forearms on the floor. Set your elbows shoulder-width apart, a little in front of your shoulders.', 'Press your forearms down so your shoulders lift away from the floor.', 'Tuck your toes and lift your hips up and back so your body makes an upside-down V.', 'Straighten your legs as far as you can, let your head hang and breathe.', 'Lower your knees and sit back on your heels.'],
+    'This builds strong shoulders for headstands. Bend your knees if your back rounds.', ['60 seconds', '30 seconds', '20 seconds', 'knees bent'], 'hold'),
+  M('wall-l-shape', 'L-shape at the wall', 'core', 'wall', 2, 'Shoulders, core', ['pike', 'floorFront', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
+    ['Start in downward dog with your feet a few inches from a wall.', 'Walk your feet up the wall until your hips are at a right angle.', 'Lift one leg so your heel is over your hip. Hold for a few breaths.', 'Walk your feet back down the wall.', "Rest in Child's Pose, then do the other leg."],
+    'Do this one only when downward dog feels steady. Push the floor away with straight arms.', ['one leg up', 'both feet on the wall', 'downward dog'], 'hold'),
+  M('forearm-stand', 'Forearm stand', 'push', 'wall', 3, 'Shoulders, core', ['downDog', 'floorFront', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
+    ['Put your forearms on the floor, side by side, with your fingertips at the wall. Lift your hips into dolphin pose.', 'Lift one leg up behind you and bend your standing knee.', 'Swing that leg up until your foot touches the wall, then bring the other foot up to meet it.', 'Keep your shoulders lifted and look between your forearms.', 'Come down one foot at a time.'],
+    'Do this one only when you can hold dolphin pose for 1 minute. Start with one foot on the wall.', ['15 seconds', '10 seconds', 'one foot on the wall', 'dolphin pose'], 'hold'),
+  M('legs-up-wall', 'Legs up the wall', 'mobility', 'wall', 1, 'Hamstrings, rest and recovery', ['sit', 'down', ['wall']], ['supineLegsUp', 'toFeet', ['wall']],
+    ['Sit sideways at a wall, with one hip against it.', 'Swing your legs up the wall as you lie back.', 'Rest with your hips close to the wall and your arms by your sides.', 'If the backs of your legs pull, move your hips away from the wall. Breathe slowly.', 'Come out slowly, then sit quietly for at least 30 seconds before you stand.'],
+    'Put a thin pillow under your head if you need it.', ['3 minutes', '1 minute'], 'hold'),
+  M('front-splits', 'Front splits with blocks', 'mobility', 'bw', 2, 'Hamstrings, hip flexors', ['kneelHalf', 'down', ['mat']], ['split', 'down', ['mat']],
+    ['Warm up first with a few minutes of walking or gentle stretching.', 'Kneel in a low lunge with your hands on two blocks or stacked cushions, one on each side.', 'Slide your front heel forward and straighten that leg as far as is comfortable. Keep your hips facing forward.', 'Lower your hips until you feel a stretch, then hold and breathe slowly.', 'Press into the blocks, bend your front leg and step back. Repeat on the other side.'],
+    'Full splits can take years. Put a cushion under your front thigh if you need it.', ['30 seconds each side', '20 seconds each side', 'cushion under the thigh'], 'hold'),
+  M('middle-splits', 'Wide straddle stretch', 'mobility', 'wall', 1, 'Inner thighs, hamstrings', ['sitLong', 'down', ['wall']], ['sitReach', 'forward', ['wall']],
+    ['Sit on the floor with your back against a wall.', 'Slowly open your legs as wide as is comfortable. Point your toes up and put your hands on the floor in front of you.', 'Keep your back long and lean forward from your hips only until you feel a stretch.', 'Hold without bouncing.', 'Use your hands to bring your legs back together slowly.'],
+    'Sit on a cushion with your knees slightly bent if your back rounds.', ['30 seconds', '20 seconds', 'on a cushion'], 'hold'),
+  M('pike-fold', 'Seated forward fold', 'mobility', 'bw', 1, 'Hamstrings, lower back', ['sitLong', 'down', ['mat']], ['sitReach', 'forward', ['mat']],
+    ['Sit with your legs straight in front of you and your toes pointing up.', 'Breathe in and sit tall. Then breathe out and tip forward from your hips with a long back.', 'Walk your hands forward as far as is comfortable and rest them on your legs or feet.', 'Lift your chest a little as you breathe in. Relax a little further as you breathe out.', 'Slowly sit back up.'],
+    'Bend your knees, or loop a towel around your feet, if you need to.', ['60 seconds', '30 seconds', 'knees bent'], 'hold'),
 ];
+
+// Harder ways to do a move, shown on that move's page. Scissor and diamond legs have no written source, only a teacher's video (review 71).
+export const VARIATIONS = {
+  'tripod-headstand': [{ id: 'tripod-headstand-open', pic: 'img/moves/gpt/video/tripod-up.png', name: 'Tripod headstand, away from the wall', note: 'Only when you can hold a headstand at the wall. Clear the floor around you.',
+    steps: [CROWN, 'Put your hands flat and your crown on the floor to make a triangle. Keep your elbows right above your wrists.', 'Check that your arms feel firm. If they shake, stop here. Then walk your feet in until your hips are high.', 'Rest one knee on the back of the same arm, then the other. Pause until you feel steady.', 'Slowly straighten your legs up and squeeze them together. Keep pressing your hands down.', DOWN] }],
+  'headstand-straddle': [{ id: 'headstand-scissor', pic: 'img/moves/gpt/video/headstand-scissor.png', name: 'Scissor legs', note: ADVANCED,
+    steps: [CROWN, 'Get into a steady tripod headstand near the wall with your legs straight.', 'Slowly reach one leg forward and the other leg back. Keep your hips over your shoulders.', 'Bring your legs back together. Do 3, then come down, rest and switch legs.', KNEES_DOWN] },
+  { id: 'headstand-diamond', pic: 'img/moves/gpt/video/headstand-diamond.png', name: 'Diamond legs', note: ADVANCED,
+    steps: [CROWN, 'Get into a steady tripod headstand near the wall with your legs straight.', 'Slowly bend your knees out to the sides and bring the soles of your feet together to make a diamond.', 'Straighten your legs back up before you come down.', KNEES_DOWN] }],
+};
+
+// Who should skip a move, shown above its steps and said first in its video.
+const HEAD = 'Skip this if you have neck, shoulder or back problems, high or low blood pressure, glaucoma or other eye problems, osteoporosis or a heart condition. '
+  + 'If you are pregnant, do this only with a teacher beside you. Come down right away if blood rushes to your head, or if you feel pressure or pain in your head, eyes, ears, neck or throat. Never jump or kick up.';
+const UPSIDE = "Skip this if you have high blood pressure or eye problems like glaucoma, or if you are pregnant.";
+export const CARE = {
+  'tripod-tuck': HEAD, 'tripod-headstand': HEAD, 'headstand-straddle': 'Only try this after you can hold a steady headstand. ' + HEAD,
+  'wall-handstand': UPSIDE, 'wall-l-shape': UPSIDE,
+  crow: 'Skip this if you have wrist pain, carpal tunnel, vertigo or eye problems.',
+  dolphin: 'Skip this if you have a shoulder injury, glaucoma or high blood pressure.',
+  'forearm-stand': 'Skip this if you have a shoulder injury, glaucoma or high blood pressure, or if you are pregnant. Swinging up too hard can tip you into a back bend.',
+  'legs-up-wall': 'Skip this if you have glaucoma or high blood pressure that is not under control. Ask a doctor first if you have heart, kidney or liver disease.',
+  'front-splits': 'Stretch only until you feel it, never into pain. Skip this if your knee pinches.',
+  'middle-splits': "Don't bounce or push into pain.",
+  'pike-fold': 'Skip this, or bend your knees, if you have a low back or neck injury, high blood pressure, glaucoma or a hernia, or if you are pregnant.',
+};
+
+// The Moves screen's filters (2.44, review 72). Skills are listed from first step to hardest.
+export const SKILL_IDS = ['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'forearm-stand', 'wall-l-shape', 'wall-handstand', 'l-sit', 'handstand-pushup', 'muscle-up'];
+export const kindOf = m => SKILL_IDS.includes(m.id) ? 'skills' : m.group === 'mobility' ? 'stretches' : m.group === 'cardio' ? 'cardio' : 'strength';
+// "Where am I?" on a move's page: skills climb Learning to Competition-ready, held stretches climb Working on it to
+// Held with control. Rest poses and balance have nothing to climb.
+const REST = ['child-pose', 'legs-up-wall', 'single-leg-balance'];
+export const stageEvent = m => kindOf(m) === 'skills' ? 'floor' : kindOf(m) === 'stretches' && m.mode === 'hold' && !REST.includes(m.id) ? 'flex' : null;
 
 export const moveById = id => MOVES.find(m => m.id === id) || null;
 
 // Forgiving search over name, muscles and group: typos, plurals and shorthand
 // ("pushup", "abs", "bicep") all work. An empty result carries .suggest, a spelling fix to offer.
-const norm = s => String(s).toLowerCase().replace(/[-–]/g, ' ');
+const norm = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[-–]/g, ' ');
 // Words for each kind of equipment, and other names people search for (2.8). Searched, never shown.
 const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest', dome: 'half ball balance bosu dome' };
 const AKA = {
@@ -681,7 +761,8 @@ const AKA = {
   'handstand-pushup': 'hspu', 'back-extension': 'hyperextension roman chair', 'ab-wheel': 'rollout roller', 'bb-hip-thrust': 'glute bridge',
   'leg-press': 'sled', 'hip-abduction': 'outer thigh', 'hip-adduction': 'inner thigh', 'machine-calf-raise': 'standing calf',
   'rowing-machine': 'rower erg ergometer row', 'air-bike': 'assault airdyne', 'stationary-bike': 'exercise bike spin cycling cycle',
-  'treadmill-run': 'running jogging jog', 'treadmill-walk': 'walking incline', 'stair-climber': 'stairmaster stepmill stairs steps',
+  'treadmill-run': 'running jogging jog', 'tripod-tuck': 'headstand tripod headstand', 'tripod-headstand': 'tripod headstand', 'headstand-straddle': 'tripod headstand scissor diamond legs', 'crown-spot': 'headstand top of head',
+  'wall-l-shape': 'l handstand', 'legs-up-wall': 'inversion viparita karani', 'front-splits': 'monkey pose', 'middle-splits': 'side splits', 'pike-fold': 'seated forward bend', 'bridge-pose': 'bridge pose', 'treadmill-walk': 'walking incline', 'stair-climber': 'stairmaster stepmill stairs steps',
   'elliptical': 'cross trainer', 'sled-push': 'prowler', 'jump-rope': 'skipping skip', 'battle-ropes': 'battle rope', 'kb-press': 'shoulder press',
 };
 const text = m => norm(`${m.name} ${m.muscles} ${m.group} ${GEAR_WORDS[m.equip] || ''} ${AKA[m.id] || ''}`);
@@ -693,7 +774,7 @@ export function searchMoves({ q = '', group = '', equip = '', have = null } = {}
       && (!have || have.includes(m.equip))
       && groups.every(g => g.some(w => text(m).includes(norm(w)))));
     // Name matches first, then the group ("abs" → the core group), then muscle mentions.
-    const rank = m => groups.reduce((a, g) => a + (g.some(w => norm(m.name).includes(norm(w))) ? 4 : g.some(w => m.group === w) ? 2 : 0), 0);
+    const rank = m => groups.reduce((a, g) => a + (g.some(w => ` ${norm(m.name)} `.includes(` ${norm(w)} `)) ? 5 : g.some(w => norm(m.name).includes(norm(w))) ? 4 : g.some(w => m.group === w) ? 2 : 0), 0);
     if (q.trim()) out.sort((a, b) => rank(b) - rank(a));
     return out;
   };

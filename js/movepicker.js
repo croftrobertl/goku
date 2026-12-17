@@ -1,11 +1,16 @@
 // Library helpers (1.8): the "?" explanation for any exercise, and a searchable picker that
 // adds catalog exercises to the person's circuit library.
-import { MOVES, GROUPS, EQUIP, LEVELS, moveById, searchMoves, suggestMoves } from './moves.js';
+import { MOVES, GROUPS, EQUIP, LEVELS, moveById, searchMoves, suggestMoves, CARE, VARIATIONS, stageEvent } from './moves.js';
 import { GEAR_NOTE, VEST_MINOR, MOVE_SRC } from './gear.js';
 import { isMinor } from './coach.js';
 import { artOf, muscleMap, muscleLine } from './muscles.js';
-import { profile, saveEntry } from './state.js';
-import { esc, overlay, guard, toast, sources } from './ui.js';
+import { profile, saveEntry, entries, today } from './state.js';
+import { movesOn } from './plan.js';
+import { routineOn } from './routine.js';
+import { stagesFor, skillFor, setMoveStage } from './skills.js';
+import { startMove, moveLogs, moveNumbers } from './moverun.js';
+import { videosFor } from './videos.js';
+import { esc, overlay, guard, toast, sources, ask } from './ui.js';
 
 // Circuit groups for each catalog group.
 const SLOT = { push: 'push', pull: 'pull', legs: 'legs', core: 'core', power: 'power', cardio: 'power', mobility: 'joints' };
@@ -17,17 +22,44 @@ const ALIAS = { 'perfect pushup': 'pushup', 'trx row': 'trx-row', 'db goblet squ
 export const moveFor = ex => moveById(ex?.moveId) || moveById(ALIAS[String(ex?.name || '').trim().toLowerCase()])
   || MOVES.find(m => m.name.toLowerCase() === String(ex?.name || '').trim().toLowerCase()) || null;
 
-const equipName = k => EQUIP.find(e => e[0] === k)?.[1] || k;
+// ---------- Saved moves and circuits (2.44, review 72) ----------
+// Every move is open to everyone. Save only keeps it on the person's own Saved list; it never changes a workout.
+// Moves added before 2.44 count as saved and stay in the circuits. Starter moves and the routine's are in circuits, not saved.
+export const isSaved = e => e.data.saved ?? (e.data.order === 999 && !e.id.startsWith('routine-'));
+export const inCircuit = e => e.data.circuit !== false;
+// Moves with a safety note (headstands, forearm stand, crow) are not offered for circuits: they don't belong in a timed, tired round.
+const SLOTS = ['push', 'pull', 'legs', 'core'];
+// When someone has two copies of a move, every screen picks the same one: a saved one first, then their order.
+export const byChoice = (a, b) => isSaved(b) - isSaved(a) || (a.data.order ?? 999) - (b.data.order ?? 999) || a.data.name.localeCompare(b.data.name) || a.id.localeCompare(b.id);
+const copiesOf = (lib, id) => lib.filter(e => moveFor(e.data)?.id === id).sort(byChoice);
+export const ownFor = (lib, id) => copiesOf(lib, id)[0] || null;
+const keepOwn = (e, change) => saveEntry('exercise', { ...e.data, ...change }, { id: e.id, day: e.day, ts: e.ts });
+async function setOwn(m, change) {
+  const e = ownFor(await entries('exercise'), m.id);
+  return e ? keepOwn(e, change) : saveEntry('exercise', { ...moveData(m), saved: false, circuit: false, ...change }, { day: '1970-01-01' });
+}
+
+// Off takes every copy of the move out of the circuits; on puts their own one in.
+async function setCircuit(m, on) {
+  if (on) return setOwn(m, { circuit: true });
+  for (const e of copiesOf(await entries('exercise'), m.id)) if (inCircuit(e)) await keepOwn(e, { circuit: false });
+}
+
+export const equipName = k => EQUIP.find(e => e[0] === k)?.[1] || k;
 const groupName = k => GROUPS.find(g => g[0] === k)?.[1] || k;
 export const howBtn = (id, name) => `<button class="how" data-how="${esc(id)}" aria-label="How to do ${esc(name)}">?</button>`;
 
 // The "?" popup (2.4): the drawings first, then the muscles it works, then the steps.
 // Details (level, equipment, the drawings' credits) sit last, in small print.
-export function showMove(id, { onAdd = null, added = false, onEdit = null, extra = '' } = {}) {
+export function showMove(id, { onAdd = null, added = false, onEdit = null, extra = '', addWord = 'Add to my library' } = {}) {
   const m = moveById(id); if (!m) return;
   const art = artOf(m.id);
+  const steps = list => `<ol class="steps">${list.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   const pic = (src, alt) => `<img src="${src}" alt="${esc(alt)}" loading="lazy">`;
+  const p = profile(), full = movesOn(p) && !added && !onAdd, busy = window.goku?.busy; // Lennon's grown-up side keeps the page as it was
+  const vids = full ? videosFor(m.id, today()) : [], event = full ? stageEvent(m) : null;
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left" data-raw>${esc(m.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
+    ${full && !busy ? `<div class="mactions"><button class="cta" id="mvStart">Start</button>${vids.length ? '<button class="cta2" id="mvWatch">Watch the video</button>' : ''}<button class="cta2" id="mvSave" aria-pressed="false">Save</button></div>` : ''}
     <div class="scroll">
       ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art ? `<div class="figs art">
         <figure>${pic(art.start, `${m.name}: start position`)}<figcaption>1 · Start</figcaption></figure>
@@ -35,21 +67,63 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
       ${art?.note ? `<p class="note" style="text-align:center">${esc(art.note)}</p>` : ''}
       <div class="musmap" id="musmap"></div>
       ${muscleLine(m.id)}
-      <ol class="steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+      ${full ? '<div id="mvNums"></div>' : ''}
+      ${event ? `<div class="mstage"><p class="lbl">Where am I? <span class="sub" data-raw>· optional</span></p><div class="pills" role="group" aria-label="Where am I?">${stagesFor(event).map((s, i) => `<button data-stage="${i}" aria-pressed="false">${s}</button>`).join('')}</div></div>` : ''}
+      ${CARE[m.id] ? `<p class="care"><b>Safety:</b> ${esc(CARE[m.id])}</p>` : ''}
+      ${steps(m.steps)}
       <p class="tipline"><b>Tip:</b> ${esc(m.tip)}</p>
       ${GEAR_NOTE[m.equip] ? `<p class="note">${esc(GEAR_NOTE[m.equip])}${m.equip === 'vest' && profile() && (isMinor(profile()) || profile().who === 'lennon') ? ' ' + esc(VEST_MINOR) : ''}</p>` : ''}
-      ${extra}
+      ${(VARIATIONS[m.id] || []).map(v => `<section class="mvar"><h2 data-raw>Harder: ${esc(v.name)}</h2><p><b>${esc(v.note)}</b></p>
+        <div class="figs art one"><figure>${pic(v.pic, `${v.name}: finish position`)}</figure></div>${steps(v.steps)}</section>`).join('')}
+      ${extra}${full ? '<div id="mvHist"></div><div id="mvOwn"></div>' : ''}
       ${m.mode === 'hold' ? `<p class="note">${['cardio', 'power'].includes(m.group) ? 'Done for time' : 'Held for time'}, not counted in reps.</p>` : ''}
       <p class="note">${esc(LEVELS[m.level])} · ${esc(equipName(m.equip))}. Start light and slow. Sore muscles are normal; sharp pain means stop.</p>
-      ${sources([...(MOVE_SRC[m.id] || []), ...(art ? ['Drawings: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a>, CC BY-SA 4.0.'] : []),
+      ${sources([...(MOVE_SRC[m.id] || []), ...(art && !art.start.includes('/gpt/') ? ['Drawings: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a>, CC BY-SA 4.0.'] : []),
         'Muscle map: OpenStax, T. Kebert and umimeto.org, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, recolored.'])}
     </div>
-    ${onAdd ? `<button class="cta" id="addMove" ${added ? 'disabled' : ''}>${added ? 'In your library' : 'Add to my library'}</button>` : ''}
+    ${onAdd ? `<button class="cta" id="addMove" ${added ? 'disabled' : ''}>${added ? 'In your library' : addWord}</button>` : ''}
     ${onEdit ? '<button class="cta2" id="editMove" style="width:100%">Edit loads and drop chain</button>' : ''}`, { label: m.name });
-  muscleMap(m.id).then(svg => { const box = el.querySelector('#musmap'); if (box) box.innerHTML = svg; });
+  if (full) el.classList.add('movepage');
+  // The person's own part of the page: Saved or not, their stage, their numbers, and whether circuits use it.
+  let own = null, skill = null;
+  const fill = async () => {
+    const [lib, logs, sk] = await Promise.all([entries('exercise'), moveLogs(m.id), event ? skillFor(m.id) : null]);
+    if (!el.isConnected || profile()?.id !== p.id) return;
+    own = ownFor(lib, m.id); skill = sk;
+    const inC = copiesOf(lib, m.id).some(inCircuit);
+    const save = el.querySelector('#mvSave'), on = !!own && isSaved(own);
+    if (save) { save.textContent = on ? 'Saved' : 'Save'; save.setAttribute('aria-pressed', on); }
+    el.querySelectorAll('[data-stage]').forEach(b => b.setAttribute('aria-pressed', skill?.data.stage === +b.dataset.stage));
+    el.querySelector('#mvNums').innerHTML = moveNumbers(logs, p);
+    el.querySelector('#mvOwn').innerHTML = busy ? '' : `${p.kind === 'engine' && !routineOn(p) && SLOTS.includes(SLOT[m.group]) && (!CARE[m.id] || inC) ? `<label class="toggle"><span>Use in my circuits</span><input type="checkbox" id="mvCirc" ${inC ? 'checked' : ''}></label>` : ''}
+      ${own ? '<button class="cta2" id="mvEdit" style="width:100%">Edit loads and versions</button>' : ''}`;
+    if (own && p.kind === 'engine') { const { historyFor } = await import('./engine.js'), h = await historyFor(own); if (el.isConnected) el.querySelector('#mvHist').innerHTML = h; }
+  };
+  if (full) { fill(); el.addEventListener('moved', fill); }
+  let changed = false;
+  const leave = () => { close(); if (changed && !window.goku.busy) window.goku.render(); };
+  el.addEventListener('change', guard(async e => {
+    if (e.target.id !== 'mvCirc') return;
+    await setCircuit(m, e.target.checked); changed = true;
+    toast(e.target.checked ? 'Your circuits can use it now.' : 'Your circuits leave it out now.'); await fill();
+    el.querySelector('#mvCirc')?.focus({ preventScroll: true });
+  }));
+  muscleMap(m.id).then(svg => { const box = el.querySelector('#musmap'); if (box) { box.innerHTML = svg; box.hidden = !svg; } });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'x') close();
+    if (b.id === 'x') leave();
+    if (b.id === 'mvStart') return startMove(m.id);
+    if (b.id === 'mvWatch') {
+      const v = vids.length === 1 ? vids[0][1] : await ask('Which video?', '', vids.map(([label, value]) => ({ label, value })));
+      if (v) window.open('https://www.youtube.com/watch?v=' + v, '_blank', 'noopener');
+      return;
+    }
+    if (b.id === 'mvSave') {
+      const on = !(own && isSaved(own)); await setOwn(m, { saved: on }); changed = true; await fill();
+      return toast(on ? 'Saved. Find it at the top of Moves.' : 'Taken off your Saved list. Your weights and records stay.');
+    }
+    if (b.dataset.stage) { if (await setMoveStage(m, event, +b.dataset.stage, skill)) { changed = true; await fill(); } return; }
+    if (b.id === 'mvEdit') { const { editExercise } = await import('./engine.js'); leave(); return editExercise(own); }
     if (b.id === 'addMove') { await onAdd(m); close(); }
     if (b.id === 'editMove') { close(); onEdit(); }
   }));
@@ -58,6 +132,8 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
 export const moveData = m => ({ name: m.name.slice(0, 40), slot: SLOT[m.group] || 'core', module: null, order: 999, mode: m.mode,
   moveId: m.id, stages: m.chain.map(label => ({ label, load: null })) });
 export async function addMove(m) {
+  // Added to a past workout (2.44): the workout needs its own copy, which is neither saved nor put in circuits.
+  if (movesOn(profile())) return setOwn(m, {});
   const e = await saveEntry('exercise', moveData(m), { day: '1970-01-01' });
   // Circuits draw from push, pull, legs and core; the rest are warm-up and cool-down moves.
   toast(['push', 'pull', 'legs', 'core'].includes(m.group) ? `${m.name} added to your library` : `${m.name} added. Circuits use push, pull, legs and core, so use it to warm up or cool down.`, 4000);
@@ -104,6 +180,7 @@ export function pickMove({ onCustom, have = [], onPick = null } = {}) {
     if (onPick && b.dataset.add) { close(); return onPick(moveById(b.dataset.add)); }
     if (b.id === 'custom') { close(); return onCustom?.(); }
     if (b.dataset.sugg) { f.q = b.dataset.sugg + ' '; const i = el.querySelector('#q'); i.value = f.q; i.focus(); return draw(); }
+    if (b.dataset.how && onPick) return showMove(b.dataset.how, { addWord: 'Add to this session', onAdd: m => { close(); return onPick(m); } });
     if (b.dataset.how) return showMove(b.dataset.how, { added: have.includes(b.dataset.how), onAdd: async m => { await addMove(m); have.push(m.id); draw(); el.querySelector(`[data-how="${m.id}"]`)?.focus(); } });
     if (b.dataset.add && !have.includes(b.dataset.add)) { await addMove(moveById(b.dataset.add)); have.push(b.dataset.add); draw(); el.querySelector(`[data-how="${b.dataset.add}"]`)?.focus(); }
   }));

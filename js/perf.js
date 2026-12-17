@@ -14,7 +14,8 @@ import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGau
 import { trendCard } from './trend.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
-import { homeLayout, bindRows } from './homelayout.js';
+import { homeLayout, bindRows, workSwitch } from './homelayout.js';
+import { moveRows, deleteMove } from './moverun.js';
 import { duelCard } from './duel.js';
 import { skillSummary, skillList } from './skills.js';
 import { milestones, ballsCard, wishCard, bindWish } from './milestones.js';
@@ -27,7 +28,8 @@ import { activityName, activityRows, editActivityById } from './activity.js';
 // Session names come from the profile: Gymnastics and Vaulting, or a Custom profile's sports.
 const kindName = (p, s) => { const n = sessionNames(p); return s.data.kind === 'vault' ? n[1] || 'Other' : n[0]; };
 
-export const tabs = p => [['home', 'Home'], ['week', 'Week'], ...(on(p, 'skills') ? [['skills', 'Skills']] : []), ['checkin', 'Check-in', 'hidden'], ...(on(p, 'nutrition') ? [['nutrition', 'Nutrition']] : []), ['history', 'History'], ['settings', 'Settings'], ['saga', W('saga'), 'hidden']];
+// 2.44 (review 72): Moves first (skills live there), then Workouts, which holds Today, Stats, Week and History.
+export const tabs = p => [['moves', 'Moves'], ['home', 'Workouts'], ['week', 'Week', 'hidden'], ['checkin', 'Check-in', 'hidden'], ...(on(p, 'nutrition') ? [['nutrition', 'Nutrition']] : []), ['history', 'History', 'hidden'], ['settings', 'Settings'], ['saga', W('saga'), 'hidden']];
 
 export { readiness, sleepTargetFor as sleepTarget } from './perf-score.js';
 import { readiness, sleepTargetFor as sleepTarget } from './perf-score.js';
@@ -307,7 +309,7 @@ export async function weekView() {
       <p class="note">Tap the hours, or use − and + for 15-minute steps. This is your usual week; it repeats.</p></section>`;
   return {
     cta: ['Log a session', () => logSession()],
-    html: `<h1>Week</h1>
+    html: `${workSwitch(p, 'week')}<h1>Week</h1>
     <div class="grid" style="margin-top:12px">
       <section class="card"><p class="lbl">Planned</p><p class="big num" id="wtot" style="text-align:center">${total()} h</p></section>
       <section class="card"><p class="lbl">Load this week</p><p class="big num" style="text-align:center">${weekLoad.toLocaleString('en-US')}</p><p class="sub" style="text-align:center">minutes × effort</p></section>
@@ -403,25 +405,27 @@ export async function historyView() {
         <span class="chain">${esc(s.data.minutes)} min · effort ${esc(s.data.effort)}</span></span>
         <span class="row" style="gap:8px"><span class="num">${(s.data.minutes * s.data.effort).toLocaleString('en-US')}</span>
         <button class="cta2" data-edit="${esc(s.id)}" aria-label="Edit session from ${prettyDay(s.day)}">Edit</button></span></li>`).join('');
+  const solo = all.filter(e => e.type === 'move').sort((a, b) => b.ts - a.ts), mM = solo.filter(inM);
   const mC = cs.filter(inM), mS = ss.filter(inM), mA = acts.filter(inM);
   const act = (b, close) => {
     if (b.dataset.ci) { close?.(); openCheckin(b.dataset.ci); }
     if (b.dataset.edit) { close?.(); logSession(ss.find(s => s.id === b.dataset.edit)); }
     if (b.dataset.act) { close?.(); editActivityById(b.dataset.act); }
+    if (b.dataset.mvdel) deleteMove(b.dataset.mvdel).then(ok => ok && close?.());
     if (b.dataset.nday) { close?.(); import('./nutrition.js').then(m => m.openNutritionDay(b.dataset.nday)); }
   };
   // One day, everything together: training, food and the check-in.
   const openDay = day => {
-    const dS = ss.filter(s => s.day === day), dA = acts.filter(a => a.day === day), dC = cs.filter(c => c.day === day);
+    const dS = ss.filter(s => s.day === day), dA = acts.filter(a => a.day === day), dC = cs.filter(c => c.day === day), dM = solo.filter(e => e.day === day);
     const food = all.find(e => e.type === 'food' && e.day === day), n = food?.data.items?.length || 0;
     const { el, close } = overlay(`<div class="row"><h1>${prettyDay(day)}</h1><button class="cta2" data-close>Close</button></div>
-      <div class="scroll"><section class="card"><p class="lbl">Training</p>${dS.length || dA.length ? `<ul class="list">${ssRows(dS, true)}${activityRows(dA)}</ul>` : '<p class="sub">No training logged.</p>'}</section>
+      <div class="scroll"><section class="card"><p class="lbl">Training</p>${dS.length || dA.length || dM.length ? `<ul class="list">${ssRows(dS, true)}${moveRows(dM, true, p)}${activityRows(dA)}</ul>` : '<p class="sub">No training logged.</p>'}</section>
       ${on(p, 'nutrition') ? `<section class="card"><p class="lbl">Food</p><div class="row"><span class="${n ? '' : 'sub'}">${n ? `${n} food${n === 1 ? '' : 's'} logged` : 'No foods logged.'}</span><button class="cta2" data-nday="${esc(day)}" aria-label="Open nutrition for ${prettyDay(day)}">Open</button></div></section>` : ''}
       <section class="card"><p class="lbl">Check-In</p>${dC.length ? `<ul class="list">${ciRows(dC, true)}</ul>` : '<p class="sub">No check-in.</p>'}</section></div>`, { label: prettyDay(day) });
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) act(b, close); });
   };
   return {
-    html: `<h1>History</h1>
+    html: `${workSwitch(p, 'history')}<h1>History</h1>
     <div style="margin-top:12px">${cal}${ballsCard(balls)}</div>
     <section class="card"><p class="lbl">Check-ins · ${mon}</p>
       ${mC.length ? `<ul class="list">${ciRows(mC)}</ul>`
@@ -431,9 +435,10 @@ export async function historyView() {
     <section class="card"><p class="lbl">Sessions · ${mon}</p>
       ${mS.length ? `<ul class="list">${ssRows(mS)}</ul>`
         : ss.length ? `<div class="empty"><p>No sessions in ${mon}.</p></div>`
-        : '<div class="empty"><p>Log sessions from Home or Week. Each one adds to your training load.</p></div>'}
+        : '<div class="empty"><p>Log sessions with Quick Add or from Week. Each one adds to your training load.</p></div>'}
     </section>
     ${mA.length ? `<section class="card"><p class="lbl">Other training · ${mon}</p><ul class="list">${activityRows(mA)}</ul></section>` : ''}
+    ${mM.length ? `<section class="card"><p class="lbl">Moves on their own · ${mon}</p><ul class="list">${moveRows(mM, false, p)}</ul></section>` : ''}
     <p class="note">Tap a day on the calendar to see everything from that day.</p>`,
     bind(root) {
       bindCalendar(root, p, all, t, skills, { onMonth: () => window.goku.render(), onDay: openDay });

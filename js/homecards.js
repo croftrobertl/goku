@@ -4,7 +4,7 @@ import { w, W, skinOf, art, hasArt } from './skins.js';
 import { saveEntry, saveProfile, deleteEntry, profile, restAllowance } from './state.js';
 import { esc, round, toast } from './ui.js';
 import { prettyDay, weekday, minutesNow, clockOf } from './time.js';
-import { streak, lastWeek, recapNumbers } from './insights.js';
+import { trainedOn, streak, lastWeek, recapNumbers } from './insights.js';
 import { whyBtn } from './why.js';
 import { dayProtein, quickLog, quickWater, addFood, nowMeal, gutId } from './nutrition.js';
 import { sumN } from './foods.js';
@@ -84,7 +84,7 @@ export function kiGauge(p, all, today) {
   const plan = p.kind === 'perf' ? p.settings.weekPlan || [] : [];
   const plannedRest = plan.length && !plan.every(offDay) && offDay(plan[weekday(today)]);
   // A rest day counts once it's marked with "Rest day" (2.8.1); a planned one alone used to fill half the ring.
-  const trained = day.some(e => e.type === 'session' || e.type === 'activity'), rested = !trained && day.some(e => e.type === 'rest');
+  const trained = trainedOn(day).size > 0, rested = !trained && day.some(e => e.type === 'rest');
   const parts = [trained || rested ? 1 : 0], rows = [['Training', trained ? 'Done' : rested ? 'Rest day' : plannedRest ? 'Rest day planned · mark it in Quick add' : 'Not yet']];
   if (p.modules?.nutrition !== false) {
     const food = of('food'), gut = of('gut'), prot = dayProtein(food, gut);

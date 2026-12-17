@@ -14,7 +14,7 @@ export const MODULES = {
     ['nutrition', 'Nutrition', 'Log meals from over 125,000 foods and 36 restaurant chains with calories, protein, carbs and fat. Barcode scanning and saved meals.'],
     ['gut', 'Symptom check-ins', 'A 20-second daily check-in in Nutrition (energy, sleep, soreness, stress and mood) plus stomach questions, with a pattern finder for what lines up with bad days.'],
     ['hypertrophy', 'Home hypertrophy tracker', 'Weekly hard sets per muscle group.'],
-    ['shuffle', 'Shuffle', 'A fresh circuit from your library on demand.'],
+    ['shuffle', 'Shuffle', 'A fresh circuit from your moves on demand.'],
     ['soccer', 'Soccer engine pack', 'Adds explosive-power and joint-armor exercises to circuits.'],
     ['fuel', 'Fuel ranges', 'Protein and carbohydrate ranges for your weight and training, with sources.'],
     ['weight', 'Weight trend', 'Log weigh-ins and see a smoothed trend line. A weight goal can track itself.'],
@@ -132,8 +132,7 @@ export async function entries(type, p = profile()) {
   return (await db.byIndex('entries', 'profileType', [p.id, type])).sort((a, b) => a.ts - b.ts);
 }
 
-export async function saveEntry(type, data, { id, day, ts } = {}) {
-  const p = profile();
+export async function saveEntry(type, data, { id, day, ts, p = profile() } = {}) { // p: for work that must stay with the person it began for
   const now = Date.now();
   const e = { id: id || db.uid(), profileId: p.id, type, day: day || today(p), ts: ts || now, updatedAt: now, data };
   await db.put('entries', e);

@@ -4,7 +4,7 @@
 import { w, W } from './skins.js';
 import { esc, GLY } from './ui.js';
 import { addDays, weekStart, prettyDay } from './time.js';
-import { streak } from './insights.js';
+import { streak, trainedOn } from './insights.js';
 import { restAllowance } from './homecards.js';
 
 let shown = null; // 'YYYY-MM' of the month on screen
@@ -27,7 +27,8 @@ function recordDays(all) {
 function states(p, all, t, skills) {
   const by = {};
   const add = (d, k) => (by[d] ||= new Set()).add(k);
-  for (const e of all) add(e.day, e.type === 'session' || e.type === 'activity' ? 'train' : e.type === 'rest' ? 'rest' : 'log');
+  for (const e of all) add(e.day, e.type === 'rest' ? 'rest' : 'log');
+  for (const d of trainedOn(all)) add(d, 'train');
   for (const d of recordDays(all)) add(d, 'rec');
   for (const s of skills) for (const l of s.data.log || []) if (l.stage > 0) add(l.day, 'rec');
   for (const d of streak(all, t, restAllowance(p)).savedDays) add(d, 'bean');

@@ -74,7 +74,24 @@ export const GEAR_NOTE = {
   slider: 'No sliders? Hand towels work on hard, smooth floors and paper plates on low carpet (ACE).' };
 export const VEST_SRC = [HARVARD, HENRY];
 export const VEST_MINOR = 'No guidance found for under-18s; ask your coach or doctor first.';
-export const MOVE_SRC = { 'slider-reverse-lunge': [ACE_HIIT, CC_LUNGE], 'slider-side-lunge': [ACE_HIIT, CC_LUNGE], 'slider-climber': [ACE_CLIMB, ACE_HIIT], 'slider-knee-elbow': [ACE_PLANK, ACE_HIIT],
+// Headstands, balances and stretches (review 71 and the Dec. 16 picks). Each page opened and checked on 2026-12-16.
+const HL_HEAD = 'Healthline, ' + a('https://www.healthline.com/health/how-to-do-a-headstand-safely', 'How to Do a Headstand Safely') + ' (Aug. 26, 2020)';
+const YJ_TRIPOD = 'Yoga Journal, ' + a('https://www.yogajournal.com/practice-section/challenge-pose-sirsasana-ii-tripod-headstand/', 'Tripod Headstand');
+const NV_HEAD = 'New Victory Theater, ' + a('https://www.youtube.com/watch?v=mnxZrgU4PgI', 'How to Do a Headstand Against a Wall') + ' (video)';
+const ACE_INV = 'ACE, ' + a('https://www.acefitness.org/resources/everyone/blog/5758/how-to-safely-perform-inversions/', 'How to Safely Perform Inversions') + ' (Dec. 3, 2015)';
+const YJ_HAND = 'Yoga Journal, ' + a('https://www.yogajournal.com/poses/handstand/', 'Handstand');
+const yj = (path, name) => 'Yoga Journal, ' + a('https://www.yogajournal.com/' + path, name);
+const SKILL_SRC = {
+  'crown-spot': [HL_HEAD], 'tripod-tuck': [NV_HEAD, YJ_TRIPOD, HL_HEAD], 'tripod-headstand': [YJ_TRIPOD, NV_HEAD, HL_HEAD], 'headstand-straddle': [NV_HEAD, HL_HEAD],
+  crow: [yj('practice/beginners/how-to/3-ways-get-crow-pose/', '3 Ways to Help You Get into Crow Pose')], dolphin: [yj('poses/dolphin-pose/', 'Dolphin Pose')],
+  'wall-l-shape': [ACE_INV, YJ_HAND], 'wall-handstand': [ACE_INV, YJ_HAND], 'forearm-stand': [yj('poses/feathered-peacock-pose/', 'Feathered Peacock Pose')],
+  'legs-up-wall': [ACE_INV, 'Cleveland Clinic, ' + a('https://health.clevelandclinic.org/benefits-of-legs-up-the-wall', 'Legs Up the Wall') + ' (Aug. 6, 2021)'],
+  'child-pose': ['Cleveland Clinic, ' + a('https://health.clevelandclinic.org/childs-pose', "Child's Pose") + ' (Feb. 14, 2025)'],
+  'front-splits': [yj('practice/stretching-exercises-for-splits', '15-Minute Stretching Exercises for Splits'), 'Healthline, ' + a('https://www.healthline.com/health/how-to-do-the-splits', 'How to Do the Splits')],
+  'middle-splits': ['Healthline, ' + a('https://www.healthline.com/health/how-to-do-the-splits', 'How to Do the Splits'), 'ACE, ' + a('https://www.acefitness.org/resources/everyone/exercise-library/210/seated-straddle-stretch/', 'Seated Straddle Stretch')],
+  'pike-fold': [yj('poses/seated-forward-bend/', 'Seated Forward Bend')], 'bridge-pose': [yj('poses/bridge-pose/', 'Bridge Pose')],
+};
+export const MOVE_SRC = { ...SKILL_SRC, 'slider-reverse-lunge': [ACE_HIIT, CC_LUNGE], 'slider-side-lunge': [ACE_HIIT, CC_LUNGE], 'slider-climber': [ACE_CLIMB, ACE_HIIT], 'slider-knee-elbow': [ACE_PLANK, ACE_HIIT],
   'slider-bridge-curl': [ACE_HIIT, CC_ROUTINE], 'slider-arm-slide': [ACE_PLANK, ACE_HIIT], 'aw-side-leg-lift': [HARVARD, NHS], 'aw-hip-abduction': [NHS, HARVARD], 'aw-kickback': [NHS, HARVARD],
   'aw-hamstring-curl': [RNOH, HARVARD, NHS], 'vest-walk': [HENRY, HARVARD], 'vest-squat': [CC_ROUTINE, HARVARD, HENRY], 'vest-reverse-lunge': [CC_LUNGE, HARVARD, HENRY], 'vest-plank': [CC_ROUTINE, HARVARD, HENRY],
   'dome-balance': [ACE_DOME, MDA_DOME], 'dome-step-up': [ACE_DOME, MDA_DOME], 'dome-walk-over': [ACE_DOME, MDA_DOME], 'dome-kneel': [ACE_DOME, MDA_DOME],

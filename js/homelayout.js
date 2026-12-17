@@ -3,6 +3,7 @@
 import { saveProfile } from './state.js';
 import { esc, overlay, guard } from './ui.js';
 import { W, skinOf } from './skins.js';
+import { movesOn, homeWord } from './plan.js';
 
 // [id, name, can hide?] in the default order.
 export const CARDS = {
@@ -45,6 +46,10 @@ export function bindRows(root) {
   root.querySelectorAll('details.hrow').forEach(d => d.addEventListener('toggle', () => { if (d.open) openRows.add(d.dataset.row); else openRows.delete(d.dataset.row); }));
 }
 
+// The switch at the top of Workouts (2.44, review 72): Today, Stats, Week (gymnastics) and History. Home keeps Today and Stats.
+export const workSwitch = (p, on) => !movesOn(p) && on === 'history' ? '' : `<div class="seg hview${movesOn(p) ? ' wview' : ''}" role="group" aria-label="${homeWord(p)} view">${[['today', 'Today'], ['stats', 'Stats']].map(([v, n]) => `<button data-hview="${v}" aria-pressed="${v === on}">${n}</button>`).join('')}${
+  movesOn(p) ? [...(p.kind === 'perf' ? [['week', 'Week']] : []), ['history', 'History']].map(([v, n]) => `<button data-tab="${v}" aria-pressed="${v === on}">${n}</button>`).join('') : ''}</div>`;
+
 // cards: [[id, html]]; strip: the Ki gauge; rows: {id: [label, summary?]} for the cards shown
 // as one-line rows on Today (summary defaults to the card's heading).
 // Returns the markup for the current section, in the person's order, without hidden cards.
@@ -62,16 +67,16 @@ export function homeLayout(p, cards, { strip = '', rows = {}, side = '' } = {}) 
   const body = ids.length ? `<div class="homecards">${ids.map(item).join('\n')}</div>`
     : `<p class="sub" style="text-align:center;margin-top:16px">${view === 'stats' ? 'Your stats show up here once you log a few days.' : 'Nothing here yet.'}</p>`;
   if (view === 'saga') return body;
-  return `<div class="seg hview" role="group" aria-label="Home view"><button data-hview="today" aria-pressed="${view === 'today'}">Today</button><button data-hview="stats" aria-pressed="${view === 'stats'}">Stats</button></div>
+  return `${workSwitch(p, view)}
     ${view === 'today' ? `<div class="today"><aside class="tside">${strip}${side ? `<div class="tgoals">${side}</div>` : ''}</aside><div class="tmain">${body}</div></div>` : body}`;
 }
 
 export function editHome(p, onDone = () => window.goku.render()) {
   const ids = order(p), off = hidden(p);
-  const { el, close } = overlay(`<div class="row"><h1>Home cards</h1><button class="cta2" id="x" data-close>Close</button></div>
+  const { el, close } = overlay(`<div class="row"><h1>${homeWord(p)} cards</h1><button class="cta2" id="x" data-close>Close</button></div>
     <p class="sub">Move cards up or down, or hide the ones you don't use. Some only show when there's something to say.</p>
     <div class="scroll" id="f"></div>
-    <button class="cta2" id="reset" style="width:100%;margin-top:8px">Back to the default order</button>`, { label: 'Home cards' });
+    <button class="cta2" id="reset" style="width:100%;margin-top:8px">Back to the default order</button>`, { label: `${homeWord(p)} cards` });
   // Card names follow the skin (2.8): "Saga map" is "Tour map" under Encore.
   const SKINNED = { balls: () => `${W('ball')} news`, wish: () => `${W('wisher')}${skinOf(p) === 'dbz' ? "'s" : ''} wish`, chamber: () => "Today's workout",
     scouter: () => W('scouter'), ready: () => W('readiness'), saga: () => W('sagaMap'), recap: () => `${W('arc')} recap` };

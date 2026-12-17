@@ -8,20 +8,21 @@ import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volum
 import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
-import { loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
+import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
 import { openNutritionDay, nutritionDays, dayTotals } from './nutrition.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge, quickFeelCard } from './homecards.js';
 import { trendCard } from './trend.js';
 import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
-import { homeLayout, bindRows } from './homelayout.js';
-import { pickMove, showMove, howBtn, moveFor, addMove, moveData } from './movepicker.js';
+import { homeLayout, bindRows, workSwitch } from './homelayout.js';
+import { pickMove, showMove, howBtn, moveFor, addMove, moveData, inCircuit, isSaved, ownFor } from './movepicker.js';
+import { moveRows, deleteMove } from './moverun.js';
 import { GROUPS as MOVE_GROUPS, MOVES, EQUIP } from './moves.js';
 import { FAMILY_DB, nextDb } from './gear.js';
 import { figureSVG } from './figure.js';
 import { routineOn, routineSets, routineShown, showRoutine, routineCircuit, routineCard, routineStep, amountText } from './routine.js';
-import { planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, moveCard, starterCard, starterReady, comebackNote, MOVE_TARGET, MOVE_STEP } from './plan.js';
+import { movesOn, homeWord, planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, moveCard, starterCard, starterReady, comebackNote, MOVE_TARGET, MOVE_STEP } from './plan.js';
 import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, REGIONS } from './muscles.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
 import { duelCard } from './duel.js';
@@ -30,7 +31,10 @@ import { whyBtn } from './why.js';
 import { compareCard, feelGrid } from './compare.js';
 import { choices } from './coach.js';
 
-export const tabs = p => [['home', 'Home'], ...(trainOff(p) ? [] : [['library', 'Library']]), // no Library on Food Only, or while workouts wait for a doctor's OK (2.18)
+// 2.44 (review 72): Moves first, then Workouts, which holds Today, Stats and History. Lennon's grown-up side, and a profile whose
+// training is off, keep the tabs they had.
+export const tabs = p => movesOn(p) ? [['moves', 'Moves'], ['home', 'Workouts'], ...(on(p, 'nutrition') ? [['nutrition', 'Nutrition']] : []), ['history', 'History', 'hidden'], ['settings', 'Settings'], ['saga', W('saga'), 'hidden']]
+  : [['home', 'Home'], ...(trainOff(p) ? [] : [['library', 'Library']]), // no Library on Food Only, or while workouts wait for a doctor's OK (2.18)
   ...(on(p, 'nutrition') ? [['nutrition', 'Nutrition']] : []), ['history', 'History'], ['settings', 'Settings'], ['saga', W('saga'), 'hidden']];
 
 // gravity: [rounds, rest seconds, time cap minutes, drop stages used]
@@ -69,31 +73,30 @@ const SEED = [
 
 const byOrder = (a, b) => (a.data.order ?? 999) - (b.data.order ?? 999) || a.data.name.localeCompare(b.data.name);
 
-export async function library() {
-  let lib = await entries('exercise');
-  if (!lib.length && !(await db.getMeta('seeded:' + profile().id))) {
-    const eq = profile().about?.equipment; // unanswered: everything
+export async function library(p = profile()) { // p is fixed at the start, so a switch of person in the middle can't mix two libraries (2.44)
+  let lib = await entries('exercise', p);
+  if (p.kind === 'engine' && !lib.length && !(await db.getMeta('seeded:' + p.id))) {
+    const eq = p.about?.equipment; // unanswered: everything
     const keep = SEED.filter(x => eq ? x[4] === 'bw' || eq.includes(x[4]) : !['machine', 'cable'].includes(x[4])); // unanswered: everything a home might have
     for (const [i, [name, slot, stages, mod]] of keep.entries())
-      await saveEntry('exercise', { name, slot, module: mod || null, order: i, stages: stages.map(label => ({ label, load: null })) }, { day: '1970-01-01' });
-    await db.setMeta('seeded:' + profile().id, true);
-    lib = await entries('exercise');
+      await saveEntry('exercise', { name, slot, module: mod || null, order: i, stages: stages.map(label => ({ label, load: null })) }, { day: '1970-01-01', p });
+    await db.setMeta('seeded:' + p.id, true);
+    lib = await entries('exercise', p);
   }
   return lib.sort(byOrder);
 }
 
-export async function todaysCircuit() {
-  const p = profile();
-  const lib = await library();
+export async function todaysCircuit(p = profile()) {
+  const lib = await library(p);
   if (routineOn(p)) return routineCircuit(p, lib, routineShown(await sessionsInOrder()));
   const seed = p.settings.shuffleSeed || 0;
-  const picks = [];
+  const picks = [], pool = lib.filter(inCircuit); // 2.44: a move that is only saved stays out
   SLOTS.forEach(slot => {
-    const opts = lib.filter(e => e.data.slot === slot);
+    const opts = pool.filter(e => e.data.slot === slot);
     if (opts.length) picks.push(opts[seed % opts.length]);
   });
   if (on(p, 'soccer')) {
-    const extra = lib.filter(e => e.data.module === 'soccer');
+    const extra = pool.filter(e => e.data.module === 'soccer');
     if (extra.length) picks.push(extra[seed % extra.length]);
   }
   return picks;
@@ -170,7 +173,7 @@ function regionSheet(p, r, body, lib) {
     <span class="ltext"><b>${esc(m.name)}</b><span class="chain">${esc(sub)}</span></span></button></li>`; };
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${esc(REGIONS[r])}</h1><button class="cta2" data-close>Close</button></div>
     <p class="sub">${when}${mine.length || more.length ? ' These moves work it.' : ''}</p>
-    <div class="scroll">${mine.length ? `<p class="lbl" style="margin-top:10px">In your Library</p><ul class="list librows">${mine.map(([e, m]) => row(m, e.data.name === m.name ? 'In your circuits' : e.data.name)).join('')}</ul>` : ''}
+    <div class="scroll">${mine.length ? `<p class="lbl" style="margin-top:10px">${movesOn(p) ? 'Your moves' : 'In your Library'}</p><ul class="list librows">${mine.map(([e, m]) => row(m, e.data.name !== m.name ? e.data.name : inCircuit(e) ? 'In your circuits' : isSaved(e) ? 'Saved' : 'You have done it')).join('')}</ul>` : ''}
     ${more.length ? `<p class="lbl" style="margin-top:14px">More you can do</p><ul class="list librows">${more.map(m => row(m, gear(m.equip))).join('')}</ul>` : ''}
     ${!mine.length && !more.length ? '<p class="sub">No moves for it with your equipment yet.</p>' : ''}</div>`, { label: REGIONS[r] });
   el.addEventListener('click', e => { const b = e.target.closest('[data-move]'); if (b) showMove(b.dataset.move); });
@@ -181,7 +184,7 @@ export async function home() {
   const p = profile();
   const g = p.settings.gravity || 50;
   const [rounds, rest, cap, depth] = GRAVITY[g];
-  const circuit = await todaysCircuit();
+  const circuit = await todaysCircuit(p);
   // The circuit cards and body map draw from the muscle drawing. Home no longer waits for it (2.15): if it isn't loaded yet, it loads in the background and Home redraws once.
   if (!document.getElementById('musbody')) musclesReady().then(() => { if (!window.goku.busy && !document.querySelector('.overlay')) window.goku.render(); }).catch(() => {});
   // One read of the log feeds every card below.
@@ -191,7 +194,7 @@ export async function home() {
   const sessions = all.filter(e => e.type === 'session').sort(byDay);
   const last = sessions[sessions.length - 1];
   // Same As Last Time (2.8.2): the last session's moves in their order, those still in the Library.
-  const libNow = await library(), lastIds = last ? [...new Set((last.data.sets || []).map(x => x.exId))] : [];
+  const libNow = await library(p), lastIds = last ? [...new Set((last.data.sets || []).map(x => x.exId))] : [];
   const lastCircuit = lastIds.map(id => libNow.find(e => e.id === id)).filter(Boolean);
   const ghost = ghostFor(sessions, g);
   const eaten = on(p, 'nutrition') ? await dayTotals(p, today()) : null;
@@ -223,15 +226,16 @@ export async function home() {
   // Today's circuits as actually trained; before the first one, the planned circuit stands in.
   const sessMin = Math.round(sessions.filter(s => s.day === t).reduce((a, s) => a + minutes(s), 0));
   const trainedToday = Math.round(sessions.filter(s => s.day === t).reduce((a, s) => a + minutes(s), 0) + minutesOf(todayActs));
-  const libAll = await library(), exMove = Object.fromEntries(libAll.map(e => [e.id, moveFor(e.data)?.id || null]));
-  const body = bodyWork(sessions.filter(s => s.day >= addDays(t, -6)), allActs.filter(a => a.day >= addDays(t, -6)), id => exMove[id] || null, t, weekStart(t));
+  const libAll = await library(p), exMove = Object.fromEntries(libAll.map(e => [e.id, moveFor(e.data)?.id || null]));
+  const singles = all.filter(e => e.type === 'move' && e.day >= addDays(t, -6)).map(e => ({ day: e.day, data: { sets: e.data.sets.map(() => ({ exId: 'move:' + e.data.moveId })) } })); // one move on its own (2.44) works muscles too
+  const body = bodyWork([...sessions.filter(s => s.day >= addDays(t, -6)), ...singles], allActs.filter(a => a.day >= addDays(t, -6)), id => id?.startsWith('move:') ? id.slice(5) : exMove[id] || null, t, weekStart(t));
   const prog = progression(sessions, g);
   const showProg = prog && p.coach?.progSeen !== prog.latest.id && !(fresh && feel.v === 'hard');
   const nextG = levels[levels.indexOf(g) + 1];
   const coachHTML = coachCard(p, ctx);
   const weekMin = sessions.filter(s => s.day >= wk).reduce((a, s) => a + minutes(s), 0) + minutesOf(allActs.filter(a => a.day >= wk)); // Move More counts workouts and anything logged
   // This week at a glance (2.16, review 10): Sunday to Saturday. Trained, rest, today, still to come. A tap opens History.
-  const trainedDays = new Set(all.filter(e => e.type === 'session' || e.type === 'activity').map(e => e.day)), restDays = new Set(all.filter(e => e.type === 'rest').map(e => e.day));
+  const trainedDays = trainedOn(all), restDays = new Set(all.filter(e => e.type === 'rest').map(e => e.day));
   const weekRow = `<button class="wkrow" data-go="history" aria-label="This week: ${[0, 1, 2, 3, 4, 5, 6].filter(i => trainedDays.has(addDays(wk, i))).length} training days so far. Open History">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(wk, i);
     return `<span>${'SMTWTFS'[i]}<i class="${trainedDays.has(d) ? 'done' : restDays.has(d) ? 'rest' : ''}${d === t ? ' now' : ''}"></i></span>`; }).join('')}</button>`;
 
@@ -272,7 +276,7 @@ export async function home() {
           ${m ? `<span class="ffig${artOf(m.id) ? ' art' : ' mus'}" aria-hidden="true">${artOf(m.id) ? `<img src="${artOf(m.id).end}" alt="" loading="lazy">` : miniMap(m.id) || figureSVG(m.start)}</span>` : '<span class="ffig blank" aria-hidden="true"></span>'}
           <b>${esc(e.data.name)}</b><span class="chain">${e.data.stages.slice(0, depth).map(s => esc(s.label)).join(' → ')}</span>
           ${m ? howBtn(m.id, e.data.name) : ''}</li>`; }).join('')}</ol>`
-        : '<div class="empty"><h2>Your library is empty</h2><p>Add exercises in the Library tab to build circuits.</p></div>'}
+        : `<div class="empty"><h2>${movesOn(p) ? 'Your circuits are empty' : 'Your library is empty'}</h2><p>${movesOn(p) ? 'Open a move in Moves and turn on “Use in my circuits”.' : 'Add exercises in the Library tab to build circuits.'}</p></div>`}
       ${p.about?.limits ? `<p class="note">Your notes: ${esc(p.about.limits)}. Swap or skip anything that hurts.</p>` : ''}
     </section>`],
       ['scouter', scouterCard(p, all, t)],
@@ -309,7 +313,7 @@ export async function home() {
     </section>` : ''}`]
     ], { strip: kiGauge(p, all, t) + weekRow, side: goalsSide, rows: {
       coach: ['Coach', /coachSetup/.test(coachHTML) ? 'Make Goku yours · about 3 minutes' : 'One quick question'],
-      circuit: ['Circuit', circuit.length ? circuit.map(e => e.data.name).join(' · ') : 'Your library is empty'],
+      circuit: ['Circuit', circuit.length ? circuit.map(e => e.data.name).join(' · ') : movesOn(p) ? 'Your circuits are empty' : 'Your library is empty'],
       activity: ['Also today', todayActs.length ? `${Math.round(minutesOf(todayActs))} min logged` : 'Soccer, runs, games'],
       fuelnow: ['Fuel now'], fuel: ['Fuel', 'Ranges for today'] } }),
     bind(root) {
@@ -338,7 +342,9 @@ export async function home() {
           await saveProfile(p); toast('Timed circuits at Easy from now on'); return window.goku.render(); }
         if (b.id === 'stepUp') { p.settings.gravity = 20; p.plan = { ...p.plan, id: 'strength' }; await saveProfile(p); toast('Medium from now on'); return window.goku.render(); }
         if (b.id === 'sameLast') return trainByFeel(lastCircuit);
-        if (b.id === 'addLoad') return window.goku.go('library');
+        if (b.id === 'addLoad') { // 2.44: straight to one of today's moves
+          const e = await ask('Add load to which move?', '', circuit.map(x => ({ label: x.data.name, value: x })));
+          return e ? editExercise(libNow.find(x => x.id === e.id) || e) : undefined; }
         if (b.id === 'progLater') return window.goku.render();
         if (b.id === 'logAct') return logActivity();
         if (b.dataset.act) return editActivityById(b.dataset.act);
@@ -347,6 +353,13 @@ export async function home() {
       }));
     },
   };
+}
+
+// One step heavier or lighter (2.8): the family's dumbbells only make certain weights (2.29); other dumbbells use the step
+// from the editor; barbell, machines and the rest go by 5 lb (2.5 kg) (2.8.2).
+export function stepLoad(d, load, up, p) {
+  const db = isDumbbell(d), makes = db && FAMILY_DB[p.who], step = db ? toLb(stepShown(p), p) : toLb(metric(p) ? 2.5 : 5, p);
+  return makes ? nextDb(makes, load, up) : Math.max(0, round((load || 0) + (up ? step : -step), 3)) || null;
 }
 
 // ---------- Runner (survives reloads: state lives in IndexedDB) ----------
@@ -685,11 +698,7 @@ function openRunner(run) {
       if (run.phase === 'rest') return;
       remember(); ensureSet();
       history.at(-1).load = { exId: run.cur.exId, label: run.cur.stages[run.stage].label, load: run.cur.stages[run.stage].load ?? null }; // Undo puts this weight back everywhere (2.15)
-      // Dumbbells use the step from Settings; barbell, machines and the rest go by 5 lb (2.5 kg) (2.8.2).
-      const st = run.cur.stages[run.stage], step = isDumbbell(curEx()) ? toLb(stepShown(p), p) : toLb(metric(p) ? 2.5 : 5, p);
-      // The family's dumbbells only make certain weights (2.29).
-      const makes = isDumbbell(curEx()) && FAMILY_DB[p.who];
-      const next = makes ? nextDb(makes, st.load, b.id === 'wUp') : Math.max(0, round((st.load || 0) + (b.id === 'wUp' ? step : -step), 3)) || null;
+      const st = run.cur.stages[run.stage], next = stepLoad(curEx(), st.load, b.id === 'wUp', p);
       st.load = next;
       const planned = curEx().stages.find(x => x.label === st.label); if (planned) planned.load = next;
       const ex = (await entries('exercise')).find(x => x.id === run.cur.exId);
@@ -737,7 +746,13 @@ function openRunner(run) {
   draw();
 }
 
-// ---------- Library ----------
+// One exercise's bests and weight history, for its page in Moves.
+export async function historyFor(ex) {
+  const sessions = await sessionsInOrder(), best = records(sessions), pr = ex.data.stages.map(s => [s.label, recordFor(best, ex.id, s.label)]).filter(([, r]) => r);
+  return (pr.length ? `<p class="sub mynums" data-raw>Best in workouts: ${pr.map(([l, r]) => `${esc(l)} ${r}`).join(' · ')}</p>` : '') + liftCard(profile(), liftHistory(sessions, ex.id));
+}
+
+// ---------- Library (Lennon's grown-up side; everyone else has Moves, js/movesview.js) ----------
 export async function libraryView() {
   const p = profile();
   const lib = await library();
@@ -817,9 +832,9 @@ export function plateText(load, p) {
   return out.length ? `Plates each side: ${out.join(' + ')}${side > 0.01 ? ` (${round(side * 2, 2)} ${u} short)` : ''} · on a ${bar} ${u} bar` : '';
 }
 
-function editExercise(ex, hist = '') {
-  const p = profile();
-  const d = ex ? structuredClone(ex.data) : { name: '', slot: 'push', module: null, order: 999, stages: [{ label: '', load: null }] };
+export function editExercise(ex, hist = '') {
+  const p = profile(), circuits = p.kind === 'engine'; // gymnastics has no circuits, so no circuit rest or use
+  const d = ex ? structuredClone(ex.data) : { name: '', slot: 'push', module: null, order: 999, ...(movesOn(p) ? { saved: true, circuit: false } : {}), stages: [{ label: '', load: null }] }; // 2.44: a new one joins circuits only when its switch is on
   const { el, close } = overlay(`<div class="row"><h1>${ex ? 'Edit exercise' : 'New exercise'}</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="scroll" id="f"></div>
     <p class="msg" id="m" role="status"></p>
@@ -829,16 +844,17 @@ function editExercise(ex, hist = '') {
   function draw() {
     $('#f').innerHTML = `<label class="f"><span>Name</span><input id="nm" value="${esc(d.name)}" maxlength="40"></label>
       <label class="f"><span>Group</span><select id="slot">${MOVE_GROUPS.map(([g, n]) => `<option value="${g}" ${g === groupOf(d) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-      <p class="lbl" style="margin-top:16px">Drop chain, hardest first</p>
+      <p class="lbl" style="margin-top:16px">${movesOn(p) ? 'Versions' : 'Drop chain'}, hardest first</p>
       ${d.stages.map((s, i) => `<div class="row" style="margin-top:8px">
         <input data-i="${i}" data-k="label" value="${esc(s.label)}" placeholder="Stage ${i + 1}" aria-label="Stage ${i + 1} name">
         <input data-i="${i}" data-k="load" value="${esc(weight(s.load, p))}" inputmode="decimal" placeholder="${weightUnit(p)}" aria-label="Stage ${i + 1} load in ${weightUnit(p) === 'kg' ? 'kilograms' : 'pounds'}" style="width:80px">
         <button class="cta2" data-rm="${i}" aria-label="Remove stage ${i + 1}">−</button></div>`).join('')}
       <button class="cta2" id="add" style="margin-top:8px">Add stage</button>
+      ${circuits ? `${movesOn(p) && !routineOn(p) ? `<label class="toggle" style="margin-top:12px"><span>Use in my circuits</span><input type="checkbox" id="incirc" ${d.circuit !== false ? 'checked' : ''}></label>` : ''}
       <p class="lbl" style="margin-top:16px">Rest after this exercise</p>
       <div class="seg" role="group" aria-label="Rest after this exercise">${[[null, `Circuit (${GRAVITY[p.settings.gravity || 50][1]} s)`], [60, '60 s'], [90, '90 s'], [120, '2 min']]
         .map(([v, l]) => `<button data-rest="${v ?? ''}" aria-pressed="${(d.rest || null) === v}">${l}</button>`).join('')}</div>
-      <p class="note">A heavy lift can rest longer; the rest of the circuit keeps its own rest.</p>
+      <p class="note">A heavy lift can rest longer; the rest of the circuit keeps its own rest.</p>` : ''}
       ${d.stages.some(s => s.load) && isDumbbell(d) ? `<div class="card" style="margin-top:14px"><p class="lbl">Dumbbell math</p>
         <p class="sub">Loads are per dumbbell. A pair of ${esc(weight(d.stages.find(s => s.load).load, p))} ${weightUnit(p)} is ${esc(weight(d.stages.find(s => s.load).load * 2, p))} ${weightUnit(p)} in total.</p>
         <label class="f"><span>Your dumbbells go up in steps of</span><select id="dbstep">${stepOptions(p).map(v =>
@@ -861,6 +877,7 @@ function editExercise(ex, hist = '') {
     if (t.dataset.k === 'load') d.stages[+t.dataset.i].load = toLb(t.value, p);
   });
   el.addEventListener('change', async e => {
+    if (e.target.id === 'incirc') { if (e.target.checked) delete d.circuit; else d.circuit = false; }
     if (e.target.id === 'slot') { d.group = e.target.value; d.slot = SLOT_OF[d.group]; }
     if (e.target.id === 'dbstep') { p.settings.dbStep = toLb(e.target.value, p); await saveProfile(p); }
     if (e.target.id === 'barw') { p.settings.bar = toLb(+e.target.value, p); await saveProfile(p); draw(); }
@@ -885,7 +902,7 @@ function editExercise(ex, hist = '') {
       await saveEntry('exercise', { ...d, stages }, ex ? { id: ex.id, day: ex.day, ts: ex.ts } : { day: '1970-01-01' });
       close(); window.goku.render();
     }
-    if (b.id === 'del' && await ask('Delete this exercise?', 'Past sessions that used it keep their records.', [{ label: 'Delete', value: true, danger: true }])) {
+    if (b.id === 'del' && await ask('Delete this exercise?', movesOn(p) && moveFor(d) ? 'Your weights and versions for it go. The move stays in Moves, and past sessions keep their records.' : 'Past sessions that used it keep their records.', [{ label: 'Delete', value: true, danger: true }])) {
       await deleteEntry(ex.id); close(); window.goku.render();
     }
   }));
@@ -905,14 +922,15 @@ export async function historyView() {
         <button class="cta2" data-edit="${esc(s.id)}" aria-label="Edit session from ${prettyDay(s.day)}">Edit</button></span></li>`).join('');
   const dayRows = (list, inDay) => list.map(d => `<li><span>${inDay ? 'Logged' : prettyDay(d.day)}<br><span class="chain">${d.n ? `${Math.round(d.kcal).toLocaleString('en-US')} cal · ${d.n} food${d.n === 1 ? '' : 's'}` : 'no foods logged'}${d.bloat != null ? ` · bloating ${esc(d.bloat)}` : ''}</span></span>
         <button class="cta2" data-nday="${esc(d.day)}" aria-label="Open nutrition for ${prettyDay(d.day)}">Open</button></li>`).join('');
+  const solo = all.filter(e => e.type === 'move').sort((a, b) => b.ts - a.ts), mM = solo.filter(inM);
   const mS = sessions.filter(inM), mD = days.filter(inM), mA = acts.filter(inM);
   // One day, everything together: training, food and the check-in.
   const openDay = day => {
-    const ss = sessions.filter(s => s.day === day), as = acts.filter(a => a.day === day), fd = days.find(d => d.day === day);
+    const ms = solo.filter(e => e.day === day), ss = sessions.filter(s => s.day === day), as = acts.filter(a => a.day === day), fd = days.find(d => d.day === day);
     const g = all.find(e => e.type === 'gut' && e.day === day)?.data;
     const ci = g ? [g.sleepH != null && `${esc(g.sleepH)} h sleep`, g.energy != null && `energy ${esc(g.energy)} of 5`, g.mood != null && `mood ${esc(g.mood)} of 5`].filter(Boolean).join(' · ') : '';
     const { el, close } = overlay(`<div class="row"><h1>${prettyDay(day)}</h1><button class="cta2" data-close>Close</button></div>
-      <div class="scroll"><section class="card"><p class="lbl">Training</p>${ss.length || as.length ? `<ul class="list">${sesRows(ss, true)}${activityRows(as)}</ul>` : '<p class="sub">No training logged.</p>'}</section>
+      <div class="scroll"><section class="card"><p class="lbl">Training</p>${ss.length || as.length || ms.length ? `<ul class="list">${sesRows(ss, true)}${moveRows(ms, true, p)}${activityRows(as)}</ul>` : '<p class="sub">No training logged.</p>'}</section>
       ${on(p, 'nutrition') ? `<section class="card"><p class="lbl">Food</p>${fd?.n ? `<ul class="list">${dayRows([fd], true)}</ul>` : `<div class="row"><span class="sub">No foods logged.</span><button class="cta2" data-nday="${esc(day)}">Open</button></div>`}</section>
       <section class="card"><p class="lbl">Check-In</p>${ci ? `<p>${ci}</p>` : '<p class="sub">No check-in.</p>'}</section>` : ''}</div>`, { label: prettyDay(day) });
     el.addEventListener('click', e => {
@@ -920,23 +938,25 @@ export async function historyView() {
       if (b.dataset.edit) { close(); editSession(sessions.find(s => s.id === b.dataset.edit)); }
       if (b.dataset.nday) { close(); openNutritionDay(b.dataset.nday); }
       if (b.dataset.act) { close(); editActivityById(b.dataset.act); }
+      if (b.dataset.mvdel) deleteMove(b.dataset.mvdel).then(ok => ok && close());
     });
   };
   return {
-    html: `<h1>History</h1>
+    html: `${workSwitch(p, 'history')}<h1>History</h1>
       <div style="margin-top:12px">${cal}${ballsCard(milestones(p, all, t))}</div>
       <section class="card"><p class="lbl">Sessions · ${mon}</p>
       ${mS.length ? `<ul class="list">${sesRows(mS)}</ul>`
         : sessions.length ? `<div class="empty"><p>No sessions in ${mon}.</p></div>`
-        : `<div class="empty"><h2>No sessions yet</h2><p>${esc(W('enter'))} from Home. Each finished session lands here and becomes your next ghost.</p></div>`}
+        : `<div class="empty"><h2>No sessions yet</h2><p>${esc(W('enter'))} from ${homeWord(p)}. Each finished session lands here and becomes your next ghost.</p></div>`}
       </section>
       ${on(profile(), 'nutrition') ? `<section class="card"><p class="lbl">Nutrition days · ${mon}</p>
       ${mD.length ? `<ul class="list">${dayRows(mD)}</ul>`
         : days.length ? `<div class="empty"><p>Nothing logged in Nutrition in ${mon}.</p></div>`
         : '<div class="empty"><p>Days you log food or a check-in in Nutrition show up here.</p></div>'}</section>` : ''}
       <section class="card"><p class="lbl">Other training · ${mon}</p>
-      ${mA.length ? `<ul class="list">${activityRows(mA)}</ul>` : acts.length ? `<div class="empty"><p>No other training in ${mon}.</p></div>` : '<div class="empty"><p>Log soccer, runs and other training from Home.</p></div>'}</section>
-      <p class="note">Tap a day on the calendar to see everything from that day. Your best for each exercise is in the Library.</p>`,
+      ${mA.length ? `<ul class="list">${activityRows(mA)}</ul>` : acts.length ? `<div class="empty"><p>No other training in ${mon}.</p></div>` : '<div class="empty"><p>Log soccer, runs and other training with Quick Add.</p></div>'}</section>
+      ${mM.length ? `<section class="card"><p class="lbl">Moves on their own · ${mon}</p><ul class="list">${moveRows(mM, false, p)}</ul></section>` : ''}
+      <p class="note">Tap a day on the calendar to see everything from that day. Your best for each exercise is ${movesOn(p) ? 'on its page in Moves' : 'in the Library'}.</p>`,
     bind(root) {
       bindCalendar(root, p, all, t, [], { onMonth: () => window.goku.render(), onDay: openDay });
       root.addEventListener('click', e => {
@@ -944,6 +964,7 @@ export async function historyView() {
         if (b.dataset.edit) editSession(sessions.find(s => s.id === b.dataset.edit));
         if (b.dataset.nday) openNutritionDay(b.dataset.nday);
         if (b.dataset.act) editActivityById(b.dataset.act);
+        if (b.dataset.mvdel) deleteMove(b.dataset.mvdel);
       });
     },
   };
@@ -968,6 +989,8 @@ function editSession(s) {
       <button class="addrow" id="addEx">+ Add an exercise</button>`;
   };
   // Adding (2.8.1): another round of an exercise already in the session, or a new exercise from the picker.
+  // Their own copy of a move, under whatever name it has (a starter "DB goblet squat" is the catalog's Goblet squat).
+  const haveMove = (lib, m) => lib.find(x => x.data.moveId === m.id || x.data.name === m.name) || (movesOn(p) ? ownFor(lib, m.id) : null);
   const pending = new Map(); // set index → move to add to the Library on Save
   const names = () => [...new Set(d.sets.map(x => x.name))];
   const addRound = name => {
@@ -997,7 +1020,7 @@ function editSession(s) {
     // A move not in the Library joins it only on Save changes (2.8.2); closing without saving leaves the Library as it was.
     if (b.id === 'addEx') return pickMove({ onPick: async m => {
       const lib = await library();
-      const ex = lib.find(x => x.data.moveId === m.id || x.data.name === m.name);
+      const ex = haveMove(lib, m);
       if (ex) d.sets.push({ exId: ex.id, name: ex.data.name, slot: ex.data.slot, round: 1, stages: ex.data.stages.map(st => ({ label: st.label, reps: 0, load: st.load ?? null })) });
       else { const nd = moveData(m); pending.set(d.sets.length, m); d.sets.push({ exId: null, name: nd.name, slot: nd.slot, round: 1, stages: nd.stages.map(st => ({ label: st.label, reps: 0, load: null })) }); }
       draw();
@@ -1015,8 +1038,8 @@ function editSession(s) {
         d.repTimes = Array.from({ length: reps }, (_, i) => round((i + 1) * secs / reps, 1));
       }
       for (const [i, m] of pending) if (d.sets[i] && !d.sets[i].exId) { // the same set, not removed since
-        const lib = await library(), ex = lib.find(x => x.data.moveId === m.id || x.data.name === m.name) || await addMove(m);
-        for (const set of d.sets) if (!set.exId && set.name === ex.data.name) set.exId = ex.id; // its added rounds too
+        const lib = await library(), ex = haveMove(lib, m) || await addMove(m), name = moveData(m).name;
+        for (const set of d.sets) if (!set.exId && set.name === name) set.exId = ex.id; // its added rounds too
       }
       await saveEntry('session', d, { id: s.id, day, ts: s.ts }); close(); toast('Session updated'); window.goku.render(); }
     if (b.id === 'del' && await ask('Delete this session?', 'It will be removed from history and from your ghost.', [{ label: 'Delete', value: true, danger: true }])) {

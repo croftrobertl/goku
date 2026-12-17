@@ -65,9 +65,9 @@ export const QUESTIONS = [
   { id: 'goal', essential: true, title: 'What matters most right now?', type: 'choice', key: 'goal', options: goalsFor,
     help: 'Shapes your starting plan and what the coach checks in about.' },
   { id: 'equipment', essential: true, kinds: ['engine'], title: 'What equipment do you have?', type: 'multi', key: 'equipment', options: EQUIPMENT,
-    help: 'Your exercise library is built from this. Pick none for bodyweight only.' },
+    help: 'Your starting moves are built from this. Pick none for bodyweight only.' },
   { id: 'days', essential: true, kinds: ['engine'], title: 'How many days a week can you train?', type: 'choice', key: 'days',
-    options: [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7']], help: 'Home tracks your sessions against this each week.', big: 'days a week',
+    options: [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7', '7']], help: 'Goku tracks your sessions against this each week.', big: 'days a week',
     cheer: { 2: 'Two days you keep beats five you skip.', 3: 'Three days: a classic training rhythm.', 4: 'Four days: plenty of training, room to recover.',
       5: 'Five days: a serious schedule.', 6: 'Six days. Rest days still keep your streak alive.', 7: 'Every day. Easy days count too.' } },
   { id: 'diet', essential: true, title: 'How do you eat?', type: 'choice', key: 'diet',
@@ -92,7 +92,7 @@ export const QUESTIONS = [
     when: p => p.about?.weightLb && daysBetween(dayKey(p.about.weightAt || 0), dayKey()) >= 28,
     help: 'Keeps your fueling ranges accurate. Skip if nothing changed.' },
   { id: 'comp', kinds: ['perf'], title: 'When is your next competition?', type: 'date', key: 'comp',
-    when: p => !p.about?.comp || p.about.comp < dayKey(), help: 'Home shows a countdown. Leave blank if none is planned.' },
+    when: p => !p.about?.comp || p.about.comp < dayKey(), help: 'Goku shows a countdown. Leave blank if none is planned.' },
   { id: 'schedule', kinds: ['perf'], title: 'Have your usual training hours changed?', type: 'yesno', key: '_schedule', repeat: 14,
     when: p => p.settings.weekPlan?.some(d => d.gym + d.vault), help: 'Keeps your week and fueling ranges right.' },
 ];
@@ -170,7 +170,7 @@ export function keepFocus(root, redraw) {
 
 // ---------- Rendering one question ----------
 // 2.37.1 (review 58): a grown-up answers Lennon's questions, so they use his name instead of "you".
-const KID_Q = { days: ['How many days a week can {n} train?', "Home tracks {n}'s sessions against this each week."], birthYear: ['What year was {n} born?'],
+const KID_Q = { days: ['How many days a week can {n} train?', "Goku tracks {n}'s sessions against this each week."], birthYear: ['What year was {n} born?'],
   body: [null, "Sizes {n}'s protein and carbohydrate ranges. It stays on this phone. Skip it if you like."], diet: ['How does {n} eat?'],
   allergies: ['Any food allergies or foods {n} avoids?'], limits: [null, "Shown as a reminder on {n}'s plan. Leave blank if none."] };
 const kidOf = p => p?.who === 'lennon';

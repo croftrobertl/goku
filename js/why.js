@@ -20,7 +20,7 @@ export const WHY = {
     const r = fuelRanges(p, +minutes || 0), aim = proteinAimPer(p);
     return ['Your protein range', `<p>${p.kind === 'perf' ? 'Sized from your saved weight.' : esc(kgLine(p))}</p>
       <p style="margin-top:8px">${times(p, 1.4, true)} = <b>${r.protein[0]} g</b>, up to ${times(p, '2.0')} = <b>${r.protein[1]} g</b> a day.</p>
-      <p style="margin-top:8px">Home aims for <b>${r.aim} g</b> (${ratio(p, aim)}), ${aim === 1.4 ? 'the bottom of the range; reach it most days' : 'the middle of the range, because your goal is Build muscle'}.</p>
+      <p style="margin-top:8px">Goku aims for <b>${r.aim} g</b> (${ratio(p, aim)}), ${aim === 1.4 ? 'the bottom of the range; reach it most days' : 'the middle of the range, because your goal is Build muscle'}.</p>
       ${r.perMeal ? `<p style="margin-top:8px">Per meal: ${times(p, 0.25)} ≈ <b>${r.perMeal} g</b>, across your ${r.meals} meals.</p>` : ''}
       ${p.settings.proteinTarget && p.settings.proteinPer !== 'meal' ? `<p style="margin-top:8px">Your own target of ${esc(p.settings.proteinTarget)} g ${p.settings.proteinTarget < r.protein[0] ? 'is below' : p.settings.proteinTarget > r.protein[1] ? 'is above' : 'sits inside'} this range.</p>` : ''}
       <p class="note">${esc(SOURCES.issn)}</p>${isMinor(p) ? '<p class="note">These ranges come from studies of adults; under 18, a pediatrician or sports dietitian should confirm them.</p>' : ''}`];

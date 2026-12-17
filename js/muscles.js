@@ -57,7 +57,11 @@ const MAP = {
   'arm-circles': m('shoulders'), 'leg-swings': m('hips hamstrings', 'adductors'), 'doorway-stretch': m('chest', 'shoulders'),
   'single-leg-balance': m('calves glutes', 'hips shins'), 'band-walk': m('glutes hips'), clamshell: m('glutes hips'), copenhagen: m('adductors', 'obliques'),
   'tib-raise': m('shins'), 'ankle-hops': m('calves', 'shins'), 'hollow-rock': m('abs', 'hips'), 'arch-hold': m('lowback glutes', 'hamstrings upperback'),
-  'wall-handstand': m('shoulders', 'triceps traps abs'), 'l-sit': m('abs hips', 'triceps quads'), 'bridge-pose': m('shoulders lowback glutes', 'triceps hamstrings'),
+  'wall-handstand': m('shoulders', 'triceps traps abs'), 'l-sit': m('abs hips', 'triceps quads'), 'bridge-pose': m('glutes', 'hamstrings lowback'),
+  // Headstands, balances and big stretches (review 71). The crown-spot drill works no muscle, so it has no map.
+  'tripod-tuck': m('shoulders abs', 'triceps traps'), 'tripod-headstand': m('shoulders abs', 'triceps traps'), 'headstand-straddle': m('shoulders abs adductors', 'triceps traps hips'),
+  crow: m('shoulders abs', 'triceps forearms'), dolphin: m('shoulders hamstrings', 'calves abs'), 'wall-l-shape': m('shoulders abs', 'triceps hamstrings'), 'forearm-stand': m('shoulders', 'abs traps triceps'),
+  'legs-up-wall': m('hamstrings', 'calves'), 'front-splits': m('hamstrings hips', 'quads'), 'middle-splits': m('adductors', 'hamstrings'), 'pike-fold': m('hamstrings', 'lowback calves'),
   // Gym machines, cables and cardio (2.8)
   'machine-chest-press': m('chest', 'shoulders triceps'), 'machine-shoulder-press': m('shoulders', 'triceps traps'), 'pec-deck': m('chest', 'shoulders'),
   'cable-crossover': m('chest', 'shoulders'), 'tricep-pushdown': m('triceps', 'forearms'), 'cable-lateral-raise': m('shoulders', 'traps'),
@@ -82,7 +86,7 @@ const MAP = {
   elliptical: m('quads glutes', 'hamstrings shoulders'), 'jump-rope': m('calves', 'shins shoulders'), 'battle-ropes': m('shoulders', 'abs forearms'),
 };
 const STRETCH = new Set(['cat-cow', 'child-pose', 'cobra', 'down-dog', 'hip-flexor', 'pigeon', 'ham-stretch', 'quad-stretch', 'calf-stretch', 'butterfly',
-  'figure-four', 'open-book', 'doorway-stretch']);
+  'figure-four', 'open-book', 'doorway-stretch', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold']);
 
 export const musclesOf = id => MAP[id] || null;
 export const stretches = id => STRETCH.has(id);
@@ -107,13 +111,17 @@ const ART = {
   'bb-front-squat': ['0138'], 'leg-extension': ['0142'], 'hip-abduction': ['0156'], 'hip-adduction': ['0157'],
   'db-skull-crusher': ['0181'], 'ez-skull-crusher': ['0183', 'Shown with a straight barbell.'], 'db-kickback': ['0204'],
   'tricep-pushdown': ['0205'], 'cable-curl': ['0212'], 'preacher-curl': ['0239'], 'machine-calf-raise': ['0282'],
-  'ab-wheel': ['0286', 'Shown with a barbell; an ab wheel rolls the same way.'], 'cable-crunch': ['0288', 'Shown seated; kneeling works the same way.'],
+  'cable-crunch': ['0288', 'Shown seated; kneeling works the same way.'],
 };
 // 2.32 (reviews 45 and 46): drawings made with ChatGPT in the same ink style, for moves Everkinetic doesn't have.
 const GPT = new Set(['wall-pushup', 'knee-pushup', 'curl-up', 'bw-squat', 'knee-plank', 'plank', 'star-jump', 'slider-side-lunge', 'slider-climber', 'slider-knee-elbow', 'slider-arm-slide', 'aw-side-leg-lift', 'aw-hip-abduction', 'aw-kickback', 'aw-hamstring-curl', 'vest-walk', 'vest-squat', 'vest-plank',
   'slider-reverse-lunge', 'slider-bridge-curl', 'vest-reverse-lunge', // 2.35 (review 54)
-  'dome-balance', 'dome-step-up', 'dome-walk-over', 'dome-kneel', 'dome-plank', 'dome-toe-tap', 'dome-lunge']); // 2.37 (review 57)
-export const artOf = id => GPT.has(id) ? { start: `img/moves/gpt/${id}-start.png`, end: `img/moves/gpt/${id}-end.png`, note: '' } : ART[id] ? { start: `img/moves/${ART[id][0]}-relaxation.svg`, end: `img/moves/${ART[id][0]}-tension.svg`, note: ART[id][1] || '' } : null;
+  'dome-balance', 'dome-step-up', 'dome-walk-over', 'dome-kneel', 'dome-plank', 'dome-toe-tap', 'dome-lunge', // 2.37 (review 57)
+  'db-floor-press', 'db-floor-fly', 'db-squeeze-press', 'db-floor-pullover', 'incline-pushup', 'db-shoulder-press', 'box-squat', 'dead-bug', 'db-row', 'bird-dog', // workout videos (review 69)
+  'ab-wheel', // drawings 76: an ab wheel instead of a barbell
+  'crown-spot', 'child-pose', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'wall-l-shape', 'forearm-stand', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold', 'bridge-pose', 'wall-handstand']); // review 71 and the Dec. 16 picks
+const GPT_NOTE = { 'aw-side-leg-lift': 'Shown with the ankle weight.' };
+export const artOf = id => GPT.has(id) ? { start: `img/moves/gpt/${id}-start.png`, end: `img/moves/gpt/${id}-end.png`, note: GPT_NOTE[id] || '' } : ART[id] ? { start: `img/moves/${ART[id][0]}-relaxation.svg`, end: `img/moves/${ART[id][0]}-tension.svg`, note: ART[id][1] || '' } : null;
 export const ART_FILES = [...Object.values(ART).flatMap(([n]) => [`img/moves/${n}-relaxation.svg`, `img/moves/${n}-tension.svg`]), ...[...GPT].flatMap(n => [`img/moves/gpt/${n}-start.png`, `img/moves/gpt/${n}-end.png`])];
 
 // The muscle map (2.5): the drawing is loaded once into a hidden <symbol>, and every map on screen

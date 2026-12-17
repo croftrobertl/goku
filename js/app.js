@@ -100,7 +100,9 @@ import { WHY } from './why.js';
 import { setupFlow } from './coach.js';
 import { addFamilyGear } from './gear.js';
 import { addRoutine } from './routine.js';
-import { skillsView } from './skills.js';
+import { movesView, setMoveFilter } from './movesview.js';
+import { resumeMove } from './moverun.js';
+import { movesOn, homeWord } from './plan.js';
 import { nutritionView, forgetHistory, resetNutritionDay, poweredUp, addFood, nowMeal, quickWater, openNutritionDay } from './nutrition.js';
 import { logActivity } from './activity.js';
 import { foodsReady } from './foodclient.js';
@@ -113,12 +115,12 @@ import { startSync } from './sync.js';
 // The Saga screen (2.5) is Home's game cards on a page of their own, reached from the status strip.
 const sagaOf = home => async () => {
   const was = homeView(); setHomeView('saga');
-  try { const v = await home(); return { ...v, cta: null, html: `<div class="row" style="margin-bottom:14px"><h1 style="margin:0">${esc(W('saga'))}</h1><button class="cta2" data-tab="home">Back to Home</button></div>${v.html}` }; }
+  try { const v = await home(); return { ...v, cta: null, html: `<div class="row" style="margin-bottom:14px;flex-wrap:wrap"><h1 style="margin:0">${esc(W('saga'))}</h1><button class="cta2" data-tab="home">Back to ${homeWord(profile())}</button></div>${v.html}` }; }
   finally { setHomeView(was === 'saga' ? 'today' : was); }
 };
 const SCREENS = {
-  engine: { tabs: engine.tabs, mainAction: engine.mainAction, home: engine.home, saga: sagaOf(engine.home), library: engine.libraryView, nutrition: nutritionView, history: engine.historyView },
-  perf: { tabs: perf.tabs, mainAction: perf.mainAction, home: perf.home, saga: sagaOf(perf.home), week: perf.weekView, skills: skillsView, checkin: perf.checkinView, nutrition: nutritionView, history: perf.historyView },
+  engine: { tabs: engine.tabs, mainAction: engine.mainAction, home: engine.home, saga: sagaOf(engine.home), moves: movesView, library: engine.libraryView, nutrition: nutritionView, history: engine.historyView },
+  perf: { tabs: perf.tabs, mainAction: perf.mainAction, home: perf.home, saga: sagaOf(perf.home), moves: movesView, week: perf.weekView, checkin: perf.checkinView, nutrition: nutritionView, history: perf.historyView },
 };
 const tabs = {}; // current tab per profile id
 let update = null; // { reg, dismissed }
@@ -166,6 +168,19 @@ function focusKey() {
   return (step ? `[data-step="${CSS.escape(step.dataset.step)}"] ` : '') + `[${attr.name}="${CSS.escape(attr.value)}"]`;
 }
 
+const working = new Set();
+async function workNotes(p, scr) {
+  if (working.has(p.id)) return; working.add(p.id);
+  try {
+    await new Promise(r => setTimeout(r, 300));
+    if (S.current !== p.id) return;
+    const v = await scr.home(); if (!v.notes || S.current !== p.id) return;
+    lastNotes[p.id] = { ...v.notes, day: today() };
+    const a = document.activeElement; // never redraw under someone typing, or behind an open sheet
+    if (!goku.busy && !document.querySelector('.overlay') && !a?.matches?.('input, textarea, select')) render();
+  } catch (e) { console.error(e); lastNotes[p.id] ||= { day: today() }; } finally { working.delete(p.id); }
+}
+
 let lastShown = null; // the profile and tab on screen, so only a real tab change fades in
 async function draw() { db.memoOn(); try { await drawNow(); } finally { db.memoOff(); } }
 async function drawNow() {
@@ -191,10 +206,11 @@ async function drawNow() {
     : days >= 30 ? ['st-blue', `Blue aura · ${days}-day streak`] : days >= 7 ? ['st-gold', `Gold aura · ${days}-day streak`] : ['', days ? `${days}-day streak` : 'Base form'];
   const kid = kidOn(p) && !grownUp(p); // 2.32: Lennon sees only kid mode; Grown-ups opens the rest
   const list = scr.tabs(p);
-  let tab = tabs[p.id] || 'home';
-  if (tab !== 'settings' && tab !== 'you' && !list.some(([id]) => id === tab)) tab = tabs[p.id] = 'home';
+  const first = list[0][0]; // Moves since 2.44; Home for Lennon and while training is off
+  let tab = tabs[p.id] || first;
+  if (tab !== 'settings' && tab !== 'you' && !list.some(([id]) => id === tab)) tab = tabs[p.id] = first;
   // "You" (2.16): the phone's fifth tab lists the pages that don't fit in the bar (History, Skills) and the main settings.
-  const youPages = list.filter(x => !x[2] && ['history', 'skills'].includes(x[0]));
+  const youPages = list.filter(x => !x[2] && x[0] === 'history');
   // A screen that fails shows its error in the page (2.15); the bars and Settings keep working, so a backup can still be exported.
   let view;
   try { view = kid ? kidHome(p) : tab === 'settings' ? await settingsView() : tab === 'you' ? await youView(days, youPages) : await scr[tab](); }
@@ -203,13 +219,16 @@ async function drawNow() {
     ${tab === 'settings' ? '' : '<button class="cta" id="errSettings" style="margin-top:12px">Open Settings</button>'}</section>` }; }
   // Coach notes (2.36, review 55): Home works them out; other tabs show the last count until Home is drawn again.
   if (view.notes) lastNotes[p.id] = { ...view.notes, day: today() };
+  // Opening on Moves (2.44): Workouts still works out the streak and the Coach notes, quietly, once a day.
+  else if (tab === 'moves' && lastNotes[p.id]?.day !== today()) workNotes(p, scr);
   // 2.38 (review 60): off Home, last week's focus is dropped once the day changes, so the count isn't stale after a new week.
   const ln = lastNotes[p.id] || {}, fresh = ln.day === today() ? ln : { balls: ln.balls };
   const notes = notesFrom(p, { ...fresh, tipSeen: !!(await db.getMeta('kiHint')) });
-  const fk = focusKey();
+  const fk = focusKey(); let typing = null;
   const age = backupAgeDays(p);
   const stale = age === null ? Date.now() - p.createdAt > 7 * 86400000 : age >= 7;
   const showUpd = update && !update.dismissed && !goku.busy;
+  if (fk === '#mq') { const i = $('#mq'); typing = [i.value, i.selectionStart, i.selectionEnd]; } // letters typed while this redraw was being built
   $('#app').innerHTML = `${showUpd ? `<div class="updbar" role="status"><span>A new version of Goku is ready.</span>
       <span class="row" style="gap:8px"><button class="cta2" id="updLater">Later</button><button class="cta" id="updNow" style="width:auto;min-height:44px;padding:0 16px">Update</button></span></div>` : ''}
     ${kidOn(p) && !kid ? '<div class="demobar" role="status"><span>Grown-up mode is on.</span><button class="cta2" id="kidBack">Back to kid mode</button></div>' : ''}
@@ -236,11 +255,13 @@ async function drawNow() {
   // Tab bar (2.2): three main tabs with icons, a big center action, and More for the rest.
   // On desktop the same items line up in the sidebar, the action on top.
   const all = [...list, ...(list.some(([id]) => id === 'settings') ? [] : [['settings', 'Settings']])].filter(x => !x[2]);
-  const main = all.filter(([id]) => !['history', 'settings', 'skills'].includes(id)).slice(0, 3);
+  const main = all.filter(([id]) => !['history', 'settings'].includes(id)).slice(0, 3);
   const more = all.filter(x => !main.includes(x));
   let action = view.cta || null;
   if (!action && scr.mainAction) { try { action = await scr.mainAction(); } catch (e) { console.error(e); } }
-  const tabBtn = ([id, label], cls = '') => `<button data-tab="${id}" class="tb ${cls}" ${id === tab ? 'aria-current="page"' : ''}>${ICON[id] || ICON.more}<span>${label}</span></button>`;
+  // Week, Check-in, History and the game cards are part of Workouts, so its tab stays lit on them (2.44).
+  const lit = movesOn(p) && ['week', 'checkin', 'history', 'saga'].includes(tab) ? 'home' : tab;
+  const tabBtn = ([id, label], cls = '') => `<button data-tab="${id}" class="tb ${cls}" ${id === lit ? 'aria-current="page"' : ''}>${(movesOn(p) && { moves: ICON.library, home: ICON.bolt }[id]) || ICON[id] || ICON.more}<span>${label}</span></button>`;
   const inMore = more.some(([id]) => id === tab);
   $('#dock').innerHTML = `<div class="dock-in">
     <div class="brand" aria-hidden="true"><img src="icons/favicon-48.png" alt="" width="28" height="28"><span>Goku</span></div>
@@ -252,7 +273,8 @@ async function drawNow() {
   // The center button, "Quick add" since 2.8.1 (it was labelled with the first action), opens the Ki menu (2.3): this screen's action first, then quick logs.
   $('#cta').onclick = () => kiMenu(p, action, scr);
   if (fk) { const el = document.querySelector(fk); // Chi-Chi 2: a control that is now disabled hands focus to a neighbour in its row
-    (el?.disabled ? el.parentElement.querySelector('button:not([disabled])') : el)?.focus({ preventScroll: true }); }
+    (el?.disabled ? el.parentElement.querySelector('button:not([disabled])') : el)?.focus({ preventScroll: true });
+    if (typing && el) { const same = el.value === typing[0]; el.value = typing[0]; el.setSelectionRange(typing[1], typing[2]); if (!same) el.dispatchEvent(new Event('input', { bubbles: true })); } }
 }
 
 // One-time additions, each added once to profiles made before it: 2.29 the family's equipment; 2.30 Erica's routine;
@@ -263,7 +285,7 @@ async function prepare(p) {
 }
 
 async function open(id) {
-  if (S.current !== id) { tabs[id] = 'home'; perf.forgetCheckinDraft(); if (S.current) closeSheets(); } // unsaved check-in taps go too (2.42, review 65) // opening someone else's profile starts on their Home, with nothing left open from the last one (2.40)
+  if (S.current !== id) { delete tabs[id]; perf.forgetCheckinDraft(); if (S.current) closeSheets(); } // unsaved check-in taps go too (2.42, review 65) // opening someone else's profile starts on their first tab, with nothing left open from the last one (2.40)
   S.current = id;
   const p = profile();
   await db.setMeta('lastProfile', id);
@@ -276,7 +298,8 @@ async function open(id) {
   // 2.36 (review 55): a kid profile made before this, with no passcode, gets its grown-up code now, not from the kid later.
   if (kidOn(p) && !p.lock.pin) { $('#app').innerHTML = ''; $('#dock').innerHTML = ''; await showLock(p, { mode: 'create', noLater: true }); }
   await render();
-  if (p.kind === 'engine') engine.resumeRun();
+  if (p.kind === 'engine') await engine.resumeRun();
+  await resumeMove();
 }
 
 // With two profiles a tap opens the same small picker as with more (2.8.2): switch, or Add a profile.
@@ -290,7 +313,8 @@ async function chooseProfile() {
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { if (b.dataset.tab === 'settings') openSettingsGroup(null); go(b.dataset.tab); }
+  if (b.dataset.moves) { setMoveFilter(b.dataset.moves); go('moves'); } // a filtered list: "Show all", or Skills from Stats
+  else if (b.dataset.tab) { if (b.dataset.tab === 'settings') openSettingsGroup(null); go(b.dataset.tab); }
   else if (b.dataset.hview && !b.closest('.overlay')) { setHomeView(b.dataset.hview); perf.forgetCheckinDraft(); tabs[S.current] = 'home'; render().then(() => window.scrollTo(0, 0)); }
   else if (b.dataset.go && !b.closest('.overlay')) go(b.dataset.go);
   else if (b.dataset.ki !== undefined) { const v = toggleKi(); b.closest('.ki').classList.toggle('open', v); b.setAttribute('aria-expanded', v); }

@@ -122,7 +122,7 @@ export const deleteProfile = profileId => (wrote(), withDb(db => run(db, ['profi
   const os = tx.objectStore('entries');
   const cur = os.index('profile').openKeyCursor(IDBKeyRange.only(profileId));
   cur.onsuccess = () => { const c = cur.result; if (c) { os.delete(c.primaryKey); c.continue(); } };
-  for (const k of ['run:', 'seeded:', 'sync:', 'gone:']) tx.objectStore('meta').delete(k + profileId);
+  for (const k of ['run:', 'moverun:', 'seeded:', 'sync:', 'gone:']) tx.objectStore('meta').delete(k + profileId);
 })).then(wrote));
 
 // Everything on this phone, every profile, log and setting (2.27, the family reset).

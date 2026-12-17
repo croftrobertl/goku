@@ -17,6 +17,10 @@ export const planId = p => (p?.kind === 'engine' && PLAN_IDS.includes(p.plan?.id
 export const onHold = p => p?.kind === 'engine' && p.plan?.hold === true;
 export const trainOff = p => p?.kind === 'engine' && (planId(p) === 'food' || onHold(p));
 // Starter Workouts are the workout of the Starter plan, and of Move More unless that person already trains.
+// 2.44 (review 72): everyone but Lennon opens on Moves, and the rest of training sits in the Workouts tab. While training
+// is off (a doctor hold, Food Only) and for Lennon, the app keeps Home as it was.
+export const movesOn = p => !!p && p.who !== 'lennon' && !trainOff(p);
+export const homeWord = p => movesOn(p) ? 'Workouts' : 'Home';
 export const starterOn = p => !trainOff(p) && (planId(p) === 'starter' || (planId(p) === 'move' && p.plan.workouts !== 'circuit'));
 export const starterSets = p => Math.min(3, Math.max(1, Math.round(p.plan?.sets || 1)));
 export const MOVE_TARGET = 150, MOVE_START = 60, MOVE_STEP = 30;

@@ -264,6 +264,8 @@ h1 + p.sub, h2 + p.sub, h1 + .sub, h2 + .sub { text-align: center; } /* the shor
 .fig .handle { fill: none; stroke: var(--tx2); stroke-width: 2; }
 .steps { margin: 4px 0 0; padding-left: 1.3em; } .steps li { margin: 6px 0; line-height: 1.4; }
 .tipline { margin-top: 10px; }
+.overlay .inner > .row:first-child > h1 { min-width: 0; overflow-wrap: break-word; } /* a long title wraps, so Close stays on screen */
+.care { margin: 12px 0 10px; line-height: 1.45; } .mvar { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); } .mvar h2 { text-align: left; margin: 0 0 4px; } .mvar p { margin: 0 0 8px; } .figs.one { grid-template-columns: minmax(0, 50%); justify-content: center; }
 details.grp { margin: 8px 0 0; } details.grp .list { margin-top: 4px; }
 
 /* Nutrition (1.9) */
@@ -1291,3 +1293,23 @@ input::placeholder, textarea::placeholder { text-align: center; }
 .wsum .row { gap: 12px; align-items: center; } .wsum .row + .row { margin-top: 12px; } .wsum .row > span:first-child { min-width: 0; overflow-wrap: anywhere; } .wsum .num { flex: none; }
 .newbest { display: inline-block; font-size: .75rem; font-weight: 800; background: #ffd84d; color: #141414; border: 2px solid #141414; border-radius: 999px; padding: 1px 8px; vertical-align: 2px; }
 #wsum .cta { width: 100%; margin-top: 12px; }
+
+/* 2.44 (review 72): Moves first. Each move's page starts with its buttons; the one-move timer reuses the workout's big button. */
+.mactions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.mactions > button { flex: 1 1 auto; width: auto; margin: 0; min-height: 48px; padding: 0 12px; }
+#mvSave[aria-pressed="true"] { border-color: var(--accent-line); color: var(--accent-text); }
+.mynums { text-align: center; margin: 10px 0; }
+.mstage { margin: 14px 0; text-align: center; }
+.mkinds { margin: 4px 0 12px; } .mkinds button, .mstage .pills button, #mver button { min-height: 44px; }
+.showall { width: 100%; margin-top: 8px; }
+#mvOwn .toggle { border-top: 0; }
+.hview.wview { max-width: 440px; } .hview.wview button { flex: 1 1 0; min-width: max-content; padding: 0 8px; } /* wraps at the largest text sizes */
+#cal .row > h2, #cal .row > b { font-size: min(1.15rem, 7vw); min-width: 0; }
+.mrun { display: flex; flex-direction: column; text-align: center; } .mrun h1 { text-align: center; }
+.mrunpic { display: flex; justify-content: center; gap: 10px; margin: 8px 0; }
+.mrunpic img { width: 42%; max-width: 190px; height: 120px; object-fit: contain; background: #fff; border-radius: 12px; }
+.mtap { flex: 1 0 auto; min-height: 190px; width: auto; } .mtap .reps { font-size: 5rem; }
+.mrun .care summary { cursor: pointer; } .mrun .wrow { margin: 6px 0 0; }
+.runfoot #mless { flex: none; min-width: 72px; }
+#mset:disabled, #mless:disabled { opacity: .5; }
+@media (max-width: 899px) { nav.tabs .tb, nav.tabs .center { font-size: min(.72rem, 3.6vw); } } /* tab names never touch on a small phone with large text */

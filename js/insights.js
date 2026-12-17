@@ -4,7 +4,10 @@ import * as db from './db.js';
 import { addDays, weekStart, daysBetween } from './time.js';
 import { activityGroups } from './activity.js';
 
-const LOGGED = ['session', 'activity', 'checkin', 'gut', 'rest', 'food', 'weigh']; // 2.40 (review 61): a weigh-in counts as logging something
+// A day with one move on its own counts as trained (2.44), unless the person marked it as a rest day: a stretch is fine on one.
+export const trainedOn = all => { const rest = new Set(all.filter(e => e.type === 'rest').map(e => e.day));
+  return new Set(all.filter(e => e.type === 'session' || e.type === 'activity' || (e.type === 'move' && !rest.has(e.day))).map(e => e.day)); };
+const LOGGED = ['session', 'activity', 'checkin', 'gut', 'rest', 'food', 'weigh', 'move']; // 2.40 (review 61): a weigh-in counts as logging something; 2.44: so does one move on its own
 export async function loggedEntries(p) {
   return (await db.byIndex('entries', 'profile', p.id)).filter(e => LOGGED.includes(e.type));
 }

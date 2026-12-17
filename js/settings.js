@@ -5,7 +5,7 @@ import { encryptJSON, decryptJSON } from './crypto.js';
 import { showLock, lockNow } from './lock.js';
 import { onboard, ACCENTS, ACCENT_NAMES } from './onboarding.js';
 import { cleanBackup } from './validate.js';
-import { planId, onHold } from './plan.js';
+import { planId, onHold, homeWord } from './plan.js';
 import { esc, ask, overlay, toast, guard, GLY } from './ui.js';
 import { VERSION } from './version.js';
 import { dayKey, activeSecs } from './time.js';
@@ -391,7 +391,7 @@ export async function settingsView() {
 
 // "You" (2.16, review 10): the fifth tab on a phone. Your name and streak, then History and the settings people open most.
 export async function youView(streakDays, pages = [['history', 'History']]) {
-  const SUBS = { history: 'Calendar, sessions and records', skills: 'Each skill from learning to competition-ready' };
+  const SUBS = { history: 'Calendar, sessions and records' };
   const p = profile(), age = backupAgeDays(p), mods = liveModules(p.kind), onN = mods.filter(([k]) => p.modules[k] !== false).length, link = await getLink(p.id);
   const row = (go, name, sub) => `<li><button class="itemrow" data-you="${go}"><span><b>${name}</b><br><span class="chain" data-raw="">${esc(sub)}</span></span><span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`;
   const goals = await goalsCard(p);
@@ -500,10 +500,10 @@ async function settingsFull() {
       ${p.kind === 'perf' ? `<label class="toggle"><span><b>Calorie target and waist size</b><br><span class="sub">Adds "Set a calorie target" and waist tracking to Nutrition. Off unless you turn it on.</span></span>
         <input type="checkbox" data-body ${p.settings.bodyGoals === true || p.settings.kcalTarget || p.settings.trackWaist ? 'checked' : ''}></label>` : ''}
       ${soon.length ? `<p class="lbl" style="margin-top:14px">Coming soon</p><p class="sub">${soon.map(m => esc(m[1])).join(' · ')}</p>` : ''}
-      <button class="cta2" id="editHome" style="width:100%;margin-top:12px">Arrange Home cards</button>
+      <button class="cta2" id="editHome" style="width:100%;margin-top:12px">Arrange ${homeWord(p)} cards</button>
     </section>
     ${p.kind === 'engine' ? `<section class="card"><p class="lbl">Starting point</p>
-      <p class="sub">What Home and the workouts are built around. Setup's coach picked one; switch any time.</p>
+      <p class="sub">What your workouts are built around. Setup's coach picked one; switch any time.</p>
       ${[['strength', 'Circuits', 'Timed circuits with a rest timer and a ghost to race.'], ['comeback', 'Comeback', 'Timed circuits from Easy, with a step up after two solid weeks.'], ['starter', 'Starter Workouts', 'One set of 8 to 12 reps of each move. No timer.'],
         ['move', 'Move More', 'A weekly minutes goal that builds toward 150, plus workouts.'], ['food', 'Food Only', 'Nutrition, check-ins and weight. No training screens.']]
         .map(([id, n, d]) => `<button class="card pick" data-plan="${id}" aria-pressed="${planId(p) === id}" style="text-align:left;padding:10px 14px;margin-top:8px"><b>${n}</b><br><span class="sub">${d}</span></button>`).join('')}

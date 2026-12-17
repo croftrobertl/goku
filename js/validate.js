@@ -80,7 +80,11 @@ function foodItem(it) {
 const DATA = {
   exercise: d => ({ name: str(d.name, 40), slot: str(d.slot, 12, 'push'), ...(/^[a-z]{1,12}$/.test(d.group || '') ? { group: d.group } : {}), module: d.module === 'soccer' ? 'soccer' : null,
     order: int(d.order, 0, 10000, 999), mode: d.mode === 'hold' ? 'hold' : 'reps', ...(/^[a-z0-9-]{1,40}$/.test(d.moveId || '') ? { moveId: d.moveId } : {}),
-    stages: stages(d.stages).map(({ label, load }) => ({ label, load })), ...([60, 90, 120].includes(d.rest) ? { rest: d.rest } : {}) }),
+    stages: stages(d.stages).map(({ label, load }) => ({ label, load })), ...([60, 90, 120].includes(d.rest) ? { rest: d.rest } : {}),
+    ...Object.fromEntries(['saved', 'circuit'].filter(k => typeof d[k] === 'boolean').map(k => [k, d[k]])) }), // 2.44: on the Saved list; used in circuits
+  // 2.44: one move on its own, from its page. n is reps, or seconds for a hold.
+  move: d => ({ moveId: /^[a-z0-9-]{1,40}$/.test(d.moveId || '') ? d.moveId : '', name: str(d.name, 40) || 'Move', mode: d.mode === 'hold' ? 'hold' : 'reps',
+    sets: Array.isArray(d.sets) ? d.sets.slice(0, 50).map(s => ({ n: int(s?.n, 0, 36000, 0), stage: str(s?.stage, 40), load: num(s?.load, 0, 1500) })) : [] }),
   session: d => ('kind' in d
     ? { kind: d.kind === 'vault' ? 'vault' : 'gym', minutes: int(d.minutes, 0, 1440, 0), effort: int(d.effort, 0, 10, 0) }
     : { gravity: [10, 20, 50, 100].includes(d.gravity) ? d.gravity : 50, startedAt: num(d.startedAt, 0, 1e14, 0), endedAt: num(d.endedAt, 0, 1e14, 0),
@@ -109,7 +113,7 @@ const DATA = {
   arc: d => ({ name: str(d.name, 40).trim() || 'Arc', boss: str(d.boss, 80).trim() || 'My goal', start: DAY.test(d.start || '') ? d.start : '1970-01-01', weeks: int(d.weeks, 1, 52, 4), done: DAY.test(d.done || '') ? d.done : null,
     link: d.link?.type === 'weight' ? { type: 'weight', target: num(d.link.target, 0.5, 200, 4) }
       : d.link && ['ex', 'skill', 'hold'].includes(d.link.type) && str(d.link.id, 64) ? { type: d.link.type, id: str(d.link.id, 64), ...(d.link.type === 'ex' ? { stage: str(d.link.stage, 40) } : {}), target: int(d.link.target, 1, 999, 1) } : null }), // 'hold' (seconds held) kept since 2.42, review 65
-  skill: d => ({ name: str(d.name, 40).trim() || 'Skill', event: ['vault', 'floor', 'beam', 'bars', 'flex', 'other'].includes(d.event) ? d.event : 'other',
+  skill: d => ({ ...(/^[a-z0-9-]{1,40}$/.test(d.moveId || '') ? { moveId: d.moveId } : {}), name: str(d.name, 40).trim() || 'Skill', event: ['vault', 'floor', 'beam', 'bars', 'flex', 'other'].includes(d.event) ? d.event : 'other',
     stage: int(d.stage, 0, 3, 0), log: Array.isArray(d.log) ? d.log.slice(-40).filter(l => DAY.test(l?.day || '')).map(l => ({ stage: int(l.stage, 0, 3, 0), day: l.day })) : [] }),
   sleep: d => ({ hours: num(d.hours, 0, 24, 0), source: 'health' }),
   checkin: d => ({ sleepH: num(d.sleepH, 0, 24, 8), sleepQ: int(d.sleepQ, 1, 5, 3), fatigue: int(d.fatigue, 1, 5, 3), stress: int(d.stress, 1, 5, 3),
