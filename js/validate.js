@@ -4,6 +4,7 @@ import { THEMES } from './themes.js';
 import { SKINS } from './skins.js';
 import { SPORTS, STYLES } from './state.js';
 import { GEAR } from './moves.js';
+import { joins } from './daymerge.js';
 const ID = /^[A-Za-z0-9:._-]{1,100}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // A real calendar day between 2000 and tomorrow (2.15): impossible or ancient dates would break the streak count.
@@ -65,10 +66,40 @@ const stages = v => (Array.isArray(v) ? v.slice(0, 8).map(s => ({ label: str(s?.
 
 const ids = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 40) : [];
 
+// Built-in move ids have hyphens, which the check above drops (2.45: a saved set came back short).
+const moveIds = (v, n) => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && MOVE_ID.test(x)))].slice(0, n) : [];
+const MOVE_ID = /^[a-z0-9-]{1,40}$/;
+// Stretching (2.45, reviews 78 and 79): their sets and swaps, what hurt, the monthly checks and the next-day answer.
+function cleanStretch(s) {
+  if (!s || typeof s !== 'object') return {};
+  const o = {}, hurt = moveIds(s.hurt, 60), old = moveIds(s.stretchSet, 20), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : [];
+  if (old.length) { o.stretchSet = old; o.stretchSecs = int(s.stretchSecs, 15, 60, 30); }
+  const sets = Array.isArray(s.mySets) ? s.mySets.slice(0, 12).map(x => ({ id: MOVE_ID.test(x?.id || '') ? x.id : '', name: str(x?.name, 30).trim() || 'My set', secs: int(x?.secs, 15, 60, 30), moves: moveIds(x?.moves, 20) })).filter((x, i, l) => x.id && x.moves.length && l.findIndex(y => y.id === x.id) === i) : [];
+  if (sets.length) o.mySets = sets;
+  const swaps = obj(s.setSwaps).slice(0, 60).filter(([k]) => MOVE_ID.test(k)).map(([k, v]) => [k, Object.fromEntries(obj(v).slice(0, 40).filter(([a, b]) => MOVE_ID.test(a) && typeof b === 'string' && MOVE_ID.test(b)))]).filter(([, v]) => Object.keys(v).length);
+  if (swaps.length) o.setSwaps = Object.fromEntries(swaps);
+  if (hurt.length) o.hurt = hurt;
+  for (const k of ['steady', 'setVoice', 'stretchCheck', 'routineSix']) if (s[k] === true) o[k] = true;
+  if (s.coolDown === false) o.coolDown = false;
+  if (DAY.test(s.coolSkip || '')) o.coolSkip = s.coolSkip;
+  if (int(s.stretchGoal, 0, 7)) o.stretchGoal = int(s.stretchGoal, 1, 7);
+  const checks = Array.isArray(s.stretchChecks) ? s.stretchChecks.filter(c => c && DAY.test(c.day || '') && ['reach', 'steady'].includes(c.k) && num(c.v, 0, 60) !== null).slice(-60).map(c => ({ day: c.day, k: c.k, v: num(c.v, 0, 60) })) : [];
+  if (checks.length) o.stretchChecks = checks;
+  if (DAY.test(s.joints?.day || '') && ['fine', 'sore', 'worse'].includes(s.joints.a)) o.joints = { day: s.joints.day, a: s.joints.a, ...(s.joints.less === true ? { less: true } : {}) };
+  return o;
+}
+
 // Food log items carry their own numbers; every field is checked and anything odd dropped.
 const NK = ['kcal', 'p', 'c', 'f', 'fib', 'sug', 'na', 'sat'];
 const per = v => Object.fromEntries(NK.map(k => [k, v && typeof v === 'object' ? num(v[k], 0, 100000) : null]));
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'];
+// The marks that let two phones join one day (2.45, daymerge.js): an item's id, what was deleted, and when each answer changed.
+const MARK = /^[a-z0-9-]{1,40}$/, stamp = v => num(v, 0, 1e14);
+const ownId = (raw, clean) => clean && MARK.test(raw?.id || '') ? { ...clean, id: raw.id, at: stamp(raw.at) || 0 } : clean;
+const pairs = (o, ok) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {}).slice(0, 60).filter(([k, v]) => /^\w{1,24}$/.test(k) && ok(v)));
+const withStamps = (raw, clean) => ({ ...clean, ...(Array.isArray(raw.seen) ? { seen: raw.seen.filter(x => typeof x === 'string' && MARK.test(x)).slice(-600) } : {}),
+  ...(raw.t ? { t: pairs(raw.t, v => stamp(v) !== null) } : {}), ...(stamp(raw.since) ? { since: stamp(raw.since) } : {}),
+  ...(raw.wd ? { wd: pairs(raw.wd, v => Array.isArray(v) && num(v[0], -1000, 1000) === v[0] && stamp(v[1]) === v[1]) } : {}) });
 function foodItem(it) {
   if (!it || typeof it !== 'object') return null;
   const base = { meal: MEALS.includes(it.meal) ? it.meal : 'snacks', name: str(it.name, 80).trim() || 'Food', brand: str(it.brand, 40), n: per(it.n) };
@@ -93,18 +124,18 @@ const DATA = {
       repTimes: nums(d.repTimes, 20000, 0, 1e6), ...(d.starter === true ? { starter: true } : {}), ...(['A', 'B'].includes(d.routine) ? { routine: d.routine } : {}) }),
   gut: d => ({ amWaist: num(d.amWaist, 10, 100), pmWaist: num(d.pmWaist, 10, 100), bloat: int(d.bloat, 0, 10), foods: strs(d.foods, 100, 40),
     fluidsOz: num(d.fluidsOz, 0, 1000, 0), supplements: strs(d.supplements, 50, 40), protein: nums(d.protein, 100, 0, 500),
-    ...(Array.isArray(d.supps) ? { supps: d.supps.slice(0, 50).filter(x => x && typeof x === 'object' && str(x.name, 40).trim()).map(x => ({ name: str(x.name, 40).trim(), dose: num(x.dose, 0, 100000),
+    ...(Array.isArray(d.supps) ? { supps: d.supps.slice(0, 50).filter(x => x && typeof x === 'object' && str(x.name, 40).trim()).map(x => ownId(x, { name: str(x.name, 40).trim(), dose: num(x.dose, 0, 100000),
       unit: ['mg', 'mcg', 'g', 'IU', 'mL'].includes(x.unit) ? x.unit : 'mg', form: ['capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'packet', 'drop', 'shot', 'serving'].includes(x.form) ? x.form : 'serving',
       qty: int(x.qty, 1, 20, 1) })) } : {}),
     ...Object.fromEntries(['heartburn', 'cramps', 'gas', 'nausea', 'lowEnergy'].filter(k => d[k] === true).map(k => [k, true])),
     // 2.14 daily check-in: 1 to 5 answers and last night's sleep, kept only when answered
     ...Object.fromEntries(['energy', 'soreness', 'stress', 'mood'].map(k => [k, int(d[k], 1, 5)]).filter(([, v]) => v !== null)),
     ...(num(d.sleepH, 0, 14) !== null ? { sleepH: num(d.sleepH, 0, 14) } : {}) }),
-  food: d => ({ items: Array.isArray(d.items) ? d.items.slice(0, 200).map(foodItem).filter(Boolean) : [], water: num(d.water, 0, 1000) }),
+  food: d => ({ items: Array.isArray(d.items) ? d.items.slice(0, 200).map(x => ownId(x, foodItem(x))).filter(Boolean) : [], water: num(d.water, 0, 1000) }),
   myfood: d => ({ name: str(d.name, 60).trim() || 'Food', brand: str(d.brand, 40), upc: String(d.upc || '').replace(/\D/g, '').slice(0, 14), unit: d.unit === 'ml' ? 'ml' : 'g',
     serving: str(d.serving, 48) || '1 serving', servingG: num(d.servingG, 0.1, 5000, 100), per: per(d.per) }),
   meal: d => ({ name: str(d.name, 40).trim() || 'Meal', items: Array.isArray(d.items) ? d.items.slice(0, 60).map(foodItem).filter(Boolean) : [] }),
-  activity: d => ({ kind: ['soccer', 'run', 'bike', 'swim', 'row', 'gym', 'lift', 'hike', 'basketball', 'volleyball', 'tennis', 'baseball', 'football', 'hockey', 'track', 'cheer', 'dance', 'martial', 'boxing', 'wrestling', 'climb', 'skate', 'badminton', 'tabletennis', 'racquetball', 'squash', 'golf', 'bowling', 'archery', 'fencing', 'rugby', 'cricket', 'handball', 'frisbee', 'waterpolo', 'paddle', 'surf', 'sup', 'diving', 'aqua', 'ski', 'snowboard', 'snowshoe', 'horse', 'skateboard', 'trampoline', 'jumprope', 'yoga', 'pilates', 'elliptical', 'hiit', 'sport', 'other'].includes(d.kind) ? d.kind : 'other',
+  activity: d => ({ kind: ['soccer', 'run', 'bike', 'swim', 'row', 'gym', 'lift', 'hike', 'basketball', 'volleyball', 'tennis', 'baseball', 'football', 'hockey', 'track', 'cheer', 'dance', 'martial', 'boxing', 'wrestling', 'climb', 'skate', 'badminton', 'tabletennis', 'racquetball', 'squash', 'golf', 'bowling', 'archery', 'fencing', 'rugby', 'cricket', 'handball', 'frisbee', 'waterpolo', 'paddle', 'surf', 'sup', 'diving', 'aqua', 'ski', 'snowboard', 'snowshoe', 'horse', 'skateboard', 'trampoline', 'jumprope', 'stretch', 'yoga', 'pilates', 'elliptical', 'hiit', 'sport', 'other'].includes(d.kind) ? d.kind : 'other',
     minutes: int(d.minutes, 1, 1440, 30), effort: int(d.effort, 0, 10, 5), ...(d.source === 'health' ? { source: 'health' } : {}),
     ...(str(d.name, 40).trim() ? { name: str(d.name, 40).trim() } : {}),
     ...(num(d.dist, 0.01, 100000) && ['mi', 'km', 'yd', 'm'].includes(d.distUnit) ? { dist: num(d.dist, 0.01, 100000), distUnit: d.distUnit } : {}) }),
@@ -130,6 +161,7 @@ function cleanKid(k) {
     : PID.test(k.prize.pick || '') ? { pick: k.prize.pick } : null) : null;
   return { balls: int(k.balls, 0, 7, 0), push: int(k.push, 0, 2, 0), plank: int(k.plank, 0, 1, 0), rounds: int(k.rounds, 1, 2, 1), prize,
     ...(DAY.test(k.today?.day || '') ? { today: { day: k.today.day, done: int(k.today.done, 0, 40, 0) } } : {}), // 2.40: today's stars
+    ...(DAY.test(k.stretch || '') ? { stretch: k.stretch } : {}), // 2.45: the day of the last Stretch Time
     days: Array.isArray(k.days) ? k.days.filter(d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-200) : [] };
 }
 
@@ -166,7 +198,7 @@ export function cleanBackup(prof, entries) {
     ? prof.settings.weekPlan.map(d => ({ gym: int(d?.gym, 0, 1440, 0), vault: int(d?.vault, 0, 1440, 0), at: int(d?.at, 0, 1439, null) })) : null;
   const clean = {
     id: prof.id, kind: prof.kind, name, ...(['rob', 'erica', 'alice', 'lennon', 'else'].includes(prof.who) ? { who: prof.who } : {}), accent: /^#[0-9a-f]{6}$/i.test(prof.accent || '') ? prof.accent : null,
-    units: prof.units === 'metric' || prof.units === 'imperial' ? prof.units : undefined, tz: tzOk(prof.tz) ? prof.tz : undefined,
+    units: prof.units === 'metric' || prof.units === 'imperial' ? prof.units : undefined, tz: tzOk(prof.tz) ? prof.tz : undefined, ...(tzOk(prof.tzNext?.tz) && num(prof.tzNext.at, 1, 1e14) ? { tzNext: { tz: prof.tzNext.tz, at: num(prof.tzNext.at, 1, 1e14) } } : {}), // 2.45: a zone change still waiting
     about: prof.about ? cleanAbout(prof.about) : undefined, coach: cleanCoach(prof.coach), custom: cleanCustom(prof.custom), kid: prof.who === 'lennon' ? cleanKid(prof.kid) : undefined,
     restLog: cleanRestLog(prof.restLog),
     prizes: ['lennon', 'alice'].includes(prof.who) ? cleanPrizes(prof.prizes) : undefined, encore: prof.who === 'alice' ? cleanEncore(prof.encore) : undefined,
@@ -178,15 +210,17 @@ export function cleanBackup(prof, entries) {
       homeOrder: ids(prof.settings?.homeOrder), homeHidden: ids(prof.settings?.homeHidden), meds: strs(prof.settings?.meds, 30, 60).map(m => m.trim()).filter(Boolean),
       stacks: Array.isArray(prof.settings?.stacks) ? prof.settings.stacks.slice(0, 10).filter(s => s && str(s.name, 30).trim() && Array.isArray(s.items)).map(s => ({ name: str(s.name, 30).trim(),
         items: s.items.slice(0, 20).filter(x => x && str(x.name, 40).trim()).map(x => ({ name: str(x.name, 40).trim(), dose: num(x.dose, 0, 100000), unit: ['mg', 'mcg', 'g', 'IU', 'mL'].includes(x.unit) ? x.unit : 'mg',
-          form: ['capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'packet', 'drop', 'serving'].includes(x.form) ? x.form : 'serving', qty: int(x.qty, 1, 20, 1) })) })).filter(s => s.items.length) : [],
+          form: ['capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'packet', 'drop', 'shot', 'serving'].includes(x.form) ? x.form : 'serving', qty: int(x.qty, 1, 20, 1) })) })).filter(s => s.items.length) : [],
       theme: THEMES[prof.settings?.theme] ? prof.settings.theme : 'capsule', skin: SKINS[prof.settings?.skin] ? prof.settings.skin : 'dbz', mode: ['auto', 'dark', 'light'].includes(prof.settings?.mode) ? prof.settings.mode : 'auto', ...(prof.kind === 'engine'
       ? { gravity: [10, 20, 50, 100].includes(prof.settings?.gravity) ? prof.settings.gravity : 50, shuffleSeed: int(prof.settings?.shuffleSeed, 0, 1e6, 0),
         proteinTarget: int(prof.settings?.proteinTarget, 1, 1000), proteinPer: prof.settings?.proteinPer === 'meal' ? 'meal' : 'day',
         pantry: Array.isArray(prof.settings?.pantry) ? prof.settings.pantry.slice(0, 40).map(x => ({ n: str(x?.n, 40).trim(), g: int(x?.g, 0, 300, 0) })).filter(x => x.n) : [],
-        dbStep: num(prof.settings?.dbStep, 1, 50, 5),
+        dbStep: num(prof.settings?.dbStep, 1, 50, 5) }
+      : { weekPlan: plan, sharing: false, bodyGoals: prof.settings?.bodyGoals === true, ...(num(prof.settings?.dbStep, 1, 50) ? { dbStep: num(prof.settings.dbStep, 1, 50) } : {}) }),
+      ...(prof.settings?.movesGear === true ? { movesGear: true } : {}),
+      ...cleanStretch(prof.settings),
         ...(num(prof.settings?.bar, 5, 100) ? { bar: num(prof.settings.bar, 5, 100) } : {}),
-        ...(Array.isArray(prof.settings?.plates) ? { plates: [...new Set(prof.settings.plates.map(x => num(x, 0.5, 120)).filter(Boolean))].slice(0, 12), platesUnit: prof.settings.platesUnit === 'kg' ? 'kg' : 'lb' } : {}) }
-      : { weekPlan: plan, sharing: false, bodyGoals: prof.settings?.bodyGoals === true }) },
+        ...(Array.isArray(prof.settings?.plates) ? { plates: [...new Set(prof.settings.plates.map(x => num(x, 0.5, 120)).filter(Boolean))].slice(0, 12), platesUnit: prof.settings.platesUnit === 'kg' ? 'kg' : 'lb' } : {}) },
     lockRemember: [0, 1, 7, 30, 90].includes(prof.lockRemember) ? prof.lockRemember : 7,
     // The starting point from setup (2.18)
     ...(prof.kind === 'engine' && ['strength', 'starter', 'move', 'food', 'comeback'].includes(prof.plan?.id) ? { plan: { id: prof.plan.id, ...(prof.plan.hold === true ? { hold: true } : {}), ...(int(prof.plan.sets, 1, 3) ? { sets: int(prof.plan.sets, 1, 3) } : {}),
@@ -198,7 +232,7 @@ export function cleanBackup(prof, entries) {
   for (const e of Array.isArray(entries) ? entries : []) {
     if (!e || !ID.test(e.id || '') || !DATA[e.type] || !realDay(e.day, e.type === 'arc' ? 730 : 2) || typeof e.data !== 'object' || !e.data) { skipped++; continue; }
     const ts = Number.isFinite(e.ts) ? e.ts : Date.parse(e.day + 'T12:00:00Z');
-    out.push({ id: e.id, profileId: clean.id, type: e.type, day: e.day, ts, updatedAt: Number.isFinite(e.updatedAt) ? e.updatedAt : ts, data: DATA[e.type](e.data) });
+    out.push({ id: e.id, profileId: clean.id, type: e.type, day: e.day, ts, updatedAt: Number.isFinite(e.updatedAt) ? e.updatedAt : ts, data: joins(e.type) ? withStamps(e.data, DATA[e.type](e.data)) : DATA[e.type](e.data) });
   }
   return { prof: clean, entries: out, skipped };
 }

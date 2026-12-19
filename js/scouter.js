@@ -5,7 +5,7 @@
 //   Recovery  up to 2,500: average readiness (gymnastics), or days you showed up (strength)
 //   Streak    up to 1,000 (2.20): 25 for each streak day past 7, so a perfect week on a long streak goes over 9,000
 import { w, W, art, skinOf } from './skins.js';
-import { streak } from './insights.js';
+import { streak, trainedOn } from './insights.js';
 import { restAllowance } from './homecards.js';
 import { addDays } from './time.js';
 import { dayProtein, proteinGoal } from './nutrition.js';
@@ -22,7 +22,7 @@ export function powerLevel(p, all, today) {
   const plan = p.settings.weekPlan;
   // Practice-log profiles count against at least 3 sessions (2.8.1), so one session can't jump the level by 4,000.
   const goalDays = p.kind === 'engine' ? +(p.about?.days || 3) : Math.max(3, plan?.filter(d => d.gym + d.vault).length || 4);
-  const trained = days(['session', 'activity']).size;
+  const trained = [...trainedOn(all)].filter(d => d >= from && d <= today).length;
   const training = Math.round(Math.min(1, trained / goalDays) * 4000);
   const goal = proteinGoal(p);
   const byDay = {};

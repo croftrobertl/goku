@@ -237,7 +237,7 @@ export function onboard({ cancellable = false } = {}) {
             ${no.length ? `<div class="card"><p class="lbl">Also available</p>${no.map(row).join('')}</div>` : ''}
             ${soonModules(d.kind).length ? `<p class="note">Coming soon: ${soonModules(d.kind).map(m => esc(m[1])).join(' · ')}.</p>` : ''}`; } });
       if (d.kind === 'perf') out.push({ key: 'week', html: () => `${label()}<h1>Your usual week</h1>
-        <p class="sub">Hours of training on each day. Skip it if you like; you can change it any time from the Week tab.</p>
+        <p class="sub">Hours of training on each day. Skip it if you like; you can change it any time under Workouts, Week.</p>
         <p class="num sub" style="margin-top:8px" id="wtot">${round(d.week.reduce((a, x) => a + x.gym + x.vault, 0) / 60, 1)} h a week</p>
         ${DOW.map((day, i) => `<div class="card" style="margin-top:8px;padding:10px 14px"><p class="lbl">${day}</p>
           <div class="row"><span>${esc(names()[0])}</span>${stepper('gym:' + i, h(d.week[i].gym), names()[0].toLowerCase() + ' on ' + day, ' h')}</div>

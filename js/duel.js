@@ -3,13 +3,13 @@
 import * as db from './db.js';
 import { S } from './state.js';
 import { esc } from './ui.js';
+import { trainedOn } from './insights.js';
 import { addDays, weekStart } from './time.js';
 import { avatarHTML } from './avatar.js';
 
-const TRAINING = ['session', 'activity'];
 async function trainingDays(p, from, to) {
   const list = await db.byIndexRange('entries', 'profileDay', [p.id, from], [p.id, to]);
-  return new Set(list.filter(e => TRAINING.includes(e.type)).map(e => e.day)).size;
+  return trainedOn(list).size; // one move on its own counts too (2.45)
 }
 
 export async function duelCard(p, today) {
@@ -24,5 +24,5 @@ export async function duelCard(p, today) {
   return `<section class="card duel"><p class="lbl">Duel · training days this week</p>
     <ul class="list">${rows.map(r => `<li><span class="row" style="gap:10px;justify-content:flex-start">${avatarHTML(r.o, 28)}<span>${r.o.id === p.id ? 'You' : esc(r.o.name)}</span></span>
       <b class="num">${r.now}${r.now === top && top > 0 && rows.filter(x => x.now === top).length === 1 ? ' <span class="sub">leading</span>' : ''}</b></li>`).join('')}</ul>
-    <p class="note">${lastWinners.length ? `Last week: ${lastWinners.join(' and ')} ${lastWinners.length > 1 ? 'tied' : 'won'} with ${lastTop}. ` : ''}A day counts when a session or other training is logged.</p></section>`;
+    <p class="note">${lastWinners.length ? `Last week: ${lastWinners.join(' and ')} ${lastWinners.length > 1 ? 'tied' : 'won'} with ${lastTop}. ` : ''}A day counts when you log a workout, a move or other training.</p></section>`;
 }

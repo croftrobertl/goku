@@ -2,6 +2,7 @@
 // The athlete moves a skill up when their coach says it's ready; Goku only keeps the record.
 import { entries, saveEntry, deleteEntry, today, profile } from './state.js';
 import { esc, ask, overlay, guard, toast } from './ui.js';
+import { popout, closePopout } from './compact.js';
 import { prettyDay } from './time.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
 
@@ -25,7 +26,7 @@ export const pips = stage => `<span class="pips" aria-hidden="true">${STAGES.map
 
 export function skillSummary(skills) {
   if (!skills.length) return `<section class="card"><p class="lbl">Skill tree</p><p class="sub">Track each skill from learning to competition-ready.</p>
-    <button class="cta2" data-moves="skills" style="margin-top:8px;width:100%">Add your first skill</button></section>`;
+    <button class="cta2" data-moves="skills" style="margin-top:8px;width:100%">Pick your first skill</button></section>`;
   const moves = skills.filter(s => s.data.event !== 'flex'), flex = skills.filter(s => s.data.event === 'flex');
   const counts = STAGES.map((_, i) => moves.filter(s => s.data.stage === i).length);
   return `<section class="card"><div class="row"><p class="lbl" style="margin:0">Skill tree</p><button class="cta2" data-moves="skills">Open</button></div>
@@ -66,18 +67,20 @@ export function editSkill(existing = null) {
     el.querySelector('#f').innerHTML = `<p class="lbl" style="margin-top:8px">Event</p>
       ${choices(EVENTS, { id: 'sk-ev', attr: 'data-ev', sel: [d.event], label: 'Event' })}
       <label class="f" style="margin-top:16px"><span>Skill name</span><input id="nm" maxlength="40" value="${esc(d.name)}" autocomplete="off" placeholder="Type or dictate"></label>
-      ${SUGGEST[d.event].length ? `<div class="pills" style="margin-top:8px">${SUGGEST[d.event].map(n => `<button data-sug="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
       <p class="lbl" style="margin-top:16px">Stage</p>
       ${choices(stagesFor(d.event).map((n, i) => [String(i), n]), { id: 'sk-st', attr: 'data-st', sel: [String(d.stage)], label: 'Stage' })}
       ${d.log?.length ? `<p class="lbl" style="margin-top:16px">History</p><ul class="list">${d.log.slice().reverse().map(l => `<li><span>${stagesFor(d.event)[l.stage]}</span><span class="sub">${prettyDay(l.day)}</span></li>`).join('')}</ul>` : ''}`;
   };
-  el.addEventListener('input', e => { if (e.target.id === 'nm') d.name = e.target.value; });
+  // Common names show under an empty box (2.45, review 80) and go once you type or pick.
+  const names = e => { if (e.target.id !== 'nm') return; if (e.target.value.trim() || !SUGGEST[d.event].length) return closePopout();
+    const box = e.target; popout(box, SUGGEST[d.event].map(n => [n, n]), null, n => { d.name = n; box.value = n; box.blur(); }, { label: 'Suggested names', typing: true }); };
+  el.addEventListener('input', e => { if (e.target.id === 'nm') { d.name = e.target.value; names(e); } });
+  el.addEventListener('focusin', names); el.addEventListener('click', names);
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
     if (b.dataset.open) { flipChoice(b.dataset.open); return keepFocus(el, draw); }
     if (b.dataset.ev) { d.event = b.dataset.ev; shutChoice('sk-ev'); return keepFocus(el, draw); }
-    if (b.dataset.sug) { d.name = b.dataset.sug; return draw(); }
     if (b.dataset.st) { d.stage = +b.dataset.st; shutChoice('sk-st'); return keepFocus(el, draw); }
     if (b.id === 'save') {
       d.name = d.name.trim().slice(0, 40);

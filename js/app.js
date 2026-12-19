@@ -1,4 +1,5 @@
 // Boot, routing, profile switching, the update bar.
+import { closePopout, popoutOpen } from './compact.js';
 import { w, W, setSkin, skinOf, art, hasArt, SKINS } from './skins.js';
 import { weighIn, weightOn } from './weight.js';
 import { S, loadProfiles, profile, today, KINDS, saveProfile, saveEntry, deleteEntry, kindLabel } from './state.js';
@@ -177,7 +178,7 @@ async function workNotes(p, scr) {
     const v = await scr.home(); if (!v.notes || S.current !== p.id) return;
     lastNotes[p.id] = { ...v.notes, day: today() };
     const a = document.activeElement; // never redraw under someone typing, or behind an open sheet
-    if (!goku.busy && !document.querySelector('.overlay') && !a?.matches?.('input, textarea, select')) render();
+    if (!goku.busy && !document.querySelector('.overlay, .mpop') && !a?.matches?.('input, textarea, select')) render();
   } catch (e) { console.error(e); lastNotes[p.id] ||= { day: today() }; } finally { working.delete(p.id); }
 }
 
@@ -403,6 +404,7 @@ function watchBack() {
   addEventListener('click', () => { if (leaving) { leaving = false; history.pushState({ goku: 'guard' }, ''); } }, true);
   addEventListener('popstate', async () => {
     if (leaving) return; // back on the bottom entry: the next Back leaves
+    if (popoutOpen()) { history.pushState({ goku: 'guard' }, ''); return closePopout(); }
     const top = [...document.querySelectorAll('.overlay')].pop();
     if (top && top.id !== 'runner') {
       // Setup's own Back goes one step back (2.8.2), so first-time setup doesn't close and lose its answers.

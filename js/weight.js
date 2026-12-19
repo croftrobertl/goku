@@ -5,7 +5,7 @@
 // today's trend = yesterday's trend + a tenth of (today's weight − yesterday's trend);
 // the first weigh-in starts the trend. A weigh-in after a gap of several days takes that many daily steps
 // toward it (2.38, review 60: one step per weigh-in left the line far behind people who weigh in every few days).
-import { esc, toast, overlay, sources } from './ui.js';
+import { esc, toast, overlay, sources, ask } from './ui.js';
 import { profile, saveProfile, saveEntry, deleteEntry, entries, today, on } from './state.js';
 import { weight, weightUnit, toLb } from './units.js';
 import { addDays, prettyDay, daysBetween, dayKey, zoneOf } from './time.js';
@@ -39,7 +39,7 @@ export function weightCard(p, all, t) {
   const X = d => P + (W - 2 * P) * daysBetween(from, d) / (7 * WEEKS - 1), Y = v => P + (H - 2 * P) * (hi - v) / (hi - lo);
   const dots = shown.map(x => `<circle cx="${X(x.day).toFixed(1)}" cy="${Y(x.lb).toFixed(1)}" r="3.5" class="wt-dot"/>`).join('');
   const line = shown.map((x, i) => `${i ? 'L' : 'M'}${X(x.day).toFixed(1)},${Y(x.trend).toFixed(1)}`).join(' ');
-  const now = shown.at(-1).trend, then = trendOn(pts, from), diff = now - then;
+  const now = shown.at(-1).trend, then = shown[0].trend, diff = now - then;
   const change = Math.abs(diff) < 0.1 ? 'steady' : `${diff < 0 ? 'down' : 'up'} ${weight(Math.abs(diff), p)} ${u}`;
   const span = Math.max(1, Math.round(daysBetween(shown[0].day, t) / 7));
   // Where the trend points 4 weeks out (2.38, review 60, from the "Weight Tracking Mobile UX" shot on Dribbble):
@@ -103,7 +103,7 @@ async function fixWeigh(p, id) {
   el.addEventListener('click', async ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
-    if (b.id === 'del') { await deleteEntry(e.id); await newest(); close(); toast('Weigh-in deleted'); return window.goku.render(); }
+    if (b.id === 'del') { if (!await ask('Delete this weigh-in?', 'It leaves your weight trend.', [{ label: 'Delete', value: true, danger: true }])) return; await deleteEntry(e.id); await newest(); close(); toast('Weigh-in deleted'); return window.goku.render(); }
     if (b.id !== 'ok') return;
     const lb = toLb(el.querySelector('#wv').value.replace(',', '.'), p);
     if (!(lb >= 30 && lb <= 800)) { el.querySelector('#wm').textContent = `That weight doesn't look right. Use ${weightUnit(p)}.`; return; }

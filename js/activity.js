@@ -5,6 +5,7 @@ import { esc, ask, overlay, guard, toast, dayPicker } from './ui.js';
 import { addDays, prettyDay } from './time.js';
 import { forgetHealthWorkout } from './health.js';
 import { metric } from './units.js';
+import { dropLine, popout } from './compact.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
 
 // [id, label, muscle groups it loads, other words people search for (2.13)]
@@ -34,7 +35,7 @@ export const ACTIVITIES = [
   ['ski', 'Skiing', ['legs', 'core'], 'ski downhill cross-country cross country'], ['snowboard', 'Snowboarding', ['legs', 'core'], 'snowboard'],
   ['snowshoe', 'Snowshoeing', ['legs']], ['horse', 'Horseback riding', ['legs', 'core'], 'equestrian riding'],
   ['skateboard', 'Skateboarding', ['legs', 'core'], 'skateboard'], ['trampoline', 'Trampoline', ['legs', 'core', 'power']],
-  ['jumprope', 'Jump rope', ['legs', 'power'], 'skipping rope jumping rope'], ['yoga', 'Yoga', ['core']], ['pilates', 'Pilates', ['core']],
+  ['jumprope', 'Jump rope', ['legs', 'power'], 'skipping rope jumping rope'], ['stretch', 'Stretching', [], 'stretch mobility flexibility'], ['yoga', 'Yoga', ['core']], ['pilates', 'Pilates', ['core']],
   ['elliptical', 'Elliptical', ['legs'], 'cross trainer'], ['hiit', 'HIIT', ['legs', 'core', 'power', 'push'], 'interval training circuit bootcamp high intensity'],
   ['sport', 'Other sport', ['legs', 'core']],
   ['other', 'Something else', []],
@@ -78,13 +79,14 @@ export function findSports(q, limit = 8) {
   return scored.sort((x, y) => y[0] - x[0]).slice(0, limit).map(x => x[1]);
 }
 
+const MINS = [30, 45, 60, 90, 120];
 export function logActivity(existing = null, onDone = () => window.goku.render()) {
   // A Custom profile starts on its own sport; everyone else on soccer, the original pack.
   const own = { run: 'run', soccer: 'soccer', team: 'sport', swim: 'swim', bike: 'bike', strength: 'lift', dance: 'dance', martial: 'martial', gymnastics: 'gym', yoga: 'yoga' };
   // A Gymnastics profile starts on Gymnastics (2.8.2).
   const first = profile().kind === 'perf' && !profile().custom ? 'gym' : profile().custom?.sports?.map(x => own[x]).find(Boolean);
   const d = existing ? structuredClone(existing.data) : { kind: first || 'soccer', minutes: 60, effort: 6 };
-  let day = existing?.day || today();
+  let day = existing?.day || today(), typedMins = !MINS.includes(d.minutes); // a box for any other time
   // Your sports, for the empty search: the current one, setup's, recently logged, then a few common ones.
   let yours = [d.kind, ...(profile().custom?.sports || []).map(x => own[x]).filter(Boolean)];
   const fill = () => [...new Set([...yours, 'run', 'lift', 'hike', 'other'])].slice(0, 6);
@@ -103,8 +105,8 @@ export function logActivity(existing = null, onDone = () => window.goku.render()
       <input id="asport" value="${esc(activityName(d.kind, d.kind === 'sport' ? d.name : ''))}" autocomplete="off" autocapitalize="off" aria-label="Sport. Type to search all ${ACTIVITIES.length}" placeholder="Search sports, e.g. tennis">
       <div class="pills sugg" id="asugg" style="margin-top:6px" hidden></div>
       <p class="lbl" style="margin-top:16px">Minutes</p>
-      <div class="seg">${[30, 45, 60, 90, 120].map(m => `<button data-min="${m}" aria-pressed="${d.minutes === m}">${m}</button>`).join('')}</div>
-      <input id="mins" type="number" inputmode="numeric" min="1" max="600" value="${d.minutes ? esc(d.minutes) : ''}" aria-label="Minutes" style="margin-top:8px">
+      ${dropLine('id="mdrop"', typedMins ? 'Another time' : `${d.minutes} minutes`, { label: 'Minutes' })}
+      ${typedMins ? `<input id="mins" type="number" inputmode="numeric" min="1" max="600" value="${d.minutes ? esc(d.minutes) : ''}" aria-label="Minutes" placeholder="Minutes" style="margin-top:8px">` : ''}
       ${DISTANCE.includes(d.kind) ? `<label class="f" style="margin-top:12px"><span>Distance (optional, ${distUnits(d.kind, profile())})</span><input id="adist" inputmode="decimal" value="${esc(distShown())}"></label>
         <p class="say" id="pace" aria-live="polite" style="text-align:center;margin-top:8px"${pace() ? '' : ' hidden'}>${pace()}</p>` : ''}
       <p class="lbl" style="margin-top:16px">Effort (1 easy, 10 all-out)</p>
@@ -128,7 +130,9 @@ export function logActivity(existing = null, onDone = () => window.goku.render()
     if (b.id === 'x') return close();
     if (b.dataset.dayshift) { const nd = addDays(day, +b.dataset.dayshift); if (nd <= today() && nd >= addDays(today(), -14)) day = nd; return draw(); }
     if (b.dataset.kind) { d.kind = b.dataset.kind; if (b.dataset.name) d.name = b.dataset.name; return draw(); }
-    if (b.dataset.min) { d.minutes = +b.dataset.min; return draw(); }
+    if (b.id === 'mdrop') return popout(b, [...MINS.map(m => [m, `${m} minutes`]), ['other', 'Another time…']], typedMins ? 'other' : d.minutes, v => {
+      typedMins = v === 'other'; if (!typedMins) d.minutes = +v;
+      draw(); const box = el.querySelector(typedMins ? '#mins' : '#mdrop'); box.focus({ preventScroll: true }); if (typedMins) box.select(); }, { label: 'Minutes' });
     if (b.dataset.open) { flipChoice(b.dataset.open); return keepFocus(el, draw); }
     if (b.dataset.eff) { d.effort = +b.dataset.eff; shutChoice('act-eff'); return keepFocus(el, draw); }
     if (b.id === 'save') {

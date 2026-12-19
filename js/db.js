@@ -122,7 +122,7 @@ export const deleteProfile = profileId => (wrote(), withDb(db => run(db, ['profi
   const os = tx.objectStore('entries');
   const cur = os.index('profile').openKeyCursor(IDBKeyRange.only(profileId));
   cur.onsuccess = () => { const c = cur.result; if (c) { os.delete(c.primaryKey); c.continue(); } };
-  for (const k of ['run:', 'moverun:', 'seeded:', 'sync:', 'gone:']) tx.objectStore('meta').delete(k + profileId);
+  for (const k of ['run:', 'moverun:', 'careread:', 'seeded:', 'sync:', 'gone:']) tx.objectStore('meta').delete(k + profileId);
 })).then(wrote));
 
 // Everything on this phone, every profile, log and setting (2.27, the family reset).
@@ -139,6 +139,12 @@ export async function requestPersist() {
     return true;
   } catch { return false; }
 }
+
+// Reads an entry and writes its new version in one transaction (2.45), so two quick saves can't cross. make(stored or undefined, when it was deleted).
+export const putEntry = (id, pid, make) => { wrote(); let made; return withDb(db => run(db, ['entries', 'meta'], 'readwrite', tx => {
+  const os = tx.objectStore('entries'), r = os.get(id), g = tx.objectStore('meta').get('gone:' + pid);
+  g.onsuccess = () => { made = make(r.result, r.result ? 0 : g.result?.value?.[id] || 0); os.put(made); };
+})).then(wrote).then(() => changed('entries', made)); };
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   Date.now().toString(36) + Math.random().toString(36).slice(2));

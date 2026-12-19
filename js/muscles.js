@@ -4,6 +4,8 @@
 // ART: start and finish drawings from Everkinetic (CC BY-SA 4.0) for moves that match one of theirs,
 // with a note when the drawing uses different equipment from Goku's version.
 import { esc } from './ui.js';
+import { POSES } from './poses.js';
+import { LIBRARY } from './library.js';
 
 export const REGIONS = { chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms and grip',
   abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Lats', upperback: 'Upper back', lowback: 'Lower back', glutes: 'Glutes',
@@ -88,6 +90,8 @@ const MAP = {
 const STRETCH = new Set(['cat-cow', 'child-pose', 'cobra', 'down-dog', 'hip-flexor', 'pigeon', 'ham-stretch', 'quad-stretch', 'calf-stretch', 'butterfly',
   'figure-four', 'open-book', 'doorway-stretch', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold']);
 
+for (const x of LIBRARY) { MAP[x.id] = [x.main, x.also]; if (x.stretch) STRETCH.add(x.id); } // stretches, yoga and Pilates (2.45)
+
 export const musclesOf = id => MAP[id] || null;
 export const stretches = id => STRETCH.has(id);
 
@@ -121,8 +125,9 @@ const GPT = new Set(['wall-pushup', 'knee-pushup', 'curl-up', 'bw-squat', 'knee-
   'ab-wheel', // drawings 76: an ab wheel instead of a barbell
   'crown-spot', 'child-pose', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'wall-l-shape', 'forearm-stand', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold', 'bridge-pose', 'wall-handstand']); // review 71 and the Dec. 16 picks
 const GPT_NOTE = { 'aw-side-leg-lift': 'Shown with the ankle weight.' };
-export const artOf = id => GPT.has(id) ? { start: `img/moves/gpt/${id}-start.png`, end: `img/moves/gpt/${id}-end.png`, note: GPT_NOTE[id] || '' } : ART[id] ? { start: `img/moves/${ART[id][0]}-relaxation.svg`, end: `img/moves/${ART[id][0]}-tension.svg`, note: ART[id][1] || '' } : null;
-export const ART_FILES = [...Object.values(ART).flatMap(([n]) => [`img/moves/${n}-relaxation.svg`, `img/moves/${n}-tension.svg`]), ...[...GPT].flatMap(n => [`img/moves/gpt/${n}-start.png`, `img/moves/gpt/${n}-end.png`])];
+// 2.45: the stretches, yoga poses and Pilates moves have one drawing each, the position to copy (list kept by tools/poses.mjs in js/poses.js).
+export const artOf = id => POSES.has(id) ? { start: '', end: `img/moves/pose/${id}.png`, note: '', one: true } : GPT.has(id) ? { start: `img/moves/gpt/${id}-start.png`, end: `img/moves/gpt/${id}-end.png`, note: GPT_NOTE[id] || '' } : ART[id] ? { start: `img/moves/${ART[id][0]}-relaxation.svg`, end: `img/moves/${ART[id][0]}-tension.svg`, note: ART[id][1] || '' } : null;
+export const ART_FILES = [...Object.values(ART).flatMap(([n]) => [`img/moves/${n}-relaxation.svg`, `img/moves/${n}-tension.svg`]), ...[...GPT].flatMap(n => [`img/moves/gpt/${n}-start.png`, `img/moves/gpt/${n}-end.png`]), ...[...POSES].map(n => `img/moves/pose/${n}.png`)];
 
 // The muscle map (2.5): the drawing is loaded once into a hidden <symbol>, and every map on screen
 // is a <use> of it. Each muscle's fill reads --m-<region>, so a map's colors are just CSS variables.
@@ -154,7 +159,7 @@ export async function muscleMap(id) {
 export function muscleLine(id) {
   const mm = musclesOf(id); if (!mm) return '';
   const names = l => l.map(r => REGIONS[r]).join(', ');
-  return `<p class="musline"><span class="key main"></span>${stretches(id) ? 'Stretches' : 'Works'}: <b>${esc(names(mm[0]))}</b>${mm[1].length ? ` <span class="key also"></span>Also: ${esc(names(mm[1]))}` : ''}</p>`;
+  return `<p class="musline"><span class="key main"></span>${stretches(id) ? 'Stretches' : 'Works'}: <b>${esc(names(mm[0]))}</b>${mm[1].length ? ` <span class="k2"><span class="key also"></span>Also: ${esc(names(mm[1]))}</span>` : ''}</p>`;
 }
 
 // ---------- Body map (2.5): recovery and this week's work, by muscle ----------
@@ -207,7 +212,7 @@ function regionBoxes() {
   host.remove();
   return boxes;
 }
-const hitLayer = () => { const bx = regionBoxes(); return bx.length ? `<svg class="bmhit" viewBox="${VIEW}" aria-hidden="true">${bx.map(b => `<rect data-region="${b.r}" x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}"/>`).join('')}</svg>` : ''; };
+export const hitLayer = () => { const bx = regionBoxes(); return bx.length ? `<svg class="bmhit" viewBox="${VIEW}" aria-hidden="true">${bx.map(b => `<rect data-region="${b.r}" x="${b.x.toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}"/>`).join('')}</svg>` : ''; };
 
 export function bindBodyMap(root, onRegion = null) {
   root.querySelector('.bodymap')?.addEventListener('click', e => {

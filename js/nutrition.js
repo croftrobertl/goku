@@ -14,6 +14,7 @@ import { startPortion, parseAmount, portionFor, tidyName, portionsOf, defaultPor
 import { foodsReady, findFoods, matchFoods, barcodeFood, commonFood } from './foodclient.js';
 import { scanBarcode } from './scan.js';
 import { choices, flipChoice, shutChoice, keepFocus, isOpen } from './coach.js';
+import { slider, dropWord, popout, closePopout } from './compact.js';
 import { suppCard, bindSupps, recentSupps, suppNamed } from './supplements.js';
 
 // The person's own foods (from a label) shaped like database foods (moved here from foods.js in 2.36).
@@ -47,15 +48,14 @@ function symptomList(g) {
 // (after Hooper and Mackinnon 1995; McLean et al. 2010). Gymnastics profiles answer these in their own check-in.
 const WELL = [['energy', 'Energy', 'Drained', 'Great'], ['soreness', 'Muscle soreness', 'None', 'Very sore'],
   ['stress', 'Stress', 'Calm', 'Very stressed'], ['mood', 'Mood', 'Low', 'Great']];
-const wellScale = (g, [k, label, lo, hi]) => `<div class="q"><p class="lbl">${label}</p>
-  <div class="seg five" role="group" aria-label="${label}">${[1, 2, 3, 4, 5].map(v => `<button data-well="${k}" data-v="${v}" aria-pressed="${g[k] === v}">${v}</button>`).join('')}</div>
-  <div class="row note ends" style="margin-top:4px"><span>${lo}</span><span>${hi}</span></div></div>`;
+const wellScale = (g, [k, label, lo, hi]) => `<div class="q"><p class="lbl">${label}</p>${slider('well:' + k, g[k] ?? null, { label, lo, hi, mid: g[k] == null ? '<span class="slno">Not answered</span>' : `<button type="button" class="link slno" data-unwell="${k}" aria-label="Clear ${esc(label.toLowerCase())}">Clear</button>` })}</div>`;
 
 let chainSort = 'best'; // how a restaurant's menu is sorted in food search; kept while the app is open
-let navDay = null, navFor = null, hist = null; // navFor: the profile the chosen day belongs to
+let navAuto = true; // nobody picked the day, so it follows today (2.45)
+let navDay = null, navFor = null, hist = null; // // navFor: the profile the chosen day belongs to
 export const forgetHistory = () => { hist = null; };
-export const resetNutritionDay = () => { navDay = null; hist = null; };
-export const openNutritionDay = day => { navDay = day; navFor = profile().id; window.goku.go('nutrition'); };
+export const resetNutritionDay = () => { navDay = null; hist = null; navAuto = true; };
+export const openNutritionDay = day => { navDay = day; navAuto = day === today(); navFor = profile().id; window.goku.go('nutrition'); };
 
 const foodId = (p, day) => p.id + ':food:' + day;
 // An empty day is removed rather than saved, so it never counts as a logged day.
@@ -116,7 +116,7 @@ async function movePantry(p) {
 export async function nutritionView() {
   const p = profile();
   const t = today();
-  if (!navDay || navDay > t || navFor !== p.id) { navDay = t; navFor = p.id; } // another profile's day never carries over
+  if (!navDay || navAuto || navDay > t || navFor !== p.id) { navDay = t; navFor = p.id; navAuto = true; } // another profile's day never carries over
   const day = navDay;
   await movePantry(p);
   const { food, gut } = await readDay(p, day);
@@ -217,8 +217,8 @@ export async function nutritionView() {
       });
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.overlay') || b.closest('.supps') || b.dataset.fl) return;
-        if (b.dataset.nday && b.closest('.dayrow')) { navDay = b.dataset.nday; return window.goku.render(); }
-        if (b.dataset.dayshift) { navDay = addDays(day, +b.dataset.dayshift); if (navDay < addDays(t, -60)) navDay = addDays(t, -60); return window.goku.render(); }
+        if (b.dataset.nday && b.closest('.dayrow')) { navDay = b.dataset.nday; navAuto = navDay === t; return window.goku.render(); }
+        if (b.dataset.dayshift) { navDay = addDays(day, +b.dataset.dayshift); if (navDay < addDays(t, -60)) navDay = addDays(t, -60); navAuto = navDay === t; return window.goku.render(); }
         if (b.id === 'addFood') return addFood(nowMeal(), day);
         if (b.id === 'addWater') return waterSheet(p, day, food, water);
         if (b.id === 'scanFood') return addFood(nowMeal(), day, { scan: true });
@@ -247,8 +247,10 @@ export async function nutritionView() {
         if (b.dataset.sym) { const k = b.dataset.sym;
           if (k === 'bloat') g.bloat = g.bloat >= 1 ? 0 : 1; else { g[k] = !g[k]; g.bloat ??= 0; } // a ticked list answers bloating too
           await saveGut(); return refocus(`[data-sym="${k}"]`); }
-        if (b.dataset.well) { const k = b.dataset.well, v = +b.dataset.v; if (g[k] === v) delete g[k]; else g[k] = v; await saveGut(); return window.goku.render(); }
+        if (b.dataset.unwell) { const k = b.dataset.unwell; delete g[k]; await saveGut(); return refocus(`[data-sl="well:${k}"]`); }
       }));
+      root.addEventListener('change', async e => { const k = e.target.dataset.sl?.split(':'); if (k?.[0] !== 'well') return;
+        g[k[1]] = +e.target.value; const keep = document.activeElement === e.target; await saveGut(); await window.goku.render(); if (keep) document.querySelector(`[data-sl="well:${k[1]}"]`)?.focus({ preventScroll: true }); });
     },
   };
 }
@@ -304,7 +306,7 @@ function glasses(waterOz, p) {
     <p class="sub" style="text-align:center">Each glass is ${volumeUnit(p) === 'ml' ? '250 ml' : '8 oz'}.</p>`;
 }
 
-export const nowMeal = () => { const tz = profile().tz; let h; try { h = +new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()); } catch { h = new Date().getHours(); } return h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks'; };
+export const nowMeal = () => { const tz = profile().tz; let h; try { h = +new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()); } catch { h = new Date().getHours(); } return h < (profile().dayEndsAt ?? 3) ? 'snacks' : h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks'; };
 const amountText = it => it.quick ? (it.name === 'Quick add' ? 'Numbers only' : 'Quick add') : it.qty === 1 ? it.pl : `${round(it.qty, 2)} × ${it.pl}`;
 
 // Pattern finder: the day's foods come from the food log and any older Gut log names.
@@ -365,9 +367,8 @@ function foodSheet(meal, day, { scan = false } = {}) {
   // Scan sits above search so people see it first (review 31).
   const p = profile();
   let tab = 'recent', q = '', all = false, mine = [], recent = [], meals = [], failed = false, prevDay = [], thisDay = [];
-  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">Add food</h1><button class="cta2" id="x" data-close>Close</button></div>
+  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${dropWord('id="fmeal"', mealName(meal), `Add food to ${mealName(meal)}. Change the meal`)}</h1><button class="cta2" id="x" data-close>Close</button></div>
     ${day !== today(p) ? `<p class="sub">Adding to ${esc(prettyDay(day))}</p>` : ''}
-    <div class="seg meals" role="group" aria-label="Meal">${MEALS.map(([k, n]) => `<button data-meal="${k}" aria-pressed="${k === meal}">${n}</button>`).join('')}</div>
     <button class="cta2 scanbtn" id="scan">${BARCODE}<span>Scan a barcode</span></button>
     <input id="fq" type="search" placeholder="Search foods, e.g. banana" autocomplete="off" enterkeyhint="search" aria-label="Search foods" style="margin-top:10px">
     <div class="pills sugg" id="fsugg" aria-label="Suggestions"></div>
@@ -517,7 +518,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
-    if (b.dataset.meal) { meal = b.dataset.meal; el.querySelectorAll('[data-meal]').forEach(x => x.setAttribute('aria-pressed', x.dataset.meal === meal)); return draw(); }
+    if (b.id === 'fmeal') return popout(b, MEALS, meal, v => { meal = v; b.querySelector('[data-raw]').textContent = mealName(meal); b.setAttribute('aria-label', `Add food to ${mealName(meal)}. Change the meal`); draw(); }, { label: 'Meal', width: 190 });
     if (b.dataset.same) {
       const prev = prevDay.filter(it => (it.meal || 'snacks') === meal && !it.quick).map(it => ({ ...structuredClone(it), meal }));
       await addItems(day, prev); toast(`${mealName(meal)} added: ${prev.length} food${prev.length === 1 ? '' : 's'}`); close(); return window.goku.render();
@@ -580,7 +581,6 @@ function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = nul
         <div style="width:170px"><label class="f" for="qty" style="margin:0"><span>Amount</span></label>
           <div class="amt"><button class="cta2" data-qd="-1" aria-label="Less">${ARROW_DOWN}</button><input id="qty" inputmode="decimal" value="${round(qty, 2)}" aria-label="Amount"><button class="cta2" data-qd="1" aria-label="More">${ARROW_UP}</button></div></div>
         <label class="f" style="flex:1;margin:0"><span>Serving</span><select id="por">${ps.map((x, i) => `<option value="${i}" ${i === pi ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label></div>
-      <div class="seg" style="margin-top:8px">${[0.5, 1, 1.5, 2].map(v => `<button data-q="${v}">${v === 0.5 ? '½' : v === 1.5 ? '1½' : v}</button>`).join('')}</div>
       ${move ? `<div class="seg meals" role="group" aria-label="Meal" style="margin-top:12px">${MEALS.map(([k, n]) => `<button data-mmeal="${k}" aria-pressed="${k === meal}">${n}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><span class="lbl" style="margin:0">Day</span><span id="mday">${dayPicker(move.day, today(), 'Day this food was eaten')}</span></div>` : ''}
       <div id="nt"></div>
@@ -597,12 +597,14 @@ function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = nul
       <ul class="list">${NUTRIENTS.slice(1).map(([k, label, u]) => `<li><span>${label}</span><span class="num">${fmt(n[k], u)}</span></li>`).join('')}</ul>
       ${f.unit === 'srv' ? '' : `<p class="sub" style="text-align:center">${round(amount() * ps[pi].g, 1)} ${f.unit === 'ml' ? 'ml' : 'g'} in all</p>`}`; // a chain with no published weight: servings only (2.8.2)
   };
-  el.addEventListener('input', e => { if (e.target.id === 'qty') draw(); });
+  el.addEventListener('input', e => { if (e.target.id === 'qty') { closePopout(); draw(); } });
+  // Tap the number for the quick amounts (2.45, review 80); typing your own puts them away.
+  const quick = e => { if (e.target.id === 'qty') popout(e.target, [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2'], [3, '3']], amount(), v => { $('#qty').value = v; $('#qty').blur(); draw(); }, { label: 'Quick amounts', width: 120, typing: true }); };
+  el.addEventListener('focusin', quick); el.addEventListener('click', quick);
   el.addEventListener('change', e => { if (e.target.id === 'por') { pi = +e.target.value; draw(); } });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
-    if (b.dataset.q) { $('#qty').value = b.dataset.q; return draw(); }
     if (b.dataset.mmeal) { meal = b.dataset.mmeal; el.querySelectorAll('[data-mmeal]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mmeal === meal)); return; }
     if (b.dataset.dayshift && move) { const nd = addDays(move.day, +b.dataset.dayshift); if (nd <= today() && nd >= addDays(today(), -60)) move.day = nd; $('#mday').innerHTML = dayPicker(move.day, today(), 'Day this food was eaten'); return; }
     if (b.dataset.qd) { const stepBy = ps[pi].g <= 1 ? 10 : ps[pi].g >= 100 && /^100 /.test(ps[pi].label) ? 0.25 : 0.5; $('#qty').value = round(Math.max(0, amount() + +b.dataset.qd * stepBy), 2); return draw(); }

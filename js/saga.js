@@ -3,6 +3,7 @@
 import { w, W, skinOf } from './skins.js';
 import { entries, saveEntry, deleteEntry, today, profile } from './state.js';
 import { stagesFor } from './skills.js';
+import { trainedOn } from './insights.js';
 import { esc, overlay, guard, toast, ask } from './ui.js';
 import { addDays, daysBetween, prettyDay, weekStart } from './time.js';
 import { moveFor } from './movepicker.js';
@@ -93,7 +94,7 @@ export function arcProgress(a, { sessions = [], skills = [], weighs = [] } = {})
 const doneFor = (goal, p, t, { sessions = [], all = [], exs = [] }) => {
   const last7 = addDays(weekStart(t), -7), inLast = d => d >= last7 && d < weekStart(t);
   let m = /^Train (\d) days every week$/.exec(goal);
-  if (m) { const n = new Set(all.filter(e => (e.type === 'session' || e.type === 'activity') && inLast(e.day)).map(e => e.day)).size;
+  if (m) { const n = [...trainedOn(all)].filter(inLast).length;
     return { have: n, need: +m[1], now: n ? `${n} of ${m[1]} days last week` : '' }; }
   m = /^Protein goal (\d) days a week$/.exec(goal);
   if (m) { const g = proteinGoal(p); if (!g) return null;

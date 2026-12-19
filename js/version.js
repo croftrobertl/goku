@@ -1,2 +1,2 @@
 // Bump this and CACHE_VERSION in sw.js together for every release.
-export const VERSION = '2.44.1';
+export const VERSION = '2.45.0';

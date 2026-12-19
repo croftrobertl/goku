@@ -26,8 +26,9 @@ export function trendCard(p, all, today) {
   const weeks = weeklyLoad(p, all, today);
   if (!weeks.some(w => w.value)) return '';
   const unit = p.kind === 'perf' ? 'load' : 'min';
-  const now = weeks[WEEKS - 1], past = weeks.slice(WEEKS - 5, WEEKS - 1);
-  const avg = Math.round(past.reduce((a, w) => a + w.value, 0) / past.length);
+  const now = weeks[WEEKS - 1], first = all.reduce((a, e) => ['session', 'activity'].includes(e.type) && e.day < a ? e.day : a, today);
+  const past = weeks.slice(WEEKS - 5, WEEKS - 1).filter(w => addDays(w.from, 6) >= first); // weeks before the first workout aren't empty weeks (2.45)
+  const avg = Math.round(past.reduce((a, w) => a + w.value, 0) / (past.length || 1));
   const max = Math.max(...weeks.map(w => w.value), 1);
   const W = 320, H = 120, gap = 8, bw = (W - gap * (WEEKS - 1)) / WEEKS;
   const bars = weeks.map((w, i) => {

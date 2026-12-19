@@ -8,6 +8,7 @@
 // until the person taps "My doctor cleared me".
 // Sources. Activity amounts: CDC. Starter format: CDC, "What Counts as Physical Activity for Adults" (Dec 6, 2023).
 // Doctor advice: NHLBI, "Physical Activity and Your Heart: Risks" (Mar 24, 2022); CDC, "Adding Physical Activity as an Adult" (Dec 4, 2025).
+import { setsToday } from './steady.js';
 import { sources, esc } from './ui.js';
 import { addDays } from './time.js';
 
@@ -61,7 +62,7 @@ export function starterReady(p, sessions, moves) {
 export function starterCard(p, circuit, sessions, weekCount) {
   const sets = starterSets(p), ready = starterReady(p, sessions, circuit.length);
   return `<section class="card chamber"><p class="lbl">Today's workout</p><h1>Starter workout</h1>
-    <p class="sub">${sets} set${sets === 1 ? '' : 's'} of 8 to 12 reps · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · no timer</p>
+    <p class="sub">${setsToday(p, sets)} set${setsToday(p, sets) === 1 ? '' : 's'} of 8 to 12 reps · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · no timer</p>
     <p class="sub" style="text-align:center">${circuit.map(e => esc(e.data.name + (e.data.stages.length > 1 && e.data.stages.at(-1).label ? ` (${e.data.stages.at(-1).label})` : ''))).join(' · ')}</p>
     <p class="sub" style="text-align:center">This week: <b class="num">${weekCount}</b> of 2 workouts${weekCount >= 2 ? ' · goal met' : ''}</p>
     ${circuit.length ? '<button class="cta" id="startStarter" style="margin-top:12px">Start workout</button>' : ''}

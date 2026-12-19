@@ -8,7 +8,7 @@
 import { profile, saveProfile, today } from './state.js';
 import { art } from './skins.js';
 import { artOf } from './muscles.js';
-import { overlay, esc, beep, unlockAudio, ask, keepAwake } from './ui.js';
+import { overlay, esc, beep, unlockAudio, ask, keepAwake, speak } from './ui.js';
 import { showLock } from './lock.js';
 import { choices, flipChoice, shutChoice, keepFocus } from './coach.js';
 import { prizesOf, prizeName, editPrizes } from './rewards.js';
@@ -70,8 +70,7 @@ export const roundMinutes = p => 2 * steps({ ...p, kid: { ...p.kid, rounds: 1 } 
 
 // The tablet's own voice (no internet). It follows the app's sound setting.
 function say(p, text) {
-  try { if (p.settings?.sound === false || !('speechSynthesis' in window)) return;
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.speak(u); } catch { /* no voice on this device */ }
+  if (p.settings?.sound !== false) speak(text);
 }
 
 const ball = (n, lit, px) => `<img src="${art(`balls/${lit ? 'lit' : 'dim'}-${n}.png`)}" alt="" width="${px}" height="${px}">`;
@@ -84,13 +83,56 @@ export function kidHome(p) {
   const k = p.kid;
   return { html: `<div class="kid">${k.balls >= 7 ? wishHTML(p)
     : `<img class="kpose big kcards-on" src="${art('pose/letstrain.png')}" alt="" width="240" height="240">${moveCards(p)}
-    ${ballLine(p)}<button class="cta kgo" id="kidGo">${starsToday(p) ? 'Keep Going!' : "Let's train!"}</button>${row7(k.balls)}`}
+    ${ballLine(p)}<button class="cta kgo" id="kidGo">${starsToday(p) ? 'Keep Going!' : "Let's train!"}</button>${row7(k.balls)}${stretchTime(p)}`}
     <p class="kgrown"><button class="link" id="kidGrown">Grown-ups</button></p></div>`,
   bind: root => {
     root.querySelector('#kidGo')?.addEventListener('click', () => kidRun(p));
+    root.querySelector('#kidStretch')?.addEventListener('click', () => kidStretch(p));
     root.querySelector('#kidAgain')?.addEventListener('click', () => collectAgain(p));
     root.querySelector('#kidGrown').addEventListener('click', () => grownUps(p));
   } };
+}
+
+// Stretch Time (2.45, review 78): five easy stretches after the moves. They are extra, so no star or Dragon Ball waits for them.
+const STRETCH = [['mountain-pose', 'Tall Mountain', 15, 'Stand tall like a mountain. Reach the top of your head up to the sky.'],
+  ['knees-to-chest', 'Egg Hug', 15, 'Lie on your back. Hug your knees and make a round egg.'],
+  ['lying-knee-rocks', 'Windshield Wipers', 20, 'Lie on your back with your knees bent. Rock your knees slowly from side to side.'],
+  ['sphinx-pose', 'Sphinx', 15, 'Lie on your belly and lean on your arms. Lift your chest a little and look forward.'],
+  ['final-rest', 'Sleeping Cat', 30, 'Lie on your back and close your eyes. Breathe slowly, like a sleeping cat.']];
+const stretchTime = p => `<section class="card kstretch"><p class="lbl">Stretch Time</p><p class="sub">${p.kid.stretch === today(p) ? 'You did your stretches today. Great job!' : 'You can do five easy stretches after your moves.'}</p>
+  <div class="kcards" role="list" aria-label="Stretches">${STRETCH.map(([id, n]) => `<div class="kcard" role="listitem">${artOf(id) ? `<img src="${artOf(id).end}" alt="" loading="lazy">` : ''}<b>${esc(n)}</b></div>`).join('')}</div>
+  <button class="cta2" id="kidStretch" style="width:100%">${p.kid.stretch === today(p) ? 'Stretch again' : 'Start stretching'}</button></section>`;
+async function kidStretch(p) {
+  await unlockAudio(); if (document.getElementById('kidrun')) return; // a double tap keepAwake(true);
+  let i = 0, left = 0, timer = null, over = false;
+  const { el, close } = overlay('', { label: 'Stretch Time', id: 'kidrun' }); el.classList.add('kidrun');
+  const inner = el.querySelector('.inner'), stop = () => { clearInterval(timer); timer = null; try { speechSynthesis.cancel(); } catch { /* none */ } };
+  const done = () => { stop(); keepAwake(false); close(); window.goku.render(); };
+  el.addEventListener('shut', () => { stop(); keepAwake(false); });
+  const line = () => `${STRETCH[i][1]}. ${STRETCH[i][3]}`;
+  function draw() {
+    const [id, title, n, tip] = STRETCH[i], a = artOf(id);
+    inner.innerHTML = over ? `<div class="kid"><img class="kpose" src="${art('pose/cheer.png')}" alt="" width="190" height="190"><h1>You did all five stretches!</h1><p class="sub">Your body feels loose and calm now.</p><button class="cta kgo" id="kYay">Yay!</button></div>`
+      : `<div class="kid"><p class="kwhere">Stretch ${i + 1} of ${STRETCH.length}</p><h1>${esc(title)}</h1>${a ? `<div class="kfig"><img src="${a.end}" alt=""></div>` : ''}<p class="ktip">${esc(tip)}</p>
+      <button class="kring" id="kTap" aria-label="${timer ? `${left} seconds left` : 'Start the stretch'}">${timer ? left : '▶'}</button>
+      <p class="sub">${timer ? 'Keep breathing until the circle reaches 0.' : `Get into position, then tap the circle. Stretch for ${n} seconds.`}</p>
+      <p><button class="link" id="kSay">🔊 Hear it again</button></p>${SAFE}<p><button class="link" id="kStop" data-close>Stop for today</button></p></div>`;
+    inner.querySelector('#kTap')?.addEventListener('click', go);
+    inner.querySelector('#kSay')?.addEventListener('click', () => say(p, line()));
+    inner.querySelector('#kStop')?.addEventListener('click', done); inner.querySelector('#kYay')?.addEventListener('click', done);
+    inner.querySelector('#kTap, #kYay')?.focus({ preventScroll: true });
+  }
+  function go() {
+    if (timer) return; left = STRETCH[i][2];
+    timer = setInterval(() => { left--; if (left <= 0) return next(); const r = inner.querySelector('#kTap'); if (r) { r.textContent = left; r.setAttribute('aria-label', `${left} seconds left`); } }, 1000);
+    draw();
+  }
+  function next() {
+    stop(); beep(1046, 140, 2);
+    if (i + 1 < STRETCH.length) { i++; draw(); return say(p, line()); }
+    over = true; p.kid = { ...p.kid, stretch: today(p) }; saveProfile(p); draw(); say(p, 'You did all five stretches. Great job!');
+  }
+  draw(); say(p, line());
 }
 
 // Today's moves as big picture cards (2.36, review 55, from the kids' design app on Dribbble). After today's workout they
@@ -131,7 +173,7 @@ async function collectAgain(p) {
 
 // The workout: one move per screen, a tap for each rep, a big star after each move, a Dragon Ball at the end.
 async function kidRun(p) {
-  await unlockAudio();
+  await unlockAudio(); if (document.getElementById('kidrun')) return; // a double tap
   const list = steps(p);
   let got = starsToday(p), i = Math.min(got, list.length - 1), count = 0, phase = got >= list.length ? 'star' : 'move', timer = null, left = 0;
   keepAwake(true); // the screen stays on through the vest walk and the holds (2.40, review 61)

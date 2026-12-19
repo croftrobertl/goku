@@ -1,11 +1,13 @@
 import { vocabulary, exactFirst, complete } from './fuzzy.js';
+import { LIBRARY, OLD, AREAS } from './library.js';
 // The exercise catalog (1.8): original drawings (js/figure.js) and original instructions
 // written for someone new to training. Each entry:
 // [id, name, group, equipment, level 1–3, muscles, start pose, finish pose, steps, tip, drop chain, mode]
 // Poses are [body, arms, props]. Groups: push, pull, legs, core, power, cardio, mobility.
 
 export const GROUPS = [['push', 'Push (chest, shoulders, triceps)'], ['pull', 'Pull (back, biceps)'], ['legs', 'Legs and glutes'],
-  ['core', 'Core'], ['power', 'Jumps and power'], ['cardio', 'Cardio'], ['mobility', 'Mobility and stretching']];
+  ['core', 'Core'], ['power', 'Jumps and power'], ['cardio', 'Cardio'], ['mobility', 'Mobility and stretching'],
+  ['yoga', 'Yoga'], ['pilates', 'Pilates']];
 export const EQUIP = [['bw', 'No equipment'], ['db', 'Dumbbells'], ['kb', 'Kettlebell'], ['band', 'Resistance band'], ['bb', 'Barbell'],
   ['bench', 'Bench, chair or step'], ['bar', 'Pull-up bar'], ['trx', 'Suspension trainer (TRX)'], ['ball', 'Medicine ball'], ['wall', 'Wall'],
   ['machine', 'Weight machines'], ['cable', 'Cable machine'], ['cardio', 'Cardio machines'], ['sled', 'Sled or battle ropes'], ['rope', 'Jump rope'], ['wheel', 'Ab wheel'],
@@ -175,10 +177,10 @@ export const MOVES = [
     ['Stand in a long stride, one foot forward and one back on its toes.', 'Lower your back knee toward the floor.', 'Push up through your front foot. Finish one side, then switch.'],
     'Keep your front heel down.', ['rear foot raised', 'split squat', 'hand-assisted']),
   M('reverse-lunge', 'Reverse lunge', 'legs', 'bw', 1, 'Quads, glutes', ['stand', 'hips'], ['lunge', 'hips'],
-    ['Stand tall with your feet hip-width apart.', 'Step one foot back and lower your back knee toward the floor.', 'Push through the front foot to step back to standing.'],
+    ['Stand tall with your feet hip-width apart.', 'Step one foot back and lower your back knee toward the floor.', 'Push through the front foot to step back to standing.', 'Do all your reps, then switch sides.'],
     'Stepping back is easier on the knees than stepping forward.', ['heavy dumbbells', 'light dumbbells', 'bodyweight']),
   M('forward-lunge', 'Forward lunge', 'legs', 'bw', 2, 'Quads, glutes', ['stand', 'hips'], ['lunge', 'hips'],
-    ['Stand tall.', 'Take a big step forward and lower your back knee toward the floor.', 'Push off the front foot to come back.'],
+    ['Stand tall.', 'Take a big step forward and lower your back knee toward the floor.', 'Push off the front foot to come back.', 'Do all your reps, then switch sides.'],
     'Take a long enough step that your front knee stays over your foot.', ['dumbbells', 'bodyweight']),
   M('walking-lunge', 'Walking lunge', 'legs', 'db', 2, 'Quads, glutes, balance', ['lunge', 'down', ['db']], ['split', 'down', ['db']],
     ['Hold dumbbells at your sides.', 'Lunge forward, then bring the back foot through into the next lunge.', 'Keep walking for the reps you chose.'],
@@ -190,7 +192,7 @@ export const MOVES = [
     ['Stand in front of a sturdy step or box and put one whole foot on it.', 'Push through that foot to stand up on the box.', 'Step down slowly with the other foot. Finish one side, then switch.'],
     'If you need to push off with your back foot, use a lower step.', ['dumbbells', 'bodyweight', 'low step']),
   M('bulgarian', 'Bulgarian split squat', 'legs', 'bench', 3, 'Quads, glutes', ['bulgarian', 'hips'], ['bulgarian', 'hips'],
-    ['Stand a long step in front of a bench and rest the top of your back foot on it.', 'Lower your back knee toward the floor.', 'Push up through your front foot.'],
+    ['Stand a long step in front of a bench and rest the top of your back foot on it.', 'Lower your back knee toward the floor.', 'Push up through your front foot.', 'Do all your reps, then switch sides.'],
     'Hold a wall for balance at first.', ['dumbbells', 'bodyweight', 'hand-assisted']),
   M('glute-bridge', 'Glute bridge', 'legs', 'bw', 1, 'Glutes, hamstrings', ['supineKnees', 'toFeet', ['mat']], ['bridge', 'toFeet', ['mat']],
     ['Lie on your back with your knees bent and feet flat.', 'Squeeze your glutes and lift your hips until your body is straight from knees to shoulders.', 'Lower slowly.'],
@@ -280,7 +282,7 @@ export const MOVES = [
     'Stand farther from the anchor for more challenge.', ['heavy band', 'light band']),
   M('farmer-carry', 'Farmer carry', 'core', 'db', 1, 'Grip, core, traps', ['carry', 'carry', ['db']], ['carry', 'carry', ['db']],
     ['With a flat back, pick up dumbbells heavy enough to challenge your grip, one in each hand.', 'Stand tall and walk with short, steady steps.', 'Set them down carefully when done.'],
-    'Shoulders back; don\'t lean to one side.', ['heavy', 'medium']),
+    'Shoulders back; don\'t lean to one side.', ['heavy', 'medium'], 'hold'),
   M('bear-hold', 'Bear crawl hold', 'core', 'bw', 1, 'Core, shoulders, quads', ['allFours', 'floor', ['mat']], ['bear', 'floor', ['mat']],
     ['Start on your hands and knees.', 'Lift your knees an inch off the floor.', 'Hold with a flat back.'],
     'Breathe; don\'t hold your breath.', ['45 seconds', '20 seconds'], 'hold'),
@@ -556,7 +558,7 @@ export const MOVES = [
     ['Hinge with a kettlebell between your feet and hike it back between your legs.', 'Snap your hips forward and keep the bell close as you pull it up.', 'Let it roll softly onto the back of your forearm at your shoulder. Finish one side, then switch.'],
     'Keep the bell close so it doesn\'t flip and bang your wrist.', ['heavy', 'light']),
   M('kb-snatch', 'Kettlebell snatch', 'power', 'kb', 3, 'Glutes, shoulders, full body', ['hinge', 'swingBack', ['kb']], ['stand', 'pressTop', ['kb']],
-    ['Hike a kettlebell back between your legs with one hand.', 'Snap your hips forward and let the bell float up close to your body.', 'Punch your hand up so the bell lands softly overhead, then bring it back down the same way.'],
+    ['Hike a kettlebell back between your legs with one hand.', 'Snap your hips forward and let the bell float up close to your body.', 'Punch your hand up so the bell lands softly overhead, then bring it back down the same way.', 'Do all your reps, then switch sides.'],
     'Learn the swing and the clean first.', ['heavy', 'light']),
   M('db-thruster', 'Dumbbell thruster', 'power', 'db', 2, 'Legs, shoulders, full body', ['squat', 'rack', ['db']], ['stand', 'pressTop', ['db']],
     ['Hold dumbbells at your shoulders and squat down.', 'Drive up out of the squat and use that push to press the weights overhead in one move.', 'Lower the weights to your shoulders as you squat into the next rep.'],
@@ -643,7 +645,7 @@ export const MOVES = [
     ['Put the vest on snug. Stand with your feet shoulder-width apart, toes turned out a little.', 'Push your hips back and bend your knees until your thighs are about level with the floor.', 'Stand back up.'],
     'Add the vest once plain squats feel easy, and only go as low as good form allows.', ['vest', 'no vest', 'chair squat']),
   M('vest-reverse-lunge', 'Weighted vest reverse lunge', 'legs', 'vest', 2, 'Quads, glutes', ['stand', 'hips'], ['lunge', 'hips'],
-    ['Put the vest on snug and stand tall, feet hip-width apart.', 'Step one foot back and lower your back knee toward the floor.', 'Push through the front foot to step back to standing.'],
+    ['Put the vest on snug and stand tall, feet hip-width apart.', 'Step one foot back and lower your back knee toward the floor.', 'Push through the front foot to step back to standing.', 'Do all your reps, then switch sides.'],
     'Add the vest once you can do a full set comfortably without it.', ['vest', 'no vest', 'holding a chair']),
   M('vest-plank', 'Weighted vest plank', 'core', 'vest', 2, 'Abs, core, shoulders', ['plankLow', 'forearm', ['mat']], ['plankLow', 'forearm', ['mat']],
     ['Put the vest on snug and rest on your forearms and toes, elbows under your shoulders.', 'Tighten your belly and glutes so your back stays straight.', 'Hold for 10 to 30 seconds.'],
@@ -730,6 +732,7 @@ const UPSIDE = "Skip this if you have high blood pressure or eye problems like g
 export const CARE = {
   'tripod-tuck': HEAD, 'tripod-headstand': HEAD, 'headstand-straddle': 'Only try this after you can hold a steady headstand. ' + HEAD,
   'wall-handstand': UPSIDE, 'wall-l-shape': UPSIDE,
+  'handstand-pushup': UPSIDE,
   crow: 'Skip this if you have wrist pain, carpal tunnel, vertigo or eye problems.',
   dolphin: 'Skip this if you have a shoulder injury, glaucoma or high blood pressure.',
   'forearm-stand': 'Skip this if you have a shoulder injury, glaucoma or high blood pressure, or if you are pregnant. Swinging up too hard can tip you into a back bend.',
@@ -739,13 +742,31 @@ export const CARE = {
   'pike-fold': 'Skip this, or bend your knees, if you have a low back or neck injury, high blood pressure, glaucoma or a hernia, or if you are pregnant.',
 };
 
+// The stretches, yoga and Pilates library (2.45) joins the same list, so search, Save, Start and History work for it too.
+MOVES.push(...LIBRARY.map(m => ({ ...m, lib: true })));
+for (const m of LIBRARY) if (m.care) CARE[m.id] = m.care;
+for (const m of MOVES) { const o = OLD[m.id]; if (o && !m.lib) { m.dose = o[0]; if (o[1]) CARE[m.id] ||= o[1]; m.src = o[2]; } }
+// The short part of a safety note says who should skip it; the rest folds behind More (review 78).
+export function careParts(id) {
+  const all = (CARE[id] || '').split(/(?<=[.!?])\s+/).filter(Boolean), at = rx => all.findIndex(s => rx.test(s)), i = Math.max(0, at(/\bskip\b/i) >= 0 ? at(/\bskip\b/i) : at(/\b(ask|check with)\b/i));
+  return [all[i] || '', all.filter((_, n) => n !== i).join(' ')];
+}
+// Where the older stretches belong among the areas, and which of them have two sides.
+const OLD_AREA = { 'child-pose': 2, 'cat-cow': 2, cobra: 2, 'open-book': 2, 'doorway-stretch': 1, 'arm-circles': 6, 'leg-swings': 6, 'kb-halo': 0, 'single-leg-balance': 5, 'calf-stretch': 5,
+  'hip-flexor': 3, pigeon: 3, 'figure-four': 3, 'bridge-pose': 3, butterfly: 4 };
+export const areaOf = m => m.area || (m.group === 'mobility' ? AREAS.mobility[OLD_AREA[m.id] ?? 4] : null);
+const OLD_SIDED = ['hip-flexor', 'pigeon', 'quad-stretch', 'calf-stretch', 'figure-four', 'open-book', 'leg-swings', 'single-leg-balance', 'front-splits', 'clamshell', 'aw-side-leg-lift'];
+export const sidedOf = m => m.sided ?? OLD_SIDED.includes(m.id);
+
 // The Moves screen's filters (2.44, review 72). Skills are listed from first step to hardest.
 export const SKILL_IDS = ['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'forearm-stand', 'wall-l-shape', 'wall-handstand', 'l-sit', 'handstand-pushup', 'muscle-up'];
-export const kindOf = m => SKILL_IDS.includes(m.id) ? 'skills' : m.group === 'mobility' ? 'stretches' : m.group === 'cardio' ? 'cardio' : 'strength';
+export const kindOf = m => SKILL_IDS.includes(m.id) ? 'skills' : m.group === 'mobility' ? 'stretches' : m.group === 'yoga' || m.group === 'pilates' ? m.group : m.group === 'cardio' ? 'cardio' : 'strength';
+// Moves that lead to one another, easiest first: shown as Comes before and Comes after (2.45).
+export const PATHS = [['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle'], ['dolphin', 'forearm-stand'], ['wall-l-shape', 'wall-handstand', 'handstand-pushup'], ['pullup', 'muscle-up']];
 // "Where am I?" on a move's page: skills climb Learning to Competition-ready, held stretches climb Working on it to
 // Held with control. Rest poses and balance have nothing to climb.
 const REST = ['child-pose', 'legs-up-wall', 'single-leg-balance'];
-export const stageEvent = m => kindOf(m) === 'skills' ? 'floor' : kindOf(m) === 'stretches' && m.mode === 'hold' && !REST.includes(m.id) ? 'flex' : null;
+export const stageEvent = m => kindOf(m) === 'skills' ? 'floor' : kindOf(m) === 'stretches' && m.mode === 'hold' && !m.lib && !REST.includes(m.id) ? 'flex' : null;
 
 export const moveById = id => MOVES.find(m => m.id === id) || null;
 
@@ -755,6 +776,7 @@ const norm = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[-–]
 // Words for each kind of equipment, and other names people search for (2.8). Searched, never shown.
 const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest', dome: 'half ball balance bosu dome' };
 const AKA = {
+  butterfly: 'bound angle cobbler',
   'tricep-pushdown': 'pushdown pressdown', 'ez-skull-crusher': 'skullcrusher lying triceps extension', 'db-skull-crusher': 'skullcrusher lying triceps extension',
   'cable-crossover': 'chest fly', 'pec-deck': 'chest fly', 'lat-pulldown': 'pull down', 'straight-arm-pulldown': 'pull down',
   'machine-row': 'machine row seated row', 'seated-cable-row': 'low row', 'assisted-pullup': 'assisted chin-up', 'muscle-up': 'muscleup',
@@ -765,7 +787,7 @@ const AKA = {
   'wall-l-shape': 'l handstand', 'legs-up-wall': 'inversion viparita karani', 'front-splits': 'monkey pose', 'middle-splits': 'side splits', 'pike-fold': 'seated forward bend', 'bridge-pose': 'bridge pose', 'treadmill-walk': 'walking incline', 'stair-climber': 'stairmaster stepmill stairs steps',
   'elliptical': 'cross trainer', 'sled-push': 'prowler', 'jump-rope': 'skipping skip', 'battle-ropes': 'battle rope', 'kb-press': 'shoulder press',
 };
-const text = m => norm(`${m.name} ${m.muscles} ${m.group} ${GEAR_WORDS[m.equip] || ''} ${AKA[m.id] || ''}`);
+const text = m => norm(`${m.name} ${m.muscles} ${m.group} ${GEAR_WORDS[m.equip] || ''} ${AKA[m.id] || ''} ${m.aka || ''} ${m.lib ? m.area : ''}`);
 let vocab = null;
 const moveVocab = () => vocab ||= vocabulary(MOVES.map(text));
 export function searchMoves({ q = '', group = '', equip = '', have = null } = {}) {
@@ -782,3 +804,7 @@ export function searchMoves({ q = '', group = '', equip = '', have = null } = {}
   return q.trim() ? exactFirst(moveVocab(), q, run) : run([]);
 }
 export const suggestMoves = q => complete(moveVocab(), q, 20).filter(s => MOVES.some(m => s.split(' ').every(w => text(m).includes(w)))).slice(0, 5);
+
+// A few older stretches go by another name in yoga (review 78): inside a yoga set, that name shows.
+const YOGA_NAME = { butterfly: 'Bound angle pose', cobra: 'Cobra pose' };
+export const nameIn = (m, kind) => kind === 'yoga' && YOGA_NAME[m.id] || m.name;

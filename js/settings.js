@@ -1,6 +1,7 @@
 // Settings, profile management, and backup (export / import).
 import { S, profile, saveProfile, KINDS, newProfile, capName, liveModules, soonModules, kindLabel, today } from './state.js';
 import * as db from './db.js';
+import { joins } from './daymerge.js';
 import { encryptJSON, decryptJSON } from './crypto.js';
 import { showLock, lockNow } from './lock.js';
 import { onboard, ACCENTS, ACCENT_NAMES } from './onboarding.js';
@@ -152,6 +153,7 @@ export function importFlow() {
 // The profile a backup describes, built fresh for this phone (shared by Import → Add profile and the welcome screen's restore).
 function profileFromBackup(prof) {
   const { lockRemember, ...rest } = prof, fresh = newProfile(prof.kind, prof.name);
+  recheckRoutine(rest);
   return { ...fresh, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), accent: rest.accent || fresh.accent, modules: { ...fresh.modules, ...rest.modules },
     settings: { ...fresh.settings, ...Object.fromEntries(Object.entries(rest.settings).filter(([, v]) => v !== null)) },
     lock: { ...fresh.lock, remember: lockRemember } };
@@ -176,7 +178,7 @@ export function restoreFirst() {
         if (newer && !(await ask('This backup is from a newer Goku', `It was made by version ${esc(madeBy)}; this phone has ${esc(VERSION)}. Newer kinds of answers would be left out. Update Goku first if you can.`,
           [{ label: 'Import anyway', value: true }]))) return resolve(null);
         const days = entries.map(e => e.day).filter(d => d > '1970-01-01').sort();
-        if (!(await ask('Restore this backup?', `<b>${esc(prof.name)}</b> · ${esc(kindLabel(prof))}<br>${entries.length} entries${days.length ? `, from ${esc(days[0])} to ${esc(days.at(-1))}` : ''}
+        if (!(await ask('Restore this backup?', `<b>${esc(prof.name)}</b> · ${esc(kindLabel(prof))}<br>${entries.length} entries${days.length ? `, from ${longDay(days[0])} to ${longDay(days.at(-1))}` : ''}
           ${skipped ? `<br>${skipped} damaged entr${skipped === 1 ? 'y' : 'ies'} will be skipped.` : ''}<br><br>Next you choose a passcode for it on this phone.`, [{ label: 'Restore', value: true }]))) return resolve(null);
         const p = profileFromBackup(prof);
         await db.putMany('entries', entries); await saveProfile(p); await db.setMeta('seeded:' + p.id, true);
@@ -192,12 +194,14 @@ export function restoreFirst() {
 // Replace swaps the profile's entries and settings for the backup's; Merge adds what's missing and takes newer copies.
 // Whatever this brings back counts as edited now (2.26), so with sync on every phone follows instead of keeping
 // its own newer copy or an old deletion.
+// After any restore the routine looks through the library again and adds the moves it lacks (2.45).
+const recheckRoutine = p => p.settings.routine === true && (delete p.settings.routineLib, delete p.settings.routineChest, delete p.settings.routineSix, true);
 export async function applyBackup(cur, prof, entries, choice) {
   const { lockRemember, ...rest } = prof;
   const mine = await db.byIndex('entries', 'profile', cur.id), here = new Map(mine.map(e => [e.id, e]));
   const now = Math.max(Date.now(), ...mine.map(e => (e.updatedAt || 0) + 1));
   if (choice === 'replace') {
-    await db.replaceProfileEntries(cur.id, entries.map(e => here.get(e.id)?.updatedAt === e.updatedAt ? e : { ...e, updatedAt: now }));
+    await db.replaceProfileEntries(cur.id, entries.map(e => here.get(e.id)?.updatedAt === e.updatedAt ? e : { ...e, updatedAt: now, ...(joins(e.type) ? { data: { ...e.data, since: now } } : {}) })); // since: another phone's older items of that day don't come back
     Object.assign(cur, { name: rest.name, accent: rest.accent || cur.accent, dayEndsAt: rest.dayEndsAt, modules: { ...cur.modules, ...rest.modules },
       units: rest.units || cur.units, tz: rest.tz || cur.tz, custom: rest.custom, about: rest.about || cur.about, coach: rest.about ? rest.coach || cur.coach : cur.coach,
       avatar: rest.avatar === undefined ? cur.avatar : rest.avatar,
@@ -205,13 +209,22 @@ export async function applyBackup(cur, prof, entries, choice) {
       ...(rest.kid ? { kid: rest.kid } : {}), ...(rest.prizes ? { prizes: rest.prizes } : {}), ...(rest.encore ? { encore: rest.encore } : {}), // 2.33: kid mode and the prize list come back too
       ...(rest.plan && cur.kind === 'engine' ? { plan: rest.plan } : {}), // 2.36 (review 55): and the starting plan
       // Duels stay as chosen on this phone, and an older backup without a Home layout keeps this one.
-      settings: { ...cur.settings, ...Object.fromEntries(Object.entries(rest.settings).filter(([k, v]) => v !== null && k !== 'duel' && !(['homeOrder', 'homeHidden'].includes(k) && !v.length))) } });
-    await saveProfile(cur);
+      settings: { ...cur.settings, ...Object.fromEntries(Object.entries(rest.settings).filter(([k, v]) => (v !== null || ['kcalTarget', 'proteinTarget'].includes(k)) && k !== 'duel' && !(['homeOrder', 'homeHidden'].includes(k) && !v.length))) } });
+    if (rest.tz) { if (rest.tzNext) cur.tzNext = rest.tzNext; else delete cur.tzNext; }
+    recheckRoutine(cur); await saveProfile(cur);
   } else {
     await db.putMany('entries', entries.filter(e => !here.has(e.id) || (e.updatedAt || 0) > (here.get(e.id).updatedAt || 0))
       .map(e => here.has(e.id) ? e : { ...e, updatedAt: now }));
+    if (recheckRoutine(cur)) await saveProfile(cur);
   }
 }
+
+// What is in a backup, in plain words (2.45).
+const ENTRY_WORDS = { activity: ['activity', 'activities'], exercise: ['saved move', 'saved moves'], session: ['workout', 'workouts'], food: ['day of food', 'days of food'], gut: ['check-in', 'check-ins'],
+  checkin: ['training check-in', 'training check-ins'], weigh: ['weigh-in', 'weigh-ins'], rest: ['rest day', 'rest days'], move: ['single move', 'single moves'], myfood: ['food of your own', 'foods of your own'], meal: ['saved meal', 'saved meals'],
+  skill: ['skill', 'skills'], sleep: ['night of sleep', 'nights of sleep'], arc: ['goal', 'goals'] };
+const entryWords = (k, n) => `${n} ${ENTRY_WORDS[k]?.[n === 1 ? 0 : 1] || `${esc(k)} ${n === 1 ? 'entry' : 'entries'}`}`;
+const longDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 async function previewImport({ prof, entries, skipped, newer, madeBy }) {
   const cur = profile();
@@ -227,8 +240,8 @@ async function previewImport({ prof, entries, skipped, newer, madeBy }) {
   for (const e of entries) counts[e.type] = (counts[e.type] || 0) + 1;
   const days = entries.map(e => e.day).filter(d => d > '1970-01-01').sort();
   const body = `<b>${esc(prof.name)}</b> · ${esc(kindLabel(prof))}<br>
-    ${Object.entries(counts).map(([k, n]) => `${n} ${esc(k)}${n === 1 ? '' : 's'}`).join(' · ') || 'No entries'}<br>
-    ${days.length ? `From ${esc(days[0])} to ${esc(days[days.length - 1])}` : ''}
+    ${Object.entries(counts).map(([k, n]) => entryWords(k, n)).join(' · ') || 'No entries'}<br>
+    ${days.length ? `From ${longDay(days[0])} to ${longDay(days[days.length - 1])}` : ''}
     ${skipped ? `<br>${skipped} damaged entr${skipped === 1 ? 'y' : 'ies'} will be skipped.` : ''}<br><br>
     ${mine ? `<b>Merge</b> keeps everything here and adds or updates entries from the backup (the newer copy of each wins).<br>
       <b>Replace</b> swaps this profile's entries for the backup's, all at once.`
@@ -338,7 +351,7 @@ function avatarSheet(p) {
 const GROUPS = [
   ['look', 'Profile and Look', /^(Profile|Skin|Theme)$/],
   ['shows', 'What the App Shows', /^What the app shows$/],
-  ['training', 'Training', /^(Starting point|Protein target|Duels|Sound)$/],
+  ['training', 'Training', /^(Starting point|Stretching|Protein target|Duels|Sound)$/],
   ['units', 'Units and Time', /^Units and time$/],
   ['about', 'About You', /^About you$/],
   ['backup', 'Backup and Health', /^(Backup|Cloud Sync|.* link · Apple Health)$/],
@@ -509,6 +522,14 @@ async function settingsFull() {
         .map(([id, n, d]) => `<button class="card pick" data-plan="${id}" aria-pressed="${planId(p) === id}" style="text-align:left;padding:10px 14px;margin-top:8px"><b>${n}</b><br><span class="sub">${d}</span></button>`).join('')}
       ${onHold(p) ? '<p class="sub" style="margin-top:10px">Workouts are waiting for your doctor\'s OK. Tap “My doctor cleared me” on Home when you have it.</p>' : ''}
     </section>` : ''}
+    ${p.who === 'lennon' ? '' : `<section class="card"><p class="lbl">Stretching</p>
+      ${[['steady', 'Steady Joints', 'For anyone whose joints bend farther than most. Goku marks the moves to ask about first, says where to stop, and puts gentle strength before stretching. Nothing is taken away.', p.settings.steady === true],
+        ['coolDown', 'Cool down after a workout', 'Offers a few moves for the muscles you trained. You can skip it.', p.settings.coolDown !== false],
+        ['stretchCheck', p.settings.steady === true ? 'Steadiness check each month' : 'Flexibility check each month', p.settings.steady === true ? 'Times how long you can stand still on one foot, next to a wall.' : 'Measures how far your fingertips are from the floor when you bend forward.', p.settings.stretchCheck === true]]
+        .map(([k, n, d, on]) => `<label class="toggle"><span><b>${n}</b><br><span class="sub">${d}</span></span><input type="checkbox" data-fb="${k}" ${on ? 'checked' : ''}></label>`).join('')}
+      <label class="f"><span>Stretching days a week</span><select id="stgoal">${[0, 1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}"${n === (p.settings.stretchGoal || 0) ? ' selected' : ''}>${n ? `${n} day${n === 1 ? '' : 's'}` : 'No goal'}</option>`).join('')}</select></label>
+      <p class="note">Stretching, yoga and Pilates all count. It never lowers a score.</p>
+    </section>`}
     ${p.kind === 'engine' ? `<section class="card"><p class="lbl">Protein target</p>
       <div class="row"><input id="pt" inputmode="numeric" value="${p.settings.proteinTarget ?? ''}" placeholder="grams" aria-label="Protein target in grams" style="width:120px">
       <div class="seg" style="margin:0;flex:1"><button data-per="day" aria-pressed="${p.settings.proteinPer === 'day'}">Per day</button><button data-per="meal" aria-pressed="${p.settings.proteinPer === 'meal'}">Per meal</button></div></div>
@@ -584,6 +605,7 @@ async function settingsFull() {
         if (t.id === 'pt') { const v = +t.value.replace(/\D/g, '') || null, most = p.settings.proteinPer === 'meal' ? 150 : 500;
           if (v && !(v >= 10 && v <= most)) return toast(`Protein target: 10 to ${most} grams`); // a typo like 1985 isn't saved
           p.settings.proteinTarget = v; await saveProfile(p); }
+        if (t.id === 'stgoal') { if (+t.value) p.settings.stretchGoal = +t.value; else delete p.settings.stretchGoal; await saveProfile(p); toast(+t.value ? 'Your goal shows on Workouts.' : 'No stretching goal now.'); }
         if (t.id === 'de') { p.dayEndsAt = +t.value; await saveProfile(p); }
         if (t.id === 'tz') {
           // The new zone starts with the next training day; today keeps its date (2.8.2).
@@ -638,7 +660,7 @@ async function settingsFull() {
         else if (b.id === 'health') healthImport();
         else if (b.id === 'healthHow') ask(`Set up the ${W('scouter')} link`, `<ol style="padding-left:20px;line-height:1.6">${RECIPE.map(x => `<li style="margin-top:6px">${esc(x)}</li>`).join('')}</ol>
           <p class="note">Shortcuts differ a little between iOS versions. If an import shows nothing, check the file has lines like: sleep, 2026-10-28T23:10:00, 2026-10-29T06:40:00.</p>`, []);
-        else if (b.id === 'chg') { if (await showLock(p, { mode: 'create', cancellable: true })) toast('Passcode changed'); window.goku.render(); }
+        else if (b.id === 'chg') { if (p.lock.pin && !await showLock(p, { mode: 'verify', cancellable: true, changing: true })) return window.goku.render(); if (await showLock(p, { mode: 'create', cancellable: true })) toast('Passcode changed'); window.goku.render(); }
         else if (b.id === 'lockNow') { lockNow(p); await saveProfile(p); window.goku.open(p.id); }
         else if (b.id === 'delp') await deleteThisProfile();
         else if (b.id === 'devcheck') await phoneCheck();

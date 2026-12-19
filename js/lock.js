@@ -24,7 +24,7 @@ let active = null; // { id, promise } — never two lock screens at once
 // grown (2.33, review 47): a separate grown-up passcode kept in p.lock.grown, for a profile whose owner knows her own.
 // It stays on this phone (never synced or backed up) and is asked for every time.
 // Resolves true on success, false on Cancel or Switch profile.
-export function showLock(p, { mode, onSwitch, cancellable = false, noLater = false, grown = false } = {}) {
+export function showLock(p, { mode, onSwitch, cancellable = false, noLater = false, grown = false, changing = false } = {}) {
   if (active && document.getElementById('lock')) {
     if (active.id === p.id) return active.promise;
     active.end(false);
@@ -65,7 +65,7 @@ export function showLock(p, { mode, onSwitch, cancellable = false, noLater = fal
       const t = {
         create: [L.needsNewPin ? 'Set a new passcode' : mode === 'create' && L.pin ? 'Choose a new passcode' : 'Create a passcode', p.who === 'lennon' ? `Grown-up: choose 6 digits that ${p.name} doesn't know. ${p.name} opens Goku without it, and it opens Grown-ups.` : `Choose 6 digits for ${p.name}.`],
         confirm: ['Confirm passcode', 'Enter the same 6 digits again.'],
-        unlock: p.who === 'lennon' ? ['Grown-ups', 'Enter the grown-up passcode.'] : [p.name, verifying ? 'Enter your passcode to confirm' : 'Enter your passcode'],
+        unlock: p.who === 'lennon' && !changing ? ['Grown-ups', 'Enter the grown-up passcode.'] : changing ? ['Enter your current passcode', 'Then you choose a new one.'] : [p.name, verifying ? 'Enter your passcode to confirm' : 'Enter your passcode'],
       }[m];
       if (grown) t.splice(0, 2, ...{ create: ['Create a grown-up passcode', `Choose 6 digits that ${p.name} doesn't know.`], confirm: t, unlock: ['Grown-ups', 'Enter the grown-up passcode.'] }[m]);
       $('#lt').textContent = t[0]; $('#ls').textContent = t[1];

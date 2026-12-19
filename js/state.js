@@ -2,6 +2,7 @@
 import { ACTIVITIES } from './activity.js';
 import * as db from './db.js';
 import { dayKey, zoneOf } from './time.js';
+import { joins, stampDay } from './daymerge.js';
 
 export const KINDS = {
   engine: { label: 'Strength and conditioning', theme: 'Gravity chamber', accent: '#5ea4ff', initial: 'D' },
@@ -103,7 +104,7 @@ export async function saveLock(p) {
 }
 export async function saveProfile(p) {
   noteRest(p);
-  p.updatedAt = Date.now();
+  p.updatedAt = Math.max(Date.now(), (p.updatedAt || 0) + 1); // 2.45: always newer than the copy it changes, even when another phone's clock runs ahead
   await db.put('profiles', p);
   const i = S.profiles.findIndex(x => x.id === p.id);
   if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
@@ -129,14 +130,20 @@ export function newProfile(kind, name, accent) {
 export const today = p => { const x = p || profile(); return dayKey(Date.now(), x?.dayEndsAt ?? 3, zoneOf(x)); };
 
 export async function entries(type, p = profile()) {
-  return (await db.byIndex('entries', 'profileType', [p.id, type])).sort((a, b) => a.ts - b.ts);
+  return [...await db.byIndex('entries', 'profileType', [p.id, type])].sort( // a copy: the read is shared while a screen is drawn
+    (a, b) => a.ts - b.ts);
 }
 
+// A short name for this phone, so its water taps add up apart from the other phones'.
+let phone = null;
+const phoneId = () => { try { phone ||= localStorage.getItem('goku-phone') || null; if (!phone) localStorage.setItem('goku-phone', phone = Math.random().toString(36).slice(2, 8)); } catch { phone ||= Math.random().toString(36).slice(2, 8); } return phone; };
 export async function saveEntry(type, data, { id, day, ts, p = profile() } = {}) { // p: for work that must stay with the person it began for
-  const now = Date.now();
-  const e = { id: id || db.uid(), profileId: p.id, type, day: day || today(p), ts: ts || now, updatedAt: now, data };
-  await db.put('entries', e);
-  return e;
+  const now = Date.now(); id ||= db.uid();
+  return db.putEntry(id, p.id, (was, goneAt) => {
+    const at = Math.max(now, (was?.updatedAt || 0) + 1, goneAt + 1); // never older than what it replaces, so another phone's fast clock can't win
+    if (joins(type)) stampDay(type, was?.data, data, at, phoneId(), goneAt);
+    return { id, profileId: p.id, type, day: day || today(p), ts: ts || now, updatedAt: at, data };
+  });
 }
 
 export const deleteEntry = id => db.del('entries', id);

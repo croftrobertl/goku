@@ -55,7 +55,7 @@ export function streakCard(p, all, today) {
     <div class="row" style="margin-top:4px"><span class="big num">${s.days}<span class="sub"> day${s.days === 1 ? '' : 's'}</span></span>
     ${s.beans ? `<span aria-label="${s.beans} ${s.beans === 1 ? w('bean') : w('beans')}" title="${esc(W('beans'))}">${BEAN().repeat(s.beans)}</span>` : `<span class="sub">no ${esc(w('beans'))} yet</span>`}</div>
     ${s.todayDone ? '<p class="sub">Today counts. ✓</p>' : s.restLeft ? `<p class="sub">${plannedRest ? 'Today is a planned rest day.' : 'Log anything today to keep it going.'}</p>
-      <button class="cta2" data-restday style="margin-top:8px;width:100%">${plannedRest ? 'Count today\'s rest' : 'Log a planned rest day'}</button>`
+      <button class="cta2" data-restday style="margin-top:8px;width:100%">${plannedRest ? 'Log a rest day' : 'Log a rest day'}</button>`
       : `<p class="sub">This week's ${s.restPerWeek} rest day${s.restPerWeek === 1 ? ' is' : 's are'} used. Log training to keep it going.</p>`}</section>`;
 }
 
@@ -69,7 +69,7 @@ export function riskCard(p, all, today) {
   return `<section class="card risk" role="status"><p class="lbl">Streak at risk</p>
     <h2>Your ${s.days}-day streak needs one log by ${ends}</h2>
     <p class="sub">${s.beans ? `A ${w('bean')} would save it, but logging anything keeps your ${s.beans === 1 ? w('bean') : w('beans')}.` : `No ${w('beans')} left to save it.`} Anything counts: food, water, training${s.restLeft ? ' or a rest day' : ''}.</p>
-    <div class="qlog"><button class="cta2" data-qadd>Log food</button><button class="cta2" data-qwater>Log water</button>${s.restLeft ? '<button class="cta2" data-restday>Rest day</button>' : ''}</div></section>`;
+    <div class="qlog"><button class="cta2" data-qadd>Log food</button><button class="cta2" data-qwater>Log water</button>${s.restLeft ? '<button class="cta2" data-restday>Log a rest day</button>' : ''}</div></section>`;
 }
 
 // The Ki gauge (2.6): one ring for the day in place of the 2.5 status strip. The ring is
@@ -85,7 +85,7 @@ export function kiGauge(p, all, today) {
   const plannedRest = plan.length && !plan.every(offDay) && offDay(plan[weekday(today)]);
   // A rest day counts once it's marked with "Rest day" (2.8.1); a planned one alone used to fill half the ring.
   const trained = trainedOn(day).size > 0, rested = !trained && day.some(e => e.type === 'rest');
-  const parts = [trained || rested ? 1 : 0], rows = [['Training', trained ? 'Done' : rested ? 'Rest day' : plannedRest ? 'Rest day planned · mark it in Quick add' : 'Not yet']];
+  const parts = [trained || rested ? 1 : 0], rows = [['Training', trained ? 'Done' : rested ? 'Rest day' : plannedRest ? 'Rest day planned · log it in Quick add' : 'Not yet']];
   if (p.modules?.nutrition !== false) {
     const food = of('food'), gut = of('gut'), prot = dayProtein(food, gut);
     // The same protein number the recap uses: your own daily target, else the bottom of the range.

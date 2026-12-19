@@ -103,7 +103,7 @@ const LIST = [
 ].map(([name, alt, unit, form, ods]) => ({ name, alt, unit, form, ods }));
 
 export const UNITS = ['mg', 'mcg', 'g', 'IU', 'mL'];
-const FORMS = [['capsule', 'capsules'], ['tablet', 'tablets'], ['softgel', 'softgels'], ['gummy', 'gummies'], ['scoop', 'scoops'], ['packet', 'packets'], ['drop', 'drops'], ['serving', 'servings']];
+const FORMS = [['capsule', 'capsules'], ['tablet', 'tablets'], ['softgel', 'softgels'], ['gummy', 'gummies'], ['scoop', 'scoops'], ['packet', 'packets'], ['drop', 'drops'], ['shot', 'shots'], ['serving', 'servings']];
 const plural = (form, n) => (FORMS.find(f => f[0] === form) || [form, form + 's'])[n === 1 ? 0 : 1];
 const byName = n => LIST.find(s => s.name.toLowerCase() === String(n).toLowerCase())
   || LIST.find(s => words(s.alt).includes(String(n).toLowerCase()));
@@ -335,6 +335,6 @@ export async function checkInteractions(p = profile()) {
     if (b.id === 'addMed') return addMed(el.querySelector('#med').value);
     if (b.dataset.msugg) return addMed(b.dataset.msugg);
     if (b.dataset.ssugg) return consider(b.dataset.ssugg);
-    if (b.dataset.rmmed !== undefined) { p.settings.meds.splice(+b.dataset.rmmed, 1); await saveProfile(p); draw(); }
+    if (b.dataset.rmmed !== undefined) { if (!await ask('Remove this medicine?', `${esc(p.settings.meds[+b.dataset.rmmed])} leaves your list.`, [{ label: 'Remove', value: true, danger: true }])) return; p.settings.meds.splice(+b.dataset.rmmed, 1); await saveProfile(p); draw(); }
   }));
 }

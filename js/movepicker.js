@@ -1,32 +1,36 @@
 // Library helpers (1.8): the "?" explanation for any exercise, and a searchable picker that
 // adds catalog exercises to the person's circuit library.
-import { MOVES, GROUPS, EQUIP, LEVELS, moveById, searchMoves, suggestMoves, CARE, VARIATIONS, stageEvent } from './moves.js';
+import { MOVES, GROUPS, EQUIP, LEVELS, moveById, searchMoves, suggestMoves, CARE, careParts, VARIATIONS, stageEvent, PATHS } from './moves.js';
 import { GEAR_NOTE, VEST_MINOR, MOVE_SRC } from './gear.js';
 import { isMinor } from './coach.js';
 import { artOf, muscleMap, muscleLine } from './muscles.js';
 import { profile, saveEntry, entries } from './state.js';
+import { dropLine, setDrop, popout } from './compact.js';
 import { movesOn } from './plan.js';
 import { routineOn } from './routine.js';
 import { stagesFor, skillFor, setMoveStage } from './skills.js';
 import { startMove, moveLogs, moveNumbers } from './moverun.js';
 import { videosFor } from './videos.js';
+import { srcLinks } from './setrun.js';
+import { steadyNote, steadyMark } from './steady.js';
 import { esc, overlay, guard, toast, sources, ask } from './ui.js';
 
 // Circuit groups for each catalog group.
-const SLOT = { push: 'push', pull: 'pull', legs: 'legs', core: 'core', power: 'power', cardio: 'power', mobility: 'joints' };
+const SLOT = { push: 'push', pull: 'pull', legs: 'legs', core: 'core', power: 'power', cardio: 'power', mobility: 'joints', yoga: 'joints', pilates: 'joints' };
 // The starter library's names, so its exercises get a "?" too.
 const ALIAS = { 'perfect pushup': 'pushup', 'trx row': 'trx-row', 'db goblet squat': 'goblet-squat', 'hanging leg raise': 'hanging-leg-raise',
   'db push press': 'db-push-press', 'playset pull-up': 'pullup', 'trx chest press': 'trx-chest-press', 'db row': 'db-row',
   'db reverse lunge': 'reverse-lunge', 'pike pushup': 'pike-pushup', 'prone y-t-w raise': 'ytw', 'bodyweight squat': 'bw-squat',
   'split squat': 'split-squat', 'dead bug': 'dead-bug', 'broad jump': 'broad-jump', 'copenhagen plank': 'copenhagen' };
-export const moveFor = ex => moveById(ex?.moveId) || moveById(ALIAS[String(ex?.name || '').trim().toLowerCase()])
+// An old "Bridge (back bend)" was saved under the id that is the hip lift now (2.45): its name says which one it is.
+export const moveFor = ex => ex?.moveId === 'bridge-pose' && /back ?bend/i.test(ex.name || '') ? moveById('wheel') : moveById(ex?.moveId) || moveById(ALIAS[String(ex?.name || '').trim().toLowerCase()])
   || MOVES.find(m => m.name.toLowerCase() === String(ex?.name || '').trim().toLowerCase()) || null;
 
 // ---------- Saved moves and circuits (2.44, review 72) ----------
 // Every move is open to everyone. Save only keeps it on the person's own Saved list; it never changes a workout.
 // Moves added before 2.44 count as saved and stay in the circuits. Starter moves and the routine's are in circuits, not saved.
 export const isSaved = e => e.data.saved ?? (e.data.order === 999 && !e.id.startsWith('routine-'));
-export const inCircuit = e => e.data.circuit !== false;
+export const inCircuit = e => e.data.circuit !== false && !CARE[moveFor(e.data)?.id]; // 2.45 (review 77): never one with a safety note
 // Moves with a safety note (headstands, forearm stand, crow) are not offered for circuits: they don't belong in a timed, tired round.
 const SLOTS = ['push', 'pull', 'legs', 'core'];
 // When someone has two copies of a move, every screen picks the same one: a saved one first, then their order.
@@ -49,6 +53,17 @@ export const equipName = k => EQUIP.find(e => e[0] === k)?.[1] || k;
 const groupName = k => GROUPS.find(g => g[0] === k)?.[1] || k;
 export const howBtn = (id, name) => `<button class="how" data-how="${esc(id)}" aria-label="How to do ${esc(name)}">?</button>`;
 
+// What comes before and after a skill (2.45, review 77). Links only: they set no goal and never say to move up.
+const pathLinks = id => { const at = PATHS.filter(l => l.includes(id)); if (!at.length) return '';
+  const card = (m, word) => m ? `<button class="cta2 pathcard" data-path="${m.id}">${artOf(m.id) ? `<img src="${artOf(m.id).end}" alt="">` : ''}<span><small>${word}</small>${esc(m.name)}</span></button>` : '';
+  const near = d => [...new Set(at.map(l => l[l.indexOf(id) + d]).filter(Boolean))].map(moveById).filter(Boolean)[0];
+  return `<div class="paths">${card(near(-1), 'Comes before')}${card(near(1), 'Comes after')}</div>`; };
+
+// Who should skip a move, in one line; the rest folds behind More (2.45, review 78).
+const safety = id => { const [lead, more] = careParts(id); return !lead ? '' : `<div class="care"><p><b>Safety:</b> ${esc(lead)}</p>${more ? `<details><summary>More</summary><p>${esc(more)}</p></details>` : ''}</div>`; };
+// The same page can be named twice, once by hand and once by the library: each address shows once.
+const onceEach = list => { const seen = new Set(); return list.filter(h => { const u = /href="([^"]+)"/.exec(h)?.[1]?.replace(/\/$/, '') || h; return !seen.has(u) && seen.add(u); }); };
+
 // The "?" popup (2.4): the drawings first, then the muscles it works, then the steps.
 // Details (level, equipment, the drawings' credits) sit last, in small print.
 export function showMove(id, { onAdd = null, added = false, onEdit = null, extra = '', addWord = 'Add to my library' } = {}) {
@@ -61,28 +76,31 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
   const { el, close } = overlay(`<div class="row mhead"><h1 style="text-align:left" data-raw>${esc(m.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
     ${full && !busy ? `<div class="mactions"><button class="cta" id="mvStart">Start</button>${vids.length ? '<button class="cta2" id="mvWatch">Watch the video</button>' : ''}<button class="cta2" id="mvSave" aria-pressed="false">Save</button></div>` : ''}
     <div class="scroll">
-      ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art ? `<div class="figs art">
+      ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art?.one ? `<div class="figs art one"><figure>${pic(art.end, `${m.name}: the position`)}</figure></div>` : art ? `<div class="figs art">
         <figure>${pic(art.start, `${m.name}: start position`)}<figcaption>1 · Start</figcaption></figure>
         <figure>${pic(art.end, `${m.name}: finish position`)}<figcaption>2 · Finish</figcaption></figure></div>` : ''}
       ${art?.note ? `<p class="note" style="text-align:center">${esc(art.note)}</p>` : ''}
-      <div class="musmap" id="musmap"></div>
-      ${muscleLine(m.id)}
+      ${full ? pathLinks(m.id) : ''}
       ${full ? '<div id="mvNums"></div>' : ''}
-      ${event ? `<div class="mstage"><p class="lbl">Where am I? <span class="sub" data-raw>· optional</span></p><div class="pills" role="group" aria-label="Where am I?">${stagesFor(event).map((s, i) => `<button data-stage="${i}" aria-pressed="false">${s}</button>`).join('')}</div></div>` : ''}
-      ${CARE[m.id] ? `<p class="care"><b>Safety:</b> ${esc(CARE[m.id])}</p>` : ''}
+      ${event ? `<div class="mstage">${dropLine('id="mvStage"', 'Not set yet', { lead: 'Where am I?' })}</div>` : ''}
+      ${steadyNote(p, m.id) ? `<p class="easy" data-raw><b>${steadyMark(p, m.id) || 'Go easy'}:</b> ${esc(steadyNote(p, m.id))}</p>` : ''}
+      ${safety(m.id)}
+      ${m.dose ? `<p class="dose" data-raw><b>How much:</b> ${esc(m.dose)}.${m.extra ? `<br><b>Handy to have:</b> ${esc(m.extra)}.${/block/.test(m.extra) && !/book/.test(m.extra) ? ' Thick books work as blocks.' : ''}` : ''}</p>` : ''}
       ${steps(m.steps)}
       <p class="tipline"><b>Tip:</b> ${esc(m.tip)}</p>
+      <div class="musmap" id="musmap"></div>
+      ${muscleLine(m.id)}
       ${GEAR_NOTE[m.equip] ? `<p class="note">${esc(GEAR_NOTE[m.equip])}${m.equip === 'vest' && profile() && (isMinor(profile()) || profile().who === 'lennon') ? ' ' + esc(VEST_MINOR) : ''}</p>` : ''}
       ${(VARIATIONS[m.id] || []).map(v => `<section class="mvar"><h2 data-raw>Harder: ${esc(v.name)}</h2><p><b>${esc(v.note)}</b></p>
         <div class="figs art one"><figure>${pic(v.pic, `${v.name}: finish position`)}</figure></div>${steps(v.steps)}</section>`).join('')}
       ${extra}${full ? '<div id="mvHist"></div><div id="mvOwn"></div>' : ''}
       ${m.mode === 'hold' ? `<p class="note">${['cardio', 'power'].includes(m.group) ? 'Done for time' : 'Held for time'}, not counted in reps.</p>` : ''}
       <p class="note">${esc(LEVELS[m.level])} · ${esc(equipName(m.equip))}. Start light and slow. Sore muscles are normal; sharp pain means stop.</p>
-      ${sources([...(MOVE_SRC[m.id] || []), ...(art && !art.start.includes('/gpt/') ? ['Drawings: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a>, CC BY-SA 4.0.'] : []),
+      ${sources([...onceEach([...(MOVE_SRC[m.id] || []), ...srcLinks(m.src)]), ...(art && !art.start.includes('/gpt/') ? ['Drawings: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a>, CC BY-SA 4.0.'] : []),
         'Muscle map: OpenStax, T. Kebert and umimeto.org, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, recolored.'])}
     </div>
     ${onAdd ? `<button class="cta" id="addMove" ${added ? 'disabled' : ''}>${added ? 'In your library' : addWord}</button>` : ''}
-    ${onEdit ? '<button class="cta2" id="editMove" style="width:100%">Edit loads and drop chain</button>' : ''}`, { label: m.name });
+    ${onEdit ? '<button class="cta2" id="editMove" style="width:100%">Edit weights and versions</button>' : ''}`, { label: m.name });
   if (full) el.classList.add('movepage');
   // The person's own part of the page: Saved or not, their stage, their numbers, and whether circuits use it.
   let own = null, skill = null;
@@ -93,10 +111,10 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
     const inC = copiesOf(lib, m.id).some(inCircuit);
     const save = el.querySelector('#mvSave'), on = !!own && isSaved(own);
     if (save) { save.textContent = on ? 'Saved' : 'Save'; save.setAttribute('aria-pressed', on); }
-    el.querySelectorAll('[data-stage]').forEach(b => b.setAttribute('aria-pressed', skill?.data.stage === +b.dataset.stage));
+    if (event) setDrop(el.querySelector('#mvStage'), stagesFor(event)[skill?.data.stage] || 'Not set yet');
     el.querySelector('#mvNums').innerHTML = moveNumbers(logs, p);
     el.querySelector('#mvOwn').innerHTML = busy ? '' : `${p.kind === 'engine' && !routineOn(p) && SLOTS.includes(SLOT[m.group]) && (!CARE[m.id] || inC) ? `<label class="toggle"><span>Use in my circuits</span><input type="checkbox" id="mvCirc" ${inC ? 'checked' : ''}></label>` : ''}
-      ${own ? '<button class="cta2" id="mvEdit" style="width:100%">Edit loads and versions</button>' : ''}`;
+      ${own ? '<button class="cta2" id="mvEdit" style="width:100%">Edit weights and versions</button>' : ''}`;
     if (own && p.kind === 'engine') { const { historyFor } = await import('./engine.js'), h = await historyFor(own); if (el.isConnected) el.querySelector('#mvHist').innerHTML = h; }
   };
   if (full) { fill(); el.addEventListener('moved', fill); }
@@ -113,7 +131,9 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') leave();
     if (b.id === 'mvStart') return startMove(m.id);
+    if (b.dataset.path) { leave(); return showMove(b.dataset.path); }
     if (b.id === 'mvWatch') {
+      if (navigator.onLine === false) return toast('The video needs the internet. Try again when you are online.');
       const v = vids.length === 1 ? vids[0][1] : await ask('Which video?', '', vids.map(([label, value]) => ({ label, value })));
       if (v) window.open('https://www.youtube.com/watch?v=' + v, '_blank', 'noopener');
       return;
@@ -122,7 +142,9 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
       const on = !(own && isSaved(own)); await setOwn(m, { saved: on }); changed = true; await fill();
       return toast(on ? 'Saved. Find it at the top of Moves.' : 'Taken off your Saved list. Your weights and records stay.');
     }
-    if (b.dataset.stage) { if (await setMoveStage(m, event, +b.dataset.stage, skill)) { changed = true; await fill(); } return; }
+    if (b.id === 'mvStage') { const at = skill?.data.stage ?? 'none';
+      return popout(b, [['none', 'Not set yet'], ...stagesFor(event).map((s, i) => [i, s])], at, async v => { if (v === String(at)) return; // "Not set yet" clears it, after asking
+        if (await setMoveStage(m, event, v === 'none' ? at : +v, skill)) { changed = true; await fill(); } }, { label: 'Where am I?' }); }
     if (b.id === 'mvEdit') { const { editExercise } = await import('./engine.js'); leave(); return editExercise(own); }
     if (b.id === 'addMove') { await onAdd(m); close(); }
     if (b.id === 'editMove') { close(); onEdit(); }

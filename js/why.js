@@ -36,7 +36,7 @@ export const WHY = {
     const c = JSON.parse(json || '{}'), target = sleepTargetFor(p);
     const parts = [['Sleep hours', Math.min(c.sleepH / target, 1) * 30, 30, `${c.sleepH} h of a ${target} h target`], ['Sleep quality', (c.sleepQ - 1) / 4 * 10, 10],
       ['Low tiredness', (5 - c.fatigue) / 4 * 15, 15], ['Low stress', (5 - c.stress) / 4 * 10, 10], ['Mood', (c.mood - 1) / 4 * 10, 10],
-      ['Fun', (c.fun - 1) / 4 * 10, 10], ['No soreness', Math.max(0, 15 - (c.sore?.length || 0) * 5), 15, `${c.sore?.length || 0} sore area(s), 5 off each`]];
+      ['Fun', (c.fun - 1) / 4 * 10, 10], ['No soreness', Math.max(0, 15 - (c.sore?.length || 0) * 5), 15, `${c.sore?.length || 0} sore area${c.sore?.length === 1 ? '' : 's'}, 5 off each`]];
     // Whole points that add up to the score shown: round down, then hand the rest to the largest remainders.
     const score = readiness({ sore: [], ...c }, target), shown = parts.map(x => Math.floor(x[1]));
     let left = score - shown.reduce((a, b) => a + b, 0);
@@ -47,7 +47,7 @@ export const WHY = {
   },
   streak: (p, json) => {
     const s = JSON.parse(json || '{}');
-    return ['How the streak works', `<p>Any day you log something counts: a session, an activity, a check-in, a gut log, or a planned rest day.</p>
+    return ['How the streak works', `<p>Any day you log something counts: a workout, a move, food, water, a weigh-in, a check-in or a rest day.</p>
       <p style="margin-top:8px">Rest days count up to <b>${esc(s.restPerWeek)}</b> a week, the days your plan leaves free, so the streak still needs training.</p>
       <p style="margin-top:8px">Every 7 days in a row earns a ${esc(w('bean'))} (you can hold 3). Miss a day and one is spent instead of losing the streak.</p>
       <p style="margin-top:8px">Right now: <b>${esc(s.days)}</b> days, <b>${esc(s.beans)}</b> ${esc(s.beans === 1 ? w('bean') : w('beans'))}${s.saved ? `, ${esc(s.saved)} day${s.saved === 1 ? '' : 's'} saved so far` : ''}.</p>

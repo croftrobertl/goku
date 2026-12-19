@@ -10,6 +10,7 @@
 import * as db from './db.js';
 import * as K from './synccrypto.js';
 import { S, newProfile, today } from './state.js';
+import { joins, joinDays, sameDay, changedAfter } from './daymerge.js';
 
 const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 export const SYNC_URL = LOCAL ? 'http://127.0.0.1:8787' : 'https://goku-sync.croftrobertl.workers.dev';
@@ -128,8 +129,8 @@ async function run(pid) {
   try {
     // 1 what changed here since the last agreement
     const local = await db.byIndex('entries', 'profile', pid), byId = new Map(local.map(e => [e.id, e]));
-    const out = [];
-    for (const e of local) if (link.known[e.id] !== e.updatedAt) out.push(entryOut(e));
+    const out = [], base = new Map(); // base: the version both sides had, for what changed here since
+    for (const e of local) if (link.known[e.id] !== e.updatedAt) { out.push(entryOut(e)); base.set(e.id, link.known[e.id] || 0); }
     const now = Date.now(), gone = (await db.getMeta('gone:' + pid)) || {}; // 2.40 (review 61): a delete counts from when it happened, not from when it synced, so it can't undo newer changes
     for (const id of Object.keys(link.known)) if (!byId.has(id)) out.push({ id, updatedAt: Math.max(gone[id] || 0, link.known[id] + 1), deleted: true });
     const shared = shareable(p), hash = await hashOf(shared);
@@ -146,7 +147,7 @@ async function run(pid) {
       const res = await call('sync', { since: link.since, push: batch.map(({ _o, ...x }) => x) }, link.token);
       for (const b of batch) sent.add(b.rid + ':' + b.v);
       for (const b of batch) { const o = b._o; if (o.id === PROFILE_ID) link.profileHash = hash; else if (o.deleted) delete link.known[o.id]; else link.known[o.id] = o.updatedAt; }
-      got += await apply(pid, keys, link, res.pull, sent);
+      got += await apply(pid, keys, link, res.pull, sent, base);
       more = res.more;
     }
     link.lastAt = Date.now(); link.error = '';
@@ -160,24 +161,26 @@ async function run(pid) {
     link.error = e instanceof SyncError ? e.message : 'Sync stopped: ' + (e.message || 'unknown problem');
     if (e.status === 401) link.token = ''; // signed out elsewhere (password reset): sign in again
   }
+  const again = link.again; delete link.again;
   if (!(await getLink(pid))) return; // 2.36 (review 55): signed out while this ran; don't write the link back
   await setLink(pid, link);
   await db.pruneGone(pid, link.known);
+  if (again && !link.error) syncSoon(pid, 300); // a joined day goes back up, so every phone has it
   dispatchEvent(new CustomEvent('goku-sync', { detail: { pid, error: link.error, lastAt: link.lastAt } })); // for a status line on screen
 }
 
 // Writes what came from the cloud, keeping whichever copy was edited last.
-async function apply(pid, keys, link, pull, sent = new Set()) {
+async function apply(pid, keys, link, pull, sent = new Set(), base = new Map()) {
   applying = true; let n = 0;
   try {
     for (const x of pull) {
-      if (!sent.has(x.rid + ':' + x.v)) n += await applyOne(pid, keys, link, x);
+      if (!sent.has(x.rid + ':' + x.v)) n += await applyOne(pid, keys, link, x, base);
       link.since = Math.max(link.since, x.seq); // 2.36 (review 55): only after the record is written, so a failed write is fetched again
     }
   } finally { applying = false; }
   return n;
 }
-async function applyOne(pid, keys, link, x) {
+async function applyOne(pid, keys, link, x, base) {
   let n = 0;
   {
       const o = await K.open(keys, x.blob).catch(() => null); if (!o || typeof o.id !== 'string') return 0;
@@ -196,6 +199,25 @@ async function applyOne(pid, keys, link, x) {
         return n;
       }
       const mine = await db.get('entries', o.id);
+      // 2.45 (review 77): a day's food, symptoms and check-in are joined part by part, so neither phone's log is lost.
+      if (mine && joins(mine.type)) {
+        const agreed = base.has(o.id) ? base.get(o.id) : link.known[o.id] || 0, dirty = mine.updatedAt !== agreed;
+        const at = Math.max(Date.now(), mine.updatedAt + 1, (o.updatedAt || 0) + 1), write = data => db.put('entries', { ...mine, data, updatedAt: at });
+        if (o.deleted) { // the other phone emptied the day: only what was added here since is kept
+          const left = dirty && changedAfter(mine.type, mine.data, Math.min(agreed, o.updatedAt));
+          delete link.known[o.id];
+          if (left) { await write(left); link.again = true; } else await db.del('entries', o.id);
+          return 1;
+        }
+        const both = joinDays(mine.type, mine, o);
+        if (sameDay(mine.type, both, o.data)) {
+          const news = !sameDay(mine.type, mine.data, o.data);
+          if (news || mine.updatedAt <= o.updatedAt) { await db.put('entries', { ...entryOut(o), profileId: pid }); link.known[o.id] = o.updatedAt; }
+          return news ? 1 : 0;
+        }
+        await write(both); link.again = true;
+        return sameDay(mine.type, both, mine.data) ? 0 : 1;
+      }
       if (o.deleted) {
         if (mine && mine.updatedAt <= o.updatedAt) { await db.del('entries', o.id); n++; }
         if (!mine || mine.updatedAt <= o.updatedAt) delete link.known[o.id];

@@ -4,6 +4,7 @@ import { w, W } from './skins.js';
 import { profile, saveProfile, entries, saveEntry, deleteEntry, today, on, sessionNames } from './state.js';
 import * as db from './db.js';
 import { esc, ask, overlay, stepper, round, guard, toast, dayPicker } from './ui.js';
+import { slider, dropLine, popout } from './compact.js';
 import { DOW, addDays, weekStart, weekday, prettyDay, daysBetween } from './time.js';
 import { AREAS } from './validate.js';
 import { musclesReady } from './muscles.js';
@@ -11,7 +12,8 @@ import { coachCard, bindCoach, ageOf, choices } from './coach.js';
 import { fuelCard, timingCard, fuelNowCard } from './fuel.js';
 import { loggedEntries } from './insights.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
-import { trendCard } from './trend.js';
+import { trendCard, weeklyLoad } from './trend.js';
+import { stretchHome, jointsCard, stretchClick } from './stretch.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
 import { homeLayout, bindRows, workSwitch } from './homelayout.js';
@@ -80,7 +82,7 @@ export async function home() {
   const planned = plan[weekday(t)];
   const todays = sessions.filter(s => s.day === t);
   // Fuel follows the bigger of what's planned and what's been logged, so an extra practice counts.
-  const fuelMin = Math.max(planned.gym + planned.vault, todays.reduce((a, s) => a + s.data.minutes, 0));
+  const fuelMin = Math.max(planned.gym + planned.vault, doneToday.reduce((a, s) => a + s.data.minutes, 0));
   const weekMins = plan.reduce((a, d) => a + d.gym + d.vault, 0);
   const flags = await careFlags();
   const all = await loggedEntries(p);
@@ -103,6 +105,8 @@ export async function home() {
           <button class="cta2" data-ci="${t}" style="margin-top:8px">Check in</button></div>` })],
       ['risk', riskCard(p, all, t)],
       ['restday', restCard(p, all, t)],
+      ['joints', jointsCard(p, all, t)],
+      ['stretch', stretchHome(p, all, t, () => null)],
       ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { at: planned.gym + planned.vault ? planned.at ?? null : null, // 2.40: no practice, nothing to eat for
         minutes: planned.gym + planned.vault, lastEnd: Math.max(0, ...todays.map(s => s.ts)) }) : ''],
       ['balls', ''], // 2.36 (review 55): new Dragon Balls are a Coach note now (notes.js)
@@ -156,6 +160,7 @@ export async function home() {
       bindCoach(root, p, {}, async x => { await saveProfile(x); window.goku.render(); });
       bindShared(root, p, t); bindSaga(root, arcs, { all }); bindWish(root, p);
       root.addEventListener('click', e => {
+        const st = e.target.closest('[data-st]'); if (st) return stretchClick(p, st);
         if (e.target.closest('[data-ci]')) return openCheckin(e.target.closest('[data-ci]').dataset.ci);
         if (e.target.closest('[data-act]')) return editActivityById(e.target.closest('[data-act]').dataset.act);
         if (e.target.closest('[data-day]') && !e.target.closest('.coach')) window.goku.go('week');
@@ -206,9 +211,7 @@ export async function checkinView() {
     archPain: false, techPain: false, dizzy: false,
   };
   const care = on(p, 'care');
-  const scale = (k, label, lo, hi) => `<div class="q"><p class="lbl">${label}</p>
-    <div class="seg five" role="group" aria-label="${label}">${[1, 2, 3, 4, 5].map(v => `<button data-sc="${k}" data-v="${v}" aria-pressed="${c[k] === v}">${v}</button>`).join('')}</div>
-    <div class="row note" style="margin-top:4px"><span>${lo}</span><span>${hi}</span></div></div>`;
+  const scale = (k, label, lo, hi) => `<div class="q"><p class="lbl">${label}</p>${slider(k, c[k], { label, lo, hi })}</div>`;
   const yn = (k, label) => `<div class="toggle"><span>${label}</span>
     <span class="seg" style="margin:0;flex:none"><button data-yn="${k}" data-v="0" aria-pressed="${!c[k]}">No</button><button data-yn="${k}" data-v="1" aria-pressed="${c[k]}">Yes</button></span></div>`;
 
@@ -259,16 +262,15 @@ export async function checkinView() {
       function sync() {
         draft = { key, base, c };
         root.querySelectorAll('[data-area],[data-sore]').forEach(n => n.setAttribute('aria-pressed', c.sore.includes(n.dataset.area || n.dataset.sore)));
-        root.querySelectorAll('[data-sc]').forEach(n => n.setAttribute('aria-pressed', c[n.dataset.sc] === +n.dataset.v));
         root.querySelectorAll('[data-yn]').forEach(n => n.setAttribute('aria-pressed', !!c[n.dataset.yn] === !!+n.dataset.v));
         root.querySelector('[data-step="sleepH"] .num').textContent = c.sleepH;
       }
+      root.addEventListener('input', e => { const k = e.target.dataset.sl; if (k) { c[k] = +e.target.value; sync(); } });
       root.addEventListener('click', e => {
         const area = e.target.closest('[data-area]'); if (area) return toggleSore(area.dataset.area);
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.dayshift) { checkinDay = addDays(day, +b.dataset.dayshift); if (checkinDay < addDays(t, -14)) checkinDay = addDays(t, -14); return window.goku.render(); }
         if (b.dataset.sore) toggleSore(b.dataset.sore);
-        else if (b.dataset.sc) { c[b.dataset.sc] = +b.dataset.v; sync(); }
         else if (b.dataset.yn) { c[b.dataset.yn] = !!+b.dataset.v; sync(); }
         else if (b.dataset.d && b.closest('[data-step="sleepH"]')) { c.sleepH = Math.min(14, Math.max(0, c.sleepH + +b.dataset.d * 0.5)); sync(); }
       });
@@ -288,25 +290,26 @@ export async function weekView() {
   const plan = p.settings.weekPlan;
   const t = today(), ws = weekStart(t);
   if (weekPick === null) weekPick = weekday(t);
-  const sessions = (await db.byIndexRange('entries', 'profileDay', [p.id, ws], [p.id, addDays(ws, 6)])).filter(e => e.type === 'session');
-  const weekLoad = sessions.reduce((a, s) => a + s.data.minutes * s.data.effort, 0);
+  const sessions = (await db.byIndexRange('entries', 'profileDay', [p.id, ws], [p.id, addDays(ws, 6)])).filter(e => e.type === 'session' || e.type === 'activity');
+  const weekLoad = weeklyLoad(p, sessions, t).at(-1).value; // the same load as Stats (2.45)
   const h = m => round(m / 60, 2);
   const total = () => round(plan.reduce((a, d) => a + d.gym + d.vault, 0) / 60, 1);
   const dayH = i => plan[i].gym + plan[i].vault ? h(plan[i].gym + plan[i].vault) + 'h' : '–';
   // Week strip (2.2): tap a day, edit it below. Training days are filled, today is outlined.
   const strip = () => `<div class="wstrip" role="group" aria-label="Pick a day">${DOW.map((d, i) => `<button data-wd="${i}" class="${plan[i].gym + plan[i].vault ? 'train' : ''}${addDays(ws, i) === t ? ' now' : ''}"
       aria-pressed="${i === weekPick}" aria-label="${d}: ${plan[i].gym + plan[i].vault ? h(plan[i].gym + plan[i].vault) + ' hours' : 'rest day'}"><span>${d[0]}</span><b class="num">${dayH(i)}</b></button>`).join('')}</div>`;
-  // Hours in one tap (2.8.2), with − and + kept for 15-minute steps.
-  const CHIPS = [[0, '0'], [60, '1'], [90, '1½'], [120, '2'], [150, '2½'], [180, '3'], [240, '4']];
+  // Hours from one dropdown (2.45, review 80): every 15 minutes up to 4 hours. Anything longer gets − and + under the line.
+  const LONG = 240, say = m => !m ? 'Rest day' : [m >= 60 ? `${Math.floor(m / 60)} hour${m < 120 ? '' : 's'}` : '', m % 60 ? `${m % 60} minutes` : ''].filter(Boolean).join(' ');
+  const times = at => [...new Set([...Array.from({ length: LONG / 15 + 1 }, (_, i) => i * 15), at])].sort((a, b) => a - b).map(m => [m, say(m)]).concat(at > LONG ? [] : [['more', 'Longer than 4 hours…']]);
   const hours = (k, i, name) => `<p class="lbl" style="margin-top:10px">${esc(name)}</p>
-      <div class="seg" role="group" aria-label="${esc(name)} hours on ${DOW[i]}">${CHIPS.map(([m, l]) => `<button data-wh="${k}:${i}:${m}" aria-pressed="${plan[i][k] === m}" aria-label="${l} hours">${l}</button>`).join('')}</div>
-      <div class="row" style="margin-top:6px"><span class="sub">Fine-tune</span>${stepper(k + ':' + i, h(plan[i][k]), name.toLowerCase() + ' on ' + DOW[i], ' h')}</div>`;
+      ${dropLine(`data-wh="${k}:${i}"`, say(plan[i][k]), { label: `${name} on ${DOW[i]}` })}
+      ${plan[i][k] > LONG ? `<div class="row" style="margin-top:8px"><span class="sub">Change by 15 minutes</span>${stepper(k + ':' + i, h(plan[i][k]), name.toLowerCase() + ' on ' + DOW[i], ' h')}</div>` : ''}`;
   const editor = i => `<section class="card" id="wedit"><div class="row"><h2 style="margin:0">${DOW[i]}${addDays(ws, i) === t ? ' · today' : ''}</h2><span class="sub" id="rest">${plan[i].gym + plan[i].vault ? '' : 'Rest day'}</span></div>
       ${hours('gym', i, nm[0])}
       ${nm[1] || plan[i].vault ? hours('vault', i, nm[1] || 'Other') : ''}
       ${plan[i].gym + plan[i].vault ? `<label class="f" style="margin-top:8px"><span>Usually starts at (optional, for Fuel now)</span>
         <input type="time" id="wat" value="${plan[i].at != null ? String(Math.floor(plan[i].at / 60)).padStart(2, '0') + ':' + String(plan[i].at % 60).padStart(2, '0') : ''}"></label>` : ''}
-      <p class="note">Tap the hours, or use − and + for 15-minute steps. This is your usual week; it repeats.</p></section>`;
+      <p class="note">This is your usual week. It repeats.</p></section>`;
   return {
     cta: ['Log a session', () => logSession()],
     html: `${workSwitch(p, 'week')}<h1>Week</h1>
@@ -317,6 +320,7 @@ export async function weekView() {
     <div id="wstrip">${strip()}</div>
     <div id="weditor">${editor(weekPick)}</div>`,
     bind(root) {
+      const redraw = (i, focus) => { root.querySelector('#wtot').textContent = total() + ' h'; root.querySelector('#weditor').innerHTML = editor(i); root.querySelector('#wstrip').innerHTML = strip(); root.querySelector(focus)?.focus({ preventScroll: true }); };
       root.addEventListener('change', async e => {
         if (e.target.id !== 'wat') return;
         const m = /^(\d{2}):(\d{2})$/.exec(e.target.value);
@@ -328,27 +332,21 @@ export async function weekView() {
         if (pick) { weekPick = +pick.dataset.wd; root.querySelector('#wstrip').innerHTML = strip(); root.querySelector('#weditor').innerHTML = editor(weekPick); return; }
         const chip = e.target.closest('[data-wh]');
         if (chip) {
-          const [k, i, m] = chip.dataset.wh.split(':'); plan[+i][k] = +m; await saveProfile(p);
-          root.querySelector('#wtot').textContent = total() + ' h';
-          root.querySelector('#weditor').innerHTML = editor(+i); root.querySelector('#wstrip').innerHTML = strip();
-          root.querySelector(`[data-wh="${chip.dataset.wh}"]`)?.focus(); return;
+          const [k, i] = chip.dataset.wh.split(':');
+          return popout(chip, times(plan[+i][k]), plan[+i][k], async v => { plan[+i][k] = v === 'more' ? LONG + 15 : +v; await saveProfile(p); redraw(+i, `[data-wh="${k}:${i}"]`); }, { label: chip.getAttribute('aria-label') });
         }
         const b = e.target.closest('button[data-d]'); if (!b) return;
         const [k, i] = b.closest('[data-step]').dataset.step.split(':');
         plan[+i][k] = Math.min(600, Math.max(0, plan[+i][k] + +b.dataset.d * 15));
         await saveProfile(p);
-        b.closest('[data-step]').querySelector('.num').textContent = h(plan[+i][k]) + ' h';
-        root.querySelector('#wtot').textContent = total() + ' h';
-        root.querySelector('#rest').textContent = plan[+i].gym + plan[+i].vault ? '' : 'Rest day';
-        root.querySelectorAll(`[data-wh^="${k}:${i}:"]`).forEach(c => c.setAttribute('aria-pressed', +c.dataset.wh.split(':')[2] === plan[+i][k]));
-        if (!root.querySelector('#wat') !== !(plan[+i].gym + plan[+i].vault)) root.querySelector('#weditor').innerHTML = editor(+i);
-        root.querySelector('#wstrip').innerHTML = strip();
+        redraw(+i, plan[+i][k] > LONG ? `[data-step="${k}:${i}"] [data-d="${b.dataset.d}"]` : `[data-wh="${k}:${i}"]`);
       }));
     },
   };
 }
 
 // Log a new session, or edit an existing one (pass the entry).
+const EFFORT = ['Rest', 'Very easy', 'Easy', 'Moderate', 'Somewhat hard', 'Hard', 'Hard', 'Very hard', 'Very hard', 'Very hard', 'Maximal']; // after Foster's 0-to-10 session scale
 export function logSession(existing) {
   const p = profile();
   let day = existing?.day || today();
@@ -359,8 +357,8 @@ export function logSession(existing) {
       <div class="row" style="margin:8px 0"><span class="lbl" style="margin:0">Day</span><span id="dp"></span></div>
       ${sessionNames(p)[1] || s.kind === 'vault' ? `<div class="seg" role="group" aria-label="Session type"><button data-k="gym">${esc(sessionNames(p)[0])}</button><button data-k="vault">${esc(sessionNames(p)[1] || 'Other')}</button></div>` : ''}
       <div class="q"><p class="lbl">Minutes</p>${stepper('min', s.minutes, 'minutes')}</div>
-      <div class="q"><p class="lbl">How hard was it overall? (0 = rest, 10 = maximal)</p>
-        <div class="seg" role="group" aria-label="Session effort">${[...Array(11).keys()].map(v => `<button data-e="${v}" style="min-width:44px">${v}</button>`).join('')}</div></div>
+      <div class="q"><p class="lbl">How hard was it overall?</p>
+        ${slider('effort', s.effort, { min: 0, max: 10, label: 'Session effort', lo: '0 · Rest', hi: '10 · Maximal', words: EFFORT, show: true })}</div>
       <p class="sub" id="load"></p>
     </div>
     <button class="cta" id="save">Save</button>
@@ -368,7 +366,6 @@ export function logSession(existing) {
   const draw = () => {
     el.querySelector('#dp').innerHTML = dayPicker(day, today(), 'Session day');
     el.querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === s.kind));
-    el.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.e === s.effort));
     el.querySelector('[data-step="min"] .num').textContent = s.minutes;
     el.querySelector('#load').textContent = `Load: ${s.minutes} × ${s.effort} = ${s.minutes * s.effort}`;
   };
@@ -377,7 +374,6 @@ export function logSession(existing) {
     if (b.id === 'x') return close();
     if (b.dataset.dayshift) { const nd = addDays(day, +b.dataset.dayshift); if (nd <= today() && nd >= addDays(today(), -60)) day = nd; }
     if (b.dataset.k) s.kind = b.dataset.k;
-    if (b.dataset.e) s.effort = +b.dataset.e;
     if (b.dataset.d) s.minutes = Math.min(600, Math.max(15, Math.round((s.minutes + +b.dataset.d * 15) / 15) * 15));
     if (b.id === 'save') {
       await saveEntry('session', s, existing ? { id: existing.id, day, ts: existing.ts } : { day });
@@ -388,6 +384,7 @@ export function logSession(existing) {
     }
     draw();
   }));
+  el.addEventListener('input', e => { if (e.target.dataset.sl === 'effort') { s.effort = +e.target.value; draw(); } });
   draw();
 }
 

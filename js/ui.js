@@ -32,6 +32,12 @@ export function announce(text) {
   setTimeout(() => { live.textContent = text; }, 50);
 }
 
+// The phone's own voice, so it works offline (kid mode, and sets with the voice turned on).
+export function speak(text) {
+  try { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; speechSynthesis.speak(u); } catch { /* no voice on this device */ }
+}
+export const hush = () => { try { window.speechSynthesis?.cancel(); } catch { /* none */ } };
+
 // Runs an async handler at most once at a time, so double-taps can't double-save.
 // A quick second tap on a sheet's button would land on whatever sits under it once the sheet
 // closes (a double-tapped "Add" opened the camera), so real taps are ignored for a moment after.
@@ -74,10 +80,10 @@ export function overlay(content, { label = 'Dialog', id } = {}) {
   el.addEventListener('keydown', e => {
     if (e.key === 'Escape') { el.querySelector('[data-close]')?.click(); return; }
     // Return saves a sheet with a single box (2.15): weigh-in, calorie target, a name. After the sheet's own handlers, so a search box keeps its Enter.
-    if (e.key === 'Enter' && e.target.matches('input:not([type=search]):not([type=checkbox]):not([type=file])')) {
+    if (e.key === 'Enter' && e.target.matches('input:not([type=search]):not([type=checkbox]):not([type=file]):not([type=range])')) {
       setTimeout(() => {
         if (e.defaultPrevented || !el.isConnected) return;
-        const boxes = [...el.querySelectorAll('input:not([type=checkbox]):not([type=file]), textarea, select')].filter(n => n.offsetParent !== null);
+        const boxes = [...el.querySelectorAll('input:not([type=checkbox]):not([type=file]):not([type=range]), textarea, select')].filter(n => n.offsetParent !== null);
         const main = [...el.querySelectorAll('button.cta')].filter(n => n.offsetParent !== null && !n.hasAttribute('data-close'));
         if (boxes.length === 1 && main.length === 1) main[0].click();
       }, 0);
