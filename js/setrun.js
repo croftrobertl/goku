@@ -61,7 +61,7 @@ export async function playSet({ name, kind = 'mobility', items, flow = false, ro
     const r = s.i ? Math.ceil(s.i / per) : 1; return `Round ${r} of ${rounds} · ${word} ${r === 1 ? s.i + 1 : s.i - (r - 1) * per} of ${r === 1 ? per + 1 : per}`; };
   let was = 'on';
   function show() { // a new move or side
-    const s = cur(), m = moveById(s.id), art = artOf(m.id), next = steps[at + 1], title = nameIn(m, kind), circle = breathing(m.id);
+    const s = cur(), m = moveById(s.id), art = s.pic ? { end: s.pic, one: true } : artOf(m.id), next = steps[at + 1], title = nameIn(m, kind), circle = breathing(m.id);
     const cue = steady ? (steadyMark(p, m.id) ? 'Ask first. ' + CUE : steadyNote(p, m.id) || (stretches(m.id) && !asIs(m.id) ? CUE : '')) : '';
     const how = `<details class="show"${art || flow || circle ? '' : ' open'}><summary><b>How to do it</b></summary><ol class="steps">${m.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>`;
     $('#sbody').innerHTML = `<p class="sub scount" data-raw>${where(s)}</p><h1 data-raw>${esc(title)}</h1>

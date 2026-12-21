@@ -11,7 +11,8 @@ import { steadyOn, steadyMark, askFirst, asIs, STEADY_SETS } from './steady.js';
 export const HOLDS = [15, 20, 30, 45, 60], MAX_SET = 20, MAX_SETS = 12;
 const WARM = AREAS.mobility.at(-1); // moving warm-ups, which don't stand in for a held stretch
 const GROUP = { stretches: 'mobility', yoga: 'yoga', pilates: 'pilates' }; // a tab on Moves, and its group
-export const thumb = id => { const a = artOf(id); return `<span class="lthumb${a ? ' art' : ''}" aria-hidden="true">${a ? `<img src="${a.end}" alt="" loading="lazy" decoding="async">` : miniMap(id)}</span>`; };
+// pic: a set's own drawing of a move, when the move's usual one shows it another way (lying down, or with dumbbells).
+export const thumb = (id, pic) => { const a = pic ? { end: pic } : artOf(id); return `<span class="lthumb${a ? ' art' : ''}" aria-hidden="true">${a ? `<img src="${a.end}" alt="" loading="lazy" decoding="async">` : miniMap(id)}</span>`; };
 export const mark = (p, id) => steadyMark(p, id) ? `<span class="askmark">${steadyMark(p, id)}</span>` : '';
 
 // ---------- A ready-made set, with the person's own swaps ----------
@@ -42,7 +43,7 @@ export async function openRoutine(id) {
   const { el, close } = overlay('', { label: r.name }), inner = el.querySelector('.inner');
   const row = x => { const m = moveById(x.id); if (!m) return '';
     const name = nameIn(m, r.kind), sub = [amount(x), name !== m.name ? `Also called ${m.name}` : ''].filter(Boolean).join(' · '), from = x.was || x.id;
-    return `<li class="srow"><button class="librow" data-mv="${m.id}">${thumb(m.id)}<span class="ltext"><b data-raw>${esc(name)}</b><span class="chain" data-raw>${mark(p, m.id)}${esc(sub)}${x.note ? `<br>${esc(x.note)}` : ''}${x.was ? `<br>In place of ${esc(nameIn(moveById(x.was), r.kind))}` : ''}</span></span></button>${r.flow ? '' : `<button class="cta2 swapb" data-swap="${from}" aria-label="Swap ${esc(name)}">Swap</button>`}</li>`; };
+    return `<li class="srow"><button class="librow" data-mv="${m.id}">${thumb(m.id, x.pic)}<span class="ltext"><b data-raw>${esc(name)}</b><span class="chain" data-raw>${mark(p, m.id)}${esc(sub)}${x.note ? `<br>${esc(x.note)}` : ''}${x.was ? `<br>In place of ${esc(nameIn(moveById(x.was), r.kind))}` : ''}</span></span></button>${r.flow ? '' : `<button class="cta2 swapb" data-swap="${from}" aria-label="Swap ${esc(name)}">Swap</button>`}</li>`; };
   const draw = () => { const items = itemsOf(p, r), top = inner.querySelector('.scroll')?.scrollTop || 0; inner.innerHTML = `<div class="row mhead"><h1 style="text-align:left" data-raw>${esc(r.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="mactions"><button class="cta" id="rgo">Start</button></div>
     <div class="scroll"><p class="sub" style="text-align:center" data-raw>About ${minutesOf(p, r)} minutes · ${LEVELS[r.level]} · ${r.moves.length} ${r.flow ? 'steps' : 'moves'}</p>

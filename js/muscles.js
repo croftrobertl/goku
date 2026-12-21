@@ -104,7 +104,7 @@ const ART = {
   'reverse-lunge': ['0129', 'Shown holding dumbbells.'], 'forward-lunge': ['0115', 'Shown holding dumbbells.'], 'walking-lunge': ['0121'],
   'step-up': ['0137', 'Shown holding dumbbells.'], 'glute-bridge': ['0109'], 'db-rdl': ['0118', 'Shown with a barbell; dumbbells move the same way.'],
   'kb-deadlift': ['0107', 'Shown with dumbbells; a kettlebell moves the same way.'], 'bb-deadlift': ['0099'],
-  'calf-raise': ['0281', 'Shown with a barbell on the back.'], 'good-morning': ['0101', 'Shown with a barbell on the back.'], 'side-plank': ['0113'],
+  'good-morning': ['0101', 'Shown with a barbell on the back.'], 'side-plank': ['0113'],
   crunch: ['0291', 'Shown with the feet up on a bench.'], bicycle: ['0284'], 'reverse-crunch': ['0287'], 'leg-raise': ['0021', 'Shown lying on a bench.'],
   'reverse-fly': ['0032', 'Shown with the head resting on a bench.'],
   // 2.9 (review 5): more Everkinetic matches, each checked by eye against Goku's steps.
@@ -122,7 +122,7 @@ const GPT = new Set(['wall-pushup', 'knee-pushup', 'curl-up', 'bw-squat', 'knee-
   'slider-reverse-lunge', 'slider-bridge-curl', 'vest-reverse-lunge', // 2.35 (review 54)
   'dome-balance', 'dome-step-up', 'dome-walk-over', 'dome-kneel', 'dome-plank', 'dome-toe-tap', 'dome-lunge', // 2.37 (review 57)
   'db-floor-press', 'db-floor-fly', 'db-squeeze-press', 'db-floor-pullover', 'incline-pushup', 'db-shoulder-press', 'box-squat', 'dead-bug', 'db-row', 'bird-dog', // workout videos (review 69)
-  'ab-wheel', // drawings 76: an ab wheel instead of a barbell
+  'ab-wheel', 'calf-raise', // drawings 76: an ab wheel and no weight instead of a barbell
   'crown-spot', 'child-pose', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'wall-l-shape', 'forearm-stand', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold', 'bridge-pose', 'wall-handstand']); // review 71 and the Dec. 16 picks
 const GPT_NOTE = { 'aw-side-leg-lift': 'Shown with the ankle weight.' };
 // 2.45: the stretches, yoga poses and Pilates moves have one drawing each, the position to copy (list kept by tools/poses.mjs in js/poses.js).
