@@ -49,15 +49,18 @@ export function vocabulary(texts) {
 
 // The closest real word for a typed one (or the word itself when it's already known).
 // With fix off, only plurals are matched: "eggs" finds "egg", but "biscoff" stays "biscoff".
-export function correct(vocab, w, fix = true) {
-  if (w.length < 3 || vocab.has(w)) return w;
-  if (w.endsWith('s') && vocab.has(w.slice(0, -1))) return w.slice(0, -1);
-  if (vocab.has(w + 's')) return w + 's';
+// rare (2.46): with fix on, a word used by fewer than this many items counts as unknown ("chiken" is on 2 food labels),
+// and it is never the fix offered.
+export function correct(vocab, w, fix = true, rare = 0) {
+  const known = x => fix && rare ? vocab.get(x) >= rare : vocab.has(x);
+  if (w.length < 3 || known(w)) return w;
+  if (w.endsWith('s') && known(w.slice(0, -1))) return w.slice(0, -1);
+  if (known(w + 's')) return w + 's';
   if (!fix) return w;
   const max = w.length < 5 ? 1 : 2;
   let best = null, bd = max + 1, bc = 0;
   for (const [cand, count] of vocab) {
-    if (Math.abs(cand.length - w.length) > max) continue;
+    if (Math.abs(cand.length - w.length) > max || count < rare) continue;
     const d = dist(w, cand, max);
     if (d < bd || (d === bd && (cand[0] === w[0]) && count > bc)) { best = cand; bd = d; bc = count; }
   }
@@ -66,15 +69,18 @@ export function correct(vocab, w, fix = true) {
 
 // Turns a typed query into the words to look for: synonyms first, then spelling fixes.
 // Returns { groups: [[alternatives...], ...], fixed: the corrected query or '' when unchanged }.
-export function expand(vocab, q, { fix = true } = {}) {
+// The other number form of a word, when the list uses it (2.46): "bananas" also looks for "banana", "strawberry" for "strawberries".
+const numberForms = (vocab, w) => (w.length < 4 ? [] : w.endsWith('ies') ? [w.slice(0, -3) + 'y', w.slice(0, -1)] : w.endsWith('s') ? [w.slice(0, -1), ...(w.endsWith('es') ? [w.slice(0, -2)] : [])]
+  : [w + 's', w + 'es', ...(w.endsWith('y') ? [w.slice(0, -1) + 'ies'] : [])]).filter(x => vocab.has(x));
+export function expand(vocab, q, { fix = true, rare = 0 } = {}) {
   const typed = words(q.replace(/-/g, ' '));
   const joined = typed.join('');
   const groups = [], shown = [];
   for (const w of SYNONYMS[joined] && typed.length > 1 ? [joined] : typed) {
     // The typed word always counts too, so "mac" finds the Big Mac as well as macaroni.
     if (SYNONYMS[w]) { groups.push([...new Set([...SYNONYMS[w], w])]); shown.push(w); continue; }
-    const c = correct(vocab, w, fix);
-    groups.push(c === w ? [w] : [c, w]); shown.push(c);
+    const c = correct(vocab, w, fix, rare);
+    groups.push([...new Set([c, w, ...numberForms(vocab, w)])]); shown.push(c);
   }
   const fixed = shown.join(' ');
   return { groups, fixed: fixed !== typed.join(' ') && !typed.some(w => SYNONYMS[w]) ? fixed : '' };
@@ -93,11 +99,12 @@ export function complete(vocab, q, n = 5) {
 // Exact first (2.8): search what was typed (synonyms and plurals only). Only when that finds
 // nothing is a spelling fix tried, and then it's offered, not used: the result is empty with
 // .suggest set to the corrected words, so "biscoff" never quietly turns into "butter".
-export function exactFirst(vocab, q, run) {
+// rare (2.46, food search only): a word that fewer than this many items use is probably a slip ("spagetti" is on one label),
+// so when fewer than that many items matched, its fix is offered beside them.
+export function exactFirst(vocab, q, run, rare = 0) {
   const out = run(expand(vocab, q, { fix: false }).groups);
-  if (out.length) return out;
-  const { groups, fixed } = expand(vocab, q);
-  const none = [];
-  none.suggest = fixed && run(groups.map(g => [g[0]])).length ? fixed : '';
-  return none;
+  if (out.length >= (rare || 1)) return out;
+  const { groups, fixed } = expand(vocab, q, { rare });
+  out.suggest = fixed && run(groups.map(g => [g[0]])).length ? fixed : '';
+  return out;
 }

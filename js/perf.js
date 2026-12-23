@@ -9,7 +9,7 @@ import { DOW, addDays, weekStart, weekday, prettyDay, daysBetween } from './time
 import { AREAS } from './validate.js';
 import { musclesReady } from './muscles.js';
 import { coachCard, bindCoach, ageOf, choices } from './coach.js';
-import { fuelCard, timingCard, fuelNowCard } from './fuel.js';
+import { fuelCard, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
 import { loggedEntries } from './insights.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge } from './homecards.js';
 import { trendCard, weeklyLoad } from './trend.js';
@@ -146,7 +146,7 @@ export async function home() {
       ['compare', perfCompareCard(p, all, t)],
       ['trend', `${trendCard(p, all, t)}`],
       ['feelgrid', feelGrid(all.filter(e => e.type === 'checkin'), t, { q: PERF_Q, sleepTarget: sleepTarget(p), attr: 'ci', where: 'as a check-in' })],
-      ['fuel', `${on(p, 'fuel') ? fuelCard(p, fuelMin, { title: fuelMin ? 'Fuel today' : 'Fuel · rest day' }) : ''}`],
+      ['fuel', `${on(p, 'fuel') ? fuelCard(p, fuelMin, { title: fuelMin ? 'Fuel today' : 'Fuel · rest day', hard: Math.max(planned.gym + planned.vault, hardMinutes(doneToday)) }) : ''}`],
       ['timing', `${on(p, 'fuel') ? timingCard(p, fuelMin) : ''}`],
       ['saga', sagaCard(arcs, t, { skills, all })],
       ['longday', `${on(p, 'fuel') && planned.gym + planned.vault >= 240 ? `<section class="card"><p class="lbl">Long day</p>

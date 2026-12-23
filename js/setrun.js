@@ -17,7 +17,9 @@ export const srcLinks = list => (list || []).map(i => SRC[i]).filter(Boolean).ma
 // A breathing move done in rounds runs on the clock, so nobody has to tap with their eyes closed.
 const timed = x => x.secs || (breathing(x.id) ? x.reps * cycleSecs(x.id) : 0);
 const itemSecs = x => (timed(x) || x.reps * REP) * (x.sides || 1);
-export const setMinutes = items => Math.max(1, Math.round(items.reduce((a, x) => a + itemSecs(x) + GAP * (x.sides || 1), 0) / 60));
+// flow: one lead-in before the first pose, and none between poses.
+export const setSecs = (items, flow = false) => items.reduce((a, x) => a + itemSecs(x) + (flow ? 0 : GAP * (x.sides || 1)), flow ? GAP : 0);
+export const setMinutes = items => Math.max(1, Math.round(setSecs(items) / 60));
 const long = n => n >= 60 && n % 60 === 0 ? `${n / 60} minute${n === 60 ? '' : 's'}` : `${n} seconds`;
 export const amount = x => (x.secs ? long(x.secs) : breathing(x.id) ? `${x.reps} breaths` : `${x.reps} times`) + (x.sides === 2 ? ' each side' : '');
 // One entry per side, in order.
@@ -39,7 +41,8 @@ async function askHurt(p, items, kind) {
 
 // ---------- Playing a set ----------
 // rounds: a sun salutation says which round this is. flow: breath by breath, with a lead-in only before the first pose.
-export async function playSet({ name, kind = 'mobility', items, flow = false, rounds = 0 }) {
+// after: { name, open } for the set that follows this one well (2.46). It is named once, when this set is saved.
+export async function playSet({ name, kind = 'mobility', items, flow = false, rounds = 0, after = null }) {
   const can = () => !window.goku.busy && !document.getElementById('moverun');
   if (!items.length || !can()) return;
   const p = profile(), play = await askHurt(p, items, kind); if (!play || !can() || profile()?.id !== p.id) return;
@@ -114,7 +117,7 @@ export async function playSet({ name, kind = 'mobility', items, flow = false, ro
     const saving = keep && worked > 0;
     try { if (saving) await saveEntry('activity', { kind: act, name: name.slice(0, 40), minutes: mins, effort }, { id: `set-${p.id}-${startedAt}`, day: today(), ts: startedAt }); }
     finally { hush(); keepAwake(false); window.goku.busy = false; close(); window.goku.render(); window.goku.idle?.(); }
-    if (saving) { say('You are done. Well done.'); toast(`Saved: ${name}, ${done.size} of ${total} done, ${mins} minute${mins === 1 ? '' : 's'}.`, 5000); }
+    if (saving) { say('You are done. Well done.'); toast(`Saved: ${name}, ${done.size} of ${total} done, ${mins} minute${mins === 1 ? '' : 's'}.${after ? ` Do this next: ${after.name}.` : ''}`, after ? 12000 : 5000, after ? ['Open It', after.open] : null); }
   }
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b || closed) return; unlockAudio();

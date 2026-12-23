@@ -52,7 +52,8 @@ const checksOf = p => { const k = steadyOn(p) ? 'steady' : 'reach'; return [k, (
 // Only good news is compared: a shorter reach or balance just shows its number.
 function checkText(p, k, list) {
   const now = list.at(-1), first = list[0], amount = k === 'steady' ? `${plural(now.v, 'second')} on your weaker side.` : now.v ? `${reach(now.v, p)} from the floor.` : 'Your fingertips touch the floor.';
-  const gain = k === 'steady' ? now.v - first.v : round(length(first.v, p) - length(now.v, p), 2); // the difference of the two numbers shown if (list.length < 2 || gain <= 0) return amount;
+  const gain = k === 'steady' ? now.v - first.v : round(length(first.v, p) - length(now.v, p), 2); // the difference of the two numbers shown
+  if (list.length < 2 || gain <= 0) return amount;
   const when = month(first.day) + (first.day.slice(0, 4) === now.day.slice(0, 4) ? '' : ' ' + first.day.slice(0, 4));
   return `${amount} That is ${k === 'steady' ? `${plural(gain, 'second')} longer` : `${reachText(gain, p)} closer`} than in ${when}.`;
 }

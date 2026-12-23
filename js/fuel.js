@@ -30,6 +30,14 @@ const CARB_TIERS = [
   [Infinity, 'Very high day (4+ hours)', 8, 12],
 ];
 export const carbTier = minutes => CARB_TIERS.find(t => minutes < t[0]);
+// Minutes of other training that count toward the tier (2.46): the statement's higher tiers are for training loads, so an
+// activity counts at effort 5 ("Hard") or above. Walking, stretching and the like count only when rated 7 ("Very hard") or
+// above, and never from an Apple Health import, which carries no real effort.
+const EASY_KINDS = ['hike', 'stretch', 'yoga', 'pilates', 'golf', 'bowling', 'archery'];
+export const hardMinutes = acts => acts.reduce((a, e) => { const d = e.data, easy = EASY_KINDS.includes(d.kind);
+  return a + ((easy ? d.source !== 'health' && d.effort >= 7 : (d.effort ?? 5) >= 5) ? d.minutes || 0 : 0); }, 0);
+// Losing weight (2.46): the carbohydrate ranges are for fueling training, so the row is left out.
+const losing = p => p.about?.goal === 'leaner';
 
 // minutes: training planned for the day. Returns null until a weight is known.
 export function fuelRanges(p, minutes) {
@@ -39,7 +47,9 @@ export function fuelRanges(p, minutes) {
   const t = carbTier(minutes);
   return {
     protein: [gOf(p, 1.4), gOf(p, 2.0)], aim: gOf(p, proteinAimPer(p)),
-    perMeal: meals ? gOf(p, 0.25) : null,
+    // Per meal (2.46): 0.25 to 0.40 g per kg, the whole range, so the meals can add up to the day; snack is set when they cannot.
+    perMeal: meals ? gOf(p, 0.25) : null, perMealTop: meals ? gOf(p, 0.4) : null,
+    snack: !!meals && meals * gOf(p, 0.4) < gOf(p, proteinAimPer(p)),
     meals,
     carbs: [gOf(p, t[2]), gOf(p, t[3])], tier: t[1],
   };
@@ -47,8 +57,10 @@ export function fuelRanges(p, minutes) {
 
 const why = (k, m) => `<button class="why" data-why="${k}" data-arg="${+m || 0}">Why?</button>`;
 
-export function fuelCard(p, minutes, { title = 'Fuel today', planned = 0 } = {}) {
-  const r = fuelRanges(p, minutes);
+// hard (2.46): the minutes that set the carbohydrate tier (circuits and practices, plus hardMinutes of other training); all of them when left out.
+export function fuelCard(p, minutes, { title = 'Fuel today', planned = 0, hard = null } = {}) {
+  const tierMin = hard == null ? minutes : Math.min(hard, minutes), lose = losing(p);
+  const r = fuelRanges(p, tierMin);
   if (!r) return `<section class="card"><p class="lbl">${esc(title)}</p>
     <p class="sub">Add your weight and Goku sizes protein and carbohydrate ranges for you.</p>
     <button class="cta2" data-setup="body" style="margin-top:8px;width:100%">Add my weight</button></section>`;
@@ -59,12 +71,12 @@ export function fuelCard(p, minutes, { title = 'Fuel today', planned = 0 } = {})
   return `<section class="card"><p class="lbl">${esc(title)}</p>
     <div class="row" style="margin-top:4px"><span>Protein<sup>1</sup> ${why('protein', minutes)}</span><b class="num">${r.protein[0]}–${r.protein[1]} g</b></div>
     ${own ? `<p class="sub" style="text-align:right">your target ${own} g ${own < r.protein[0] ? 'is below this range' : own > r.protein[1] ? 'is above this range' : 'sits inside it ✓'}</p>` : ''}
-    ${r.perMeal ? `<p class="sub" style="text-align:right">about ${r.perMeal} g at each of your ${r.meals} meals<sup>1</sup></p>` : ''}
-    <div class="row" style="margin-top:8px"><span>Carbohydrate<sup>2</sup> ${why('carbs', minutes)}</span><b class="num">${r.carbs[0]}–${r.carbs[1]} g</b></div>
-    <p class="sub" style="text-align:right">${esc(r.tier)}</p>
+    ${r.perMeal ? `<p class="sub" style="text-align:right">About ${r.perMeal}–${r.perMealTop} g at each of your ${r.meals} meals.<sup>1</sup>${r.snack ? ` That reaches ${r.meals * r.perMealTop} g at most, so add a protein snack to reach ${r.aim} g.` : ''}</p>` : ''}
+    ${lose ? '' : `<div class="row" style="margin-top:8px"><span>Carbohydrate<sup>2</sup> ${why('carbs', tierMin)}</span><b class="num">${r.carbs[0]}–${r.carbs[1]} g</b></div>
+    <p class="sub" style="text-align:right">${esc(r.tier)}</p>`}
     ${ideas.length ? `<p class="sub" style="margin-top:8px">Protein ideas: ${ideas.map(esc).join(' · ')}</p>` : ''}
-    ${sources([`${ratio(p, 1.4, '2.0')} a day; about ${ratio(p, 0.25)} per meal. ${esc(SOURCES.issn)}`, `${ratio(p, 3, 12)} a day by training load. ${esc(SOURCES.acsm)}`], { numbered: true })}
-    ${minutes ? `<p class="note">Counting ${minutes} minutes of training today${planned ? `, including your planned ${planned}-minute circuit` : ''}.</p>` : ''}
+    ${sources([`${ratio(p, 1.4, '2.0')} a day; ${ratio(p, 0.25, '0.40')} per meal. ${esc(SOURCES.issn)}`, ...(lose ? [] : [`${ratio(p, 3, 12)} a day by training load. ${esc(SOURCES.acsm)}`])], { numbered: true })}
+    ${minutes ? `<p class="note">Counting ${minutes} minutes of training today${planned ? `, including your planned ${planned}-minute circuit` : ''}.${!lose && tierMin < minutes ? ` The carbohydrate range counts the ${tierMin} minutes at hard effort or above.` : ''}</p>` : ''}
     <p class="note">${isMinor(p) ? 'These ranges come from studies of adults. For athletes under 18, a pediatrician or sports dietitian should confirm them.'
       : 'General ranges, not a prescription. A sports dietitian can fine-tune them.'}</p></section>`;
 }

@@ -17,10 +17,10 @@ import { esc, overlay, guard, toast, sources, ask } from './ui.js';
 
 // Circuit groups for each catalog group.
 const SLOT = { push: 'push', pull: 'pull', legs: 'legs', core: 'core', power: 'power', cardio: 'power', mobility: 'joints', yoga: 'joints', pilates: 'joints' };
-// The starter library's names, so its exercises get a "?" too.
-const ALIAS = { 'perfect pushup': 'pushup', 'trx row': 'trx-row', 'db goblet squat': 'goblet-squat', 'hanging leg raise': 'hanging-leg-raise',
+// The starter library's names, so its exercises get a "?" too. Names from before 2.46 stay, so older profiles and history still match.
+const ALIAS = { 'perfect pushup': 'pushup', 'push-up': 'pushup', 'trx row': 'trx-row', 'db goblet squat': 'goblet-squat', 'hanging leg raise': 'hanging-leg-raise',
   'db push press': 'db-push-press', 'playset pull-up': 'pullup', 'trx chest press': 'trx-chest-press', 'db row': 'db-row',
-  'db reverse lunge': 'reverse-lunge', 'pike pushup': 'pike-pushup', 'prone y-t-w raise': 'ytw', 'bodyweight squat': 'bw-squat',
+  'db reverse lunge': 'reverse-lunge', 'pike pushup': 'pike-pushup', 'pike push-up': 'pike-pushup', 'headstand at the wall': 'tripod-headstand', 'prone y-t-w raise': 'ytw', 'bodyweight squat': 'bw-squat',
   'split squat': 'split-squat', 'dead bug': 'dead-bug', 'broad jump': 'broad-jump', 'copenhagen plank': 'copenhagen' };
 // An old "Bridge (back bend)" was saved under the id that is the hip lift now (2.45): its name says which one it is.
 export const moveFor = ex => ex?.moveId === 'bridge-pose' && /back ?bend/i.test(ex.name || '') ? moveById('wheel') : moveById(ex?.moveId) || moveById(ALIAS[String(ex?.name || '').trim().toLowerCase()])

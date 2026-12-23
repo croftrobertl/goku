@@ -7,7 +7,7 @@ import { discardGuard, esc, toast, ask, overlay, stepper, unlockAudio, beep, sou
 import { clock, prettyDay, weekStart, addDays, dayKey, activeSecs } from './time.js';
 import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volume, volumeUnit, volumeSteps } from './units.js';
 import { coachCard, bindCoach, isMinor } from './coach.js';
-import { fuelCard, fuelRanges, timingCard, fuelNowCard } from './fuel.js';
+import { fuelCard, fuelRanges, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
 import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
 import { openNutritionDay, nutritionDays, dayTotals } from './nutrition.js';
@@ -41,14 +41,14 @@ export const tabs = p => movesOn(p) ? [['moves', 'Moves'], ['home', 'Workouts'],
   ...(on(p, 'nutrition') ? [['nutrition', 'Nutrition']] : []), ['history', 'History'], ['settings', 'Settings'], ['saga', W('saga'), 'hidden']];
 
 // gravity: [rounds, rest seconds, time cap minutes, drop stages used]
-export const GRAVITY = { 10: [3, 90, 14, 1], 20: [4, 75, 16, 2], 50: [4, 45, 20, 99], 100: [5, 30, 24, 99] };
+export const GRAVITY = { 10: [3, 90, 24, 1], 20: [4, 75, 26, 2], 50: [4, 45, 20, 99], 100: [5, 30, 24, 99] };
 const SLOTS = ['push', 'pull', 'legs', 'core'];
 const STALE_MS = 3 * 3600000; // an untouched workout older than this asks before resuming
 
 // [name, group, drop chain, module, equipment]. bw = bodyweight only. A new profile's library
 // keeps only what its equipment answer allows, so every group still has an option.
 const SEED = [
-  ['Perfect Pushup', 'push', ['deficit', 'flat', 'knees'], null, 'bw'],
+  ['Push-up', 'push', ['deficit', 'flat', 'knees'], null, 'bw'],
   ['TRX row', 'pull', ['steep', 'mid', 'shallow'], null, 'trx'],
   ['DB goblet squat', 'legs', ['heavy', 'medium', 'bodyweight'], null, 'db'],
   ['Hanging leg raise', 'core', ['straight legs', 'bent knees'], null, 'bar'],
@@ -59,13 +59,13 @@ const SEED = [
   ['TRX chest press', 'push', ['steep', 'mid', 'shallow'], null, 'trx'],
   ['DB row', 'pull', ['heavy', 'medium', 'light'], null, 'db'],
   ['DB reverse lunge', 'legs', ['heavy', 'light', 'bodyweight'], null, 'db'],
-  ['Pike pushup', 'push', ['feet raised', 'floor', 'kneeling'], null, 'bw'],
+  ['Pike push-up', 'push', ['feet raised', 'floor', 'kneeling'], null, 'bw'],
   ['Prone Y-T-W raise', 'pull', ['slow 3-second hold', 'standard'], null, 'bw'],
   ['Bodyweight squat', 'legs', ['tempo squat', 'squat', 'chair squat'], null, 'bw'],
   ['Split squat', 'legs', ['rear foot raised', 'split squat', 'hand-assisted'], null, 'bw'],
   ['Dead bug', 'core', ['straight legs', 'bent knees'], null, 'bw'],
   ['Broad jump', 'power', ['quality reps only'], 'soccer', 'bw'],
-  ['Copenhagen plank', 'joints', ['long lever', 'short lever'], 'soccer', 'bw'],
+  ['Copenhagen plank', 'joints', ['long lever', 'short lever'], 'soccer', 'bench'],
   // 2.8: gym starters, kept only for people who have the machines
   ['Machine chest press', 'push', ['heavy', 'medium', 'light'], null, 'machine'],
   ['Lat pulldown', 'pull', ['heavy', 'medium', 'light'], null, 'cable'],
@@ -264,6 +264,7 @@ export async function home() {
       <p class="lbl">Today's workout</p>
       <h1 id="h-today">${p.settings.shuffleSeed ? 'Shuffled circuit' : 'Density circuit'}</h1>
       <p class="sub">${lvl(g)} · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · ${capText(rounds, rest, cap)}</p>
+      <p class="sub">Warm up first: walk or march for 5 minutes.</p>
       ${p.about?.days ? `<p class="sub wkline">This week: <b class="num">${weekCount}</b> of ${esc(p.about.days)} sessions${weekCount >= +p.about.days ? ' · goal met' : ''} ${whyBtn('weekgoal')}</p>` : ''}
       ${circuit.length ? `<button class="cta" id="enterChamber" style="margin-top:12px">${esc(W('enter'))}</button>` : ''}
       ${lastCircuit.length ? '<button class="cta2" id="sameLast" style="width:100%;margin-top:8px">Same As Last Time</button>' : ''}
@@ -297,12 +298,12 @@ export async function home() {
         ${last ? `<p class="big num">${round(sessionTotal(last) / minutes(last), 1)}</p><p class="sub">reps per minute</p>` : '<p class="sub" style="margin-top:8px">No sessions yet</p>'}
         ${paces.length >= 2 ? `${spark(paces, 'Reps per minute, last ' + paces.length + ' workouts')}<p class="sub sparknote">Last ${paces.length} · ${paces.at(-1) === paces[0] ? 'steady' : (paces.at(-1) > paces[0] ? 'up ' : 'down ') + round(Math.abs(paces.at(-1) - paces[0]), 1)}</p>` : ''}</section>
       ${eaten ? `<section class="card"><p class="lbl">Food today</p>
-        <p class="big num">${eaten.kcal.toLocaleString('en-US')}<span class="sub"> cal</span></p><p class="sub">${eaten.n ? `${eaten.p} g protein` : 'Nothing logged yet'}</p>
+        <p class="big num">${eaten.kcal.toLocaleString('en-US')}<span class="sub"> calories</span></p><p class="sub">${eaten.n ? `${eaten.p} g protein` : 'Nothing logged yet'}</p>
         ${week.filter(d => d.n).length >= 2 ? `${spark(week.map(d => d.n ? d.kcal : null), 'Calories, last 7 days')}<p class="sub sparknote">7 days${kcalAvg ? ` · avg ${kcalAvg.toLocaleString('en-US')}` : ''}</p>` : ''}</section>` : ''}
     </div>`],
       ['sleep', `${lowSleep ? `<section class="card"><p class="lbl">Recovery</p><p>You sleep about ${esc(sleepH)} hours. ${sleepMin === 8 ? 'Teens are advised to get 8–10' : 'Adults are advised to get 7 or more'}, and muscle grows during recovery.</p>
       <p class="note">Sleep: American Academy of Sleep Medicine ${sleepMin === 8 ? 'pediatric consensus, 2016' : 'and Sleep Research Society adult consensus, 2015'}.</p></section>` : ''}`],
-      ['fuel', `${on(p, 'fuel') ? fuelCard(p, (sessMin || cap) + minutesOf(todayActs), { planned: sessMin ? 0 : cap }) : ''}`],
+      ['fuel', `${on(p, 'fuel') ? fuelCard(p, (sessMin || cap) + minutesOf(todayActs), { planned: sessMin ? 0 : cap, hard: (sessMin || cap) + hardMinutes(todayActs) }) : ''}`],
       ['timing', `${on(p, 'fuel') ? timingCard(p, trainedToday || cap, { open: trainedToday > 0 }) : ''}`],
       ['risk', riskCard(p, all, t)],
       ['restday', restCard(p, all, t)],
@@ -934,7 +935,7 @@ export async function historyView() {
         <span class="chain">${s.data.sets.length} set${s.data.sets.length === 1 ? '' : 's'} · ${round(minutes(s))} min</span></span>
         <span class="row" style="gap:8px"><span class="num">${sessionTotal(s)} reps</span>
         <button class="cta2" data-edit="${esc(s.id)}" aria-label="Edit session from ${prettyDay(s.day)}">Edit</button></span></li>`).join('');
-  const dayRows = (list, inDay) => list.map(d => `<li><span>${inDay ? 'Logged' : prettyDay(d.day)}<br><span class="chain">${d.n ? `${Math.round(d.kcal).toLocaleString('en-US')} cal · ${d.n} food${d.n === 1 ? '' : 's'}` : 'no foods logged'}${d.bloat != null ? ` · bloating ${esc(d.bloat)}` : ''}</span></span>
+  const dayRows = (list, inDay) => list.map(d => `<li><span>${inDay ? 'Logged' : prettyDay(d.day)}<br><span class="chain">${d.n ? `${Math.round(d.kcal).toLocaleString('en-US')} calories · ${d.n} food${d.n === 1 ? '' : 's'}` : 'no foods logged'}${d.bloat != null ? ` · bloating ${esc(d.bloat)}` : ''}</span></span>
         <button class="cta2" data-nday="${esc(d.day)}" aria-label="Open nutrition for ${prettyDay(d.day)}">Open</button></li>`).join('');
   const solo = all.filter(e => e.type === 'move').sort((a, b) => b.ts - a.ts), mM = solo.filter(inM);
   const mS = sessions.filter(inM), mD = days.filter(inM), mA = acts.filter(inM);

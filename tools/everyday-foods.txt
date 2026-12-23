@@ -1,5 +1,6 @@
 # Everyday foods: friendly name | =exact USDA name (or comma-separated words that must all appear) | serving to offer first (start of its label)
 # An optional fourth field lists servings to drop, comma-separated (2.8.2: an egg has no "1 slice").
+# 2.46: "1 cup=123" as the serving sets its weight in grams; the USDA row the weight comes from is named in a comment above the line.
 # The USDA food each line copies is hidden from search, so it doesn't show twice; "also hide" lines hide other copies.
 # Built into data/everyday.json by tools/build-everyday.py, which prints each match for checking.
 # Fruit
@@ -9,7 +10,8 @@ also hide | =Banana, raw
 Orange | =Orange, raw | 1 fruit
 Strawberries | =Strawberries, raw | 1 cup
 Blueberries | =Blueberries, raw | 1 cup
-Raspberries | =Raspberries, raw | 1 cup
+# 1 cup is 123 g in SR Legacy "Raspberries, raw"; the survey row's 150 g is a heaped cup.
+Raspberries | =Raspberries, raw | 1 cup=123
 Grapes | =Grapes, raw | 1 cup
 Watermelon | =Watermelon, raw | 1 cup
 Cantaloupe | =Cantaloupe, raw | 1 medium wedge
@@ -34,10 +36,12 @@ Mixed salad greens | =Mixed salad greens, raw | 1 cup
 Tomato | =Tomatoes, red, ripe, raw, year round average | 1 medium
 Cucumber | =Cucumber, with peel, raw | 0.5 cup
 Bell pepper, red | =Peppers, sweet, red, raw | 1 regular
-Green beans, cooked | =Green beans, NS as to form, cooked | 1 cup
+# Plain rows since 2.46: the "NS as to form" rows include added fat.
+Green beans, cooked | =Green beans, fresh, cooked, no added fat | 1 cup
 Corn on the cob | corn, sweet, yellow, cooked, boiled, drained, with salt | 1 ear medium
-Peas, green | =Green peas, NS as to form, cooked | 1 cup
-Potato, baked | =Potato, baked, NFS | 1 medium
+Peas, green | =Green peas, fresh, cooked, no added fat | 1 cup
+# SR Legacy, whose medium potato is 173 g (the survey row's "1 medium" is 285 g).
+Potato, baked | =Potatoes, baked, flesh and skin, without salt | 1 potato medium
 Sweet potato, baked | =Sweet potato, baked, no added fat | 1 medium
 Mashed potatoes | =Potato, mashed, NFS | 1 cup
 French fries | =Potato, french fries, NFS | 1 cup
@@ -67,7 +71,8 @@ Granola | =Cereal, granola | 1 cup
 Cereal, Cheerios | =Cereals ready-to-eat, GENERAL MILLS, CHEERIOS | 1 cup
 Cereal, cornflakes | =Cereal, corn flakes, plain | 1 cup
 Crackers, saltine | =Crackers, saltine | 1 cracker
-Popcorn | =Popcorn, NFS | 1 single serving bag
+# "Popcorn, NFS" has this row's numbers, so the name says what they are (2.46).
+Popcorn, microwave, butter flavor | =Popcorn, microwave, butter flavored | 1 cup, popped
 Quinoa, cooked | =Quinoa, cooked | 1 cup
 Couscous, cooked | =Couscous, plain, cooked | 1 cup
 # Protein foods
@@ -86,7 +91,8 @@ Steak | =Beef, steak, NFS | 1 regular
 Bacon | =Pork bacon, NS as to fresh, smoked or cured, cooked | 1 medium slice
 Sausage | =Sausage, NFS | 1 bun-size or griller link
 Hot dog | =Hot dog, NFS | 1 regular
-Salmon, cooked | =Fish, salmon, NFS | 1 small/regular fillet
+# Plain cooked salmon since 2.46; "Fish, salmon, NFS" includes cooking fat (274 kcal against 206).
+Salmon, cooked | =Fish, salmon, Atlantic, farmed, cooked, dry heat | 3 oz
 Tuna, canned in water | fish, tuna, light, canned in water, drained solids | 1 can
 Shrimp, cooked | =Crustaceans, shrimp, cooked | 3 oz
 Tilapia, cooked | =Fish, tilapia, cooked, dry heat | 1 fillet
@@ -97,7 +103,8 @@ Lentils, cooked | =Lentils, from dried, no added fat | 1 cup
 Peanut butter | =Peanut butter | 1 tablespoon
 Almond butter | =Almond butter | 1 tablespoon
 Almonds | =Almonds, NFS | 1 oz
-Peanuts | =Peanuts, roasted, salted | 1 oz
+# This row has no plain ounce serving, so a true ounce is added.
+Peanuts | =Peanuts, roasted, salted | 1 oz=28.35
 Walnuts | =Walnuts, excluding honey roasted | 1 oz
 Cashews | =Nuts, cashew nuts, raw | 1 oz
 Sunflower seeds | =Sunflower seeds, NFS | 1 oz
@@ -137,7 +144,7 @@ Chicken noodle soup | =Soup, HEALTHY CHOICE Chicken Noodle Soup, canned | 1 serv
 Chili with beans | =Chili con carne with beans, canned entree | 1 cup
 Fried rice | =Rice, fried, NFS | 1 cup
 Sushi | =Sushi, NFS | 1 piece
-Caesar salad | =Caesar salad, with romaine, no dressing | 1 cup
+Caesar salad, no dressing | =Caesar salad, with romaine, no dressing | 1 cup
 Ramen bowl | =Ramen bowl, NFS | 1
 # Snacks and sweets
 Potato chips | =Potato chips, plain | 1 small single serving bag
@@ -146,13 +153,14 @@ Pretzels | =Pretzels, hard, NFS | 1 small single serving bag
 Granola bar | =Cereal or Granola bar, NFS | 1 bar
 Trail mix | =Trail mix with chocolate | 1 cup
 Dark chocolate | =Dark chocolate candy | 1 fun/snack size
-Chocolate chip cookie | =Cookie, chocolate chip | 1 medium
+Chocolate chip cookie | =Cookie, chocolate chip | 1 medium cookie
 Brownie | =Cookie, brownie, NS as to icing | 1
 Donut | =Doughnut, NFS | 1
-Blueberry muffin | =Muffin, blueberry, commercially prepared, low-fat | 1
-Chocolate cake | =Cake or cupcake, chocolate, no icing | 1
+Blueberry muffin | =Muffins, blueberry, commercially prepared (Includes mini-muffins) | 1 medium
+Chocolate cake, no icing | =Cake or cupcake, chocolate, no icing | 1
 Fruit snacks | =Candy, fruit snacks | 1 snack size
-Rice cake | =Rice cake | 1 cake
+# 1 cake is 9 g in every SR Legacy "Snacks, rice cakes" row; the survey row's 3 g is a mini cake.
+Rice cake | =Rice cake | 1 cake=9
 # Drinks
 Water | =Water, tap | 1 cup (8 fl oz)~1 fl oz*8
 Orange juice | =Orange juice, 100%, NFS | 1 cup (8 fl oz)~1 fl oz (NFS)*8

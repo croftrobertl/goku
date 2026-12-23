@@ -1,11 +1,12 @@
 // Ready-made sets, swapping a move, and the person's own named sets (2.45, reviews 77 to 79).
 import { profile, saveProfile } from './state.js';
 import { esc, overlay, ask, toast, guard, sources } from './ui.js';
-import { dropWord, popout } from './compact.js';
+import { dropWord, popout, slider } from './compact.js';
 import { MOVES, LEVELS, moveById, nameIn, sidedOf, kindOf, areaOf, searchMoves } from './moves.js';
 import { AREAS, ROUTINES } from './library.js';
 import { artOf, miniMap, musclesOf, musclesReady } from './muscles.js';
-import { playSet, setMinutes, amount, srcLinks, hurtList } from './setrun.js';
+import { playSet, setMinutes, setSecs, amount, srcLinks, hurtList } from './setrun.js';
+import { breathing } from './breath.js';
 import { steadyOn, steadyMark, askFirst, asIs, STEADY_SETS } from './steady.js';
 
 export const HOLDS = [15, 20, 30, 45, 60], MAX_SET = 20, MAX_SETS = 12;
@@ -38,22 +39,113 @@ async function setSwap(p, rid, from, to) {
   if (Object.keys(all).length) p.settings.setSwaps = all; else delete p.settings.setSwaps;
   await saveProfile(p);
 }
+// ---------- What a set needs, the set that follows it, and a set fitted to a length (2.46) ----------
+export const GEAR_NEEDS = {
+  chair: ['chair-cat-cow', 'chair-figure-four', 'chair-forward-rest', 'chair-hamstring', 'chair-side-bend', 'chair-tree', 'chair-twist', 'chair-warrior-2', 'chair-down-dog', 'foot-ball-roll', 'legs-on-chair', 'neck-side-stretch', 'seated-shin'],
+  wall: ['bent-knee-calf', 'calf-stretch', 'leg-swings', 'legs-up-wall', 'one-arm-wall-chest', 'outer-hip-lean', 'pil-footwork', 'pil-standing-leg-circle', 'pil-wall-roll-down', 'side-leg-swings', 'wall-pushup', 'wall-straddle', 'chair-down-dog', 'single-leg-balance'],
+  pillows: ['chair-forward-rest', 'shoulder-turn', 'side-lying-rest', 'splits-over-pillows'], pillow: ['half-kneel-ankle-rock', 'half-split', 'legs-on-chair', 'lunge-heel-pull', 'reclined-twist'],
+  blocks: ['splits-over-pillows'], blanket: ['camel-pose', 'gate-pose'], towel: ['pil-dart', 'towel-hamstring'], ball: ['foot-ball-roll'], counter: ['counter-lean-back'] };
+const GEAR_SAY = [['mat', 'a mat'], ['chair', 'a sturdy chair'], ['wall', 'a wall'], ['counter', 'a counter or table'], ['pillows', 'two or three pillows'], ['pillow', 'a pillow'], ['blocks', 'two blocks or thick books'], ['blanket', 'a folded blanket'], ['towel', 'a towel'], ['ball', 'a small ball']];
+const FLOOR = /\b(lie|lying|kneel|hands and knees|on the floor|on your (back|side|belly|forearms|mat)|face down|low lunge|plank)\b/i;
+// A move starts on the floor when its first step says so, or says "Sit" with no chair anywhere in the move. "Sit or stand" needs no floor.
+const onFloor = m => { const s = m.steps?.[0] || ''; return FLOOR.test(s) || (/^Sit(?! or stand)/.test(s) && !/chair/i.test(m.steps.join(' '))); };
+// r: a ready-made set, or one of their own, whose moves are plain ids. The phrases come in the order they are said.
+// Chair yoga is all done on the chair, so it always needs one and never a mat.
+export function gearFor(r) {
+  const ids = r.moves.map(x => x.id || x).filter(id => moveById(id)), has = k => ids.some(id => GEAR_NEEDS[k].includes(id));
+  const need = k => k === 'mat' ? r.id !== 'yoga-chair' && ids.some(id => onFloor(moveById(id))) : k === 'chair' ? r.id === 'yoga-chair' || has(k) : k === 'pillow' ? has(k) && !has('pillows') : has(k);
+  return GEAR_SAY.filter(([k]) => need(k)).map(([, t]) => t);
+}
+export const gearLine = r => { const g = gearFor(r); return g.length ? `You will need ${g.length > 1 ? `${g.slice(0, -1).join(', ')} and ${g.at(-1)}` : g[0]}.` : ''; };
+
+export const NEXT_SET = { 'rt-steady': 'rt-easy-evening', 'rt-easy-evening': 'yoga-bedtime', 'rt-morning': 'yoga-gentle-morning', 'rt-desk-break': 'yoga-chair', 'rt-before-run': 'rt-after-run', 'rt-after-run': 'rt-hips', 'rt-after-lifting': 'rt-whole-body',
+  'rt-before-bed': 'yoga-bedtime', 'rt-hips': 'yoga-hips', 'rt-back': 'pil-r-back-friendly', 'rt-splits-practice': 'rt-hips', 'rt-whole-body': 'rt-before-bed', 'sun-salutation-a': 'sun-salutation-b', 'sun-salutation-b': 'yoga-strength',
+  'yoga-first-class': 'sun-salutation-a', 'yoga-gentle-morning': 'yoga-first-class', 'yoga-bedtime': 'rt-before-bed', 'yoga-chair': 'pil-r-standing-wall', 'yoga-balance': 'yoga-strength', 'yoga-hips': 'yoga-backbends', 'yoga-backbends': 'yoga-bedtime',
+  'yoga-strength': 'yoga-balance', 'pil-r-first-class': 'pil-r-classical-beginner', 'pil-r-classical-beginner': 'pil-r-classical-intermediate', 'pil-r-ten-minute-core': 'pil-r-legs-hips', 'pil-r-back-friendly': 'rt-back', 'pil-r-legs-hips': 'rt-hips',
+  'pil-r-classical-intermediate': 'pil-r-ten-minute-core', 'pil-r-head-down': 'pil-r-back-friendly', 'pil-r-standing-wall': 'yoga-balance' };
+// The set to name when this one ends. None when one of its moves hurt last time. Its start card opens first, and shows any "Ask first" marks.
+export function nextSet(p, id) {
+  const r = ROUTINES.find(x => x.id === NEXT_SET[id]); if (!r) return null;
+  return itemsOf(p, r).some(x => hurtList(p).includes(x.id)) ? null : r;
+}
+
+export const LENGTHS = [5, 10, 15, 20, 30];
+const FIT_PAIRS = [['calf-stretch', 'bent-knee-calf'], ['palm-up-wrist', 'palm-down-wrist'], ['leg-swings', 'side-leg-swings'], ['walking-knee-hugs', 'walking-quad-pulls'], ['pil-single-leg-stretch', 'pil-double-leg-stretch']];
+const paired = (a, b) => !!a && !!b && (a.id === b.id || FIT_PAIRS.some(q => q.includes(a.id) && q.includes(b.id))); // neighbours that belong together
+const restful = id => breathing(id) || areaOf(moveById(id)) === AREAS.yoga.at(-1) || id === 'legs-up-wall';
+const up5 = n => Math.ceil(n / 5) * 5;
+// One move at a scale: down to 60 percent but never under 15 seconds or 4 times, or up to 150 percent.
+const scaled = (x, f) => { const k = x.secs ? 'secs' : 'reps', v = x[k], step = x.secs ? 5 : 1, to = Math.round(v * f / step) * step;
+  return f === 1 ? x : { ...x, [k]: f < 1 ? Math.min(v, Math.max(to, x.secs ? up5(Math.max(15, v * 6 / 10)) : Math.max(4, Math.ceil(v * 6 / 10)))) : Math.max(v, Math.min(to, Math.floor(v * 15 / 10 / step) * step)) }; };
+const again = x => /^Second time/.test(x.note || '') ? x : { ...x, note: x.note ? `Second time. ${x.note}` : 'Second time' };
+// A ready-made set fitted to a number of minutes. Nothing is written back: it returns the moves to play, how long they
+// take, the rounds of a sun salutation, and why when it could not come within a minute. Their own swaps are kept.
+export function fitRoutine(r, minutes, p = { settings: {} }) {
+  const base = itemsOf(p, r), own = minutesOf(p, r), flow = !!r.flow, T = minutes * 60, rounds = r.rounds ? { rounds: r.rounds } : {};
+  if (!(minutes > 0) || minutes === own) return { items: base, secs: setSecs(base, flow), minutes: own, ...rounds };
+  const out = (items, more, why) => { const secs = setSecs(items, flow); return { items, secs, minutes: Math.max(1, Math.round(secs / 60)), ...more, ...(Math.abs(secs - T) > 60 ? { why } : {}) }; };
+  if (flow) { // only the number of rounds changes
+    if (!r.rounds) return { items: base, secs: setSecs(base, flow), minutes: own, why: 'This set has one length.' };
+    const per = (base.length - 1) / r.rounds, at = n => [base[0], ...Array.from({ length: n - 1 }, () => base.slice(1, 1 + per)).flat(), ...base.slice(-per)];
+    const n = [1, 2, 3, 4, 5, 6].map(n => [Math.abs(setSecs(at(n), true) - T), n]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1];
+    return out(at(n), { rounds: n }, 'A sun salutation runs for 1 to 6 rounds.');
+  }
+  const total = (items, f) => setSecs(items.map(x => scaled(x, f)));
+  // The scale that lands nearest. The second list is only tried when the first cannot come within half a minute.
+  const best = (lists, end) => { const d = Math.sign(end - 100); let b = [lists[0], 100], gap = Infinity;
+    for (const items of lists) for (let k = 100; k !== end + d && (gap > 30 || items === b[0]); k += d) { const g = Math.abs(total(items, k / 100) - T); if (g < gap) { gap = g; b = [items, k]; } }
+    return b[0].map(x => scaled(x, b[1] / 100)); };
+  if (T < setSecs(base)) { // shorter: scale down first, then leave out middle moves, later ones first
+    const keep = base.map((x, i) => i === 0 || i === base.length - 1 || paired(x, base[i - 1]) || paired(x, base[i + 1]));
+    const lists = [base]; // each one leaves out one more move; the first that can be short enough, or the one after it, is used
+    for (let i = base.length - 2; i > 0 && lists.length < 2 + lists.findIndex(l => total(l, .6) <= T + 20) + (total(lists.at(-1), .6) > T + 20 ? Infinity : 0); i--) if (!keep[i]) lists.push(lists.at(-1).filter(x => x !== base[i]));
+    const from = lists.findIndex(l => total(l, .6) <= T + 20);
+    return out(best(from < 0 ? [lists.at(-1)] : lists.slice(from, from + 2), 60), {}, 'This set cannot be made that short.');
+  }
+  // longer: scale up first, then go through the middle a second time, without the warm-up or the closing rest
+  const a = base.length > 1 && (restful(base[0].id) || areaOf(moveById(base[0].id)) === WARM) ? 1 : 0, z = base.length - (base.length > 1 && restful(base.at(-1).id) ? 1 : 0), mid = base.slice(a, z);
+  const lists = Array.from({ length: mid.length + 1 }, (_, j) => [...base.slice(0, z), ...mid.slice(0, j).map(again), ...base.slice(z)]), from = lists.findIndex(l => total(l, 1.5) >= T - 20);
+  return out(best(from < 0 ? [lists.at(-1)] : lists.slice(from, from + 2), 150), {}, 'This set cannot be made that long.');
+}
+// The stops on the length slider: the set's own length, and each usual length that is near enough and can be reached.
+// A usual length that fits to the same thing as the set's own length is left out.
+export const lengthsFor = (p, r) => { const own = minutesOf(p, r), s = setSecs(itemsOf(p, r), !!r.flow), ok = m => { const f = fitRoutine(r, m, p); return !f.why && Math.abs(f.secs - s) >= 30; };
+  return [...new Set([...LENGTHS.filter(m => m <= own * 2.5 && m >= own / 2.5 && ok(m)), own])].sort((a, b) => a - b); };
+export const lengthOf = (p, r) => { const v = p.settings.setLen?.[r.id]; return v && lengthsFor(p, r).includes(v) ? v : minutesOf(p, r); };
+async function setLength(p, r, len) {
+  const all = { ...(p.settings.setLen || {}) };
+  if (len === minutesOf(p, r)) delete all[r.id]; else all[r.id] = len;
+  if (Object.keys(all).length) p.settings.setLen = all; else delete p.settings.setLen;
+  await saveProfile(p);
+}
+// "Sun salutation A, 3 rounds" says its rounds, so the name follows the length.
+const fitName = (r, fit) => fit.rounds && fit.rounds !== r.rounds ? r.name.replace(/\d+ rounds?$/, `${fit.rounds} round${fit.rounds === 1 ? '' : 's'}`) : r.name;
 export async function openRoutine(id) {
   const r = ROUTINES.find(x => x.id === id), p = profile(); if (!r) return; await musclesReady().catch(() => {});
   const { el, close } = overlay('', { label: r.name }), inner = el.querySelector('.inner');
   const row = x => { const m = moveById(x.id); if (!m) return '';
     const name = nameIn(m, r.kind), sub = [amount(x), name !== m.name ? `Also called ${m.name}` : ''].filter(Boolean).join(' · '), from = x.was || x.id;
     return `<li class="srow"><button class="librow" data-mv="${m.id}">${thumb(m.id, x.pic)}<span class="ltext"><b data-raw>${esc(name)}</b><span class="chain" data-raw>${mark(p, m.id)}${esc(sub)}${x.note ? `<br>${esc(x.note)}` : ''}${x.was ? `<br>In place of ${esc(nameIn(moveById(x.was), r.kind))}` : ''}</span></span></button>${r.flow ? '' : `<button class="cta2 swapb" data-swap="${from}" aria-label="Swap ${esc(name)}">Swap</button>`}</li>`; };
-  const draw = () => { const items = itemsOf(p, r), top = inner.querySelector('.scroll')?.scrollTop || 0; inner.innerHTML = `<div class="row mhead"><h1 style="text-align:left" data-raw>${esc(r.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
+  // 2.46: one slider picks the length. Its stops are minutes, and the list below is the fitted set that Start plays.
+  let len = lengthOf(p, r), stops = [], fit;
+  const say = () => `${len} minutes`;
+  const fill = () => { fit = fitRoutine(r, len, p); const need = gearLine({ id: r.id, moves: fit.items }), n = inner.querySelector('#rneed');
+    inner.querySelector('h1').textContent = fitName(r, fit); inner.querySelector('#rsub').textContent = `About ${fit.minutes} minutes · ${LEVELS[r.level]} · ${fit.items.length} ${r.flow ? 'steps' : 'moves'}`;
+    n.textContent = need; n.hidden = !need; inner.querySelector('.rlist').innerHTML = fit.items.map(row).join(''); inner.querySelector('[data-sl="rlen"]')?.setAttribute('aria-valuetext', say()); };
+  const draw = () => { const top = inner.querySelector('.scroll')?.scrollTop || 0; stops = lengthsFor(p, r); if (!stops.includes(len)) len = minutesOf(p, r);
+    inner.innerHTML = `<div class="row mhead"><h1 style="text-align:left" data-raw></h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="mactions"><button class="cta" id="rgo">Start</button></div>
-    <div class="scroll"><p class="sub" style="text-align:center" data-raw>About ${minutesOf(p, r)} minutes · ${LEVELS[r.level]} · ${r.moves.length} ${r.flow ? 'steps' : 'moves'}</p>
-      <p>${esc(r.when)} ${esc(r.why)}</p>
-      <ol class="list librows rlist">${items.map(row).join('')}</ol>
-      <p class="note">Move slowly, and stop if anything hurts. Each move's page says who should skip it.</p>${sources(srcLinks(r.src))}</div>`; inner.querySelector('.scroll').scrollTop = top; };
+    <div class="scroll"><p class="sub" id="rsub" role="status" style="text-align:center" data-raw></p>
+      ${stops.length > 1 ? `<div class="rlen" id="rlen">${slider('rlen', stops.indexOf(len), { min: 0, max: stops.length - 1, label: 'How long this set takes', lo: `${stops[0]} minutes`, hi: `${stops.at(-1)} minutes` })}</div>` : ''}
+      <p>${esc(r.when)} ${esc(r.why)}</p><p id="rneed" data-raw></p>
+      <ol class="list librows rlist"></ol>
+      <p class="note">Move slowly, and stop if anything hurts. Each move's page says who should skip it.</p>${sources(srcLinks(r.src))}</div>`; fill(); inner.querySelector('.scroll').scrollTop = top; };
+  el.addEventListener('input', e => { if (e.target.dataset?.sl !== 'rlen') return; len = stops[+e.target.value] ?? len; fill(); });
+  el.addEventListener('change', e => { if (e.target.dataset?.sl === 'rlen') setLength(p, r, len); });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') close();
-    if (b.id === 'rgo') { close(); playSet({ name: r.name, kind: r.kind, items: itemsOf(p, r), flow: !!r.flow, rounds: r.rounds }); }
+    if (b.id === 'rgo') { const next = nextSet(p, r.id); close(); playSet({ name: fitName(r, fit), kind: r.kind, items: fit.items, flow: !!r.flow, rounds: fit.rounds, after: next && { name: next.name, open: () => openRoutine(next.id) } }); }
     if (b.dataset.mv) { const { showMove } = await import('./movepicker.js'); showMove(b.dataset.mv); }
     if (b.dataset.swap) { const from = b.dataset.swap, to = await pickSwap(p, r, from); if (to === undefined) return; await setSwap(p, r.id, from, to); draw(); inner.querySelector(`[data-swap="${from}"]`)?.focus({ preventScroll: true }); toast(to ? `Goku will use ${moveById(to).name} in this set from now on.` : 'The first move is back.'); }
   }));

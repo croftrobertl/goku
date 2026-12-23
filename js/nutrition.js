@@ -10,7 +10,7 @@ import { volume, volumeUnit, volumeSteps, length, lengthUnit, lengthStep } from 
 import { fuelRanges } from './fuel.js';
 import { whyBtn } from './why.js';
 import { feelPatterns } from './insights.js';
-import { startPortion, parseAmount, portionFor, tidyName, portionsOf, defaultPortion, scale, sumN, lookupBarcode, NUTRIENTS, SOURCE_NOTE, fmt, kcalOf, kcalText } from './foods.js';
+import { startPortion, parseAmount, servingFor, missNote, num, tidyName, portionsOf, defaultPortion, scale, sumN, lookupBarcode, NUTRIENTS, SOURCE_NOTE, fmt, kcalOf, kcalText } from './foods.js';
 import { foodsReady, findFoods, matchFoods, barcodeFood, commonFood } from './foodclient.js';
 import { scanBarcode } from './scan.js';
 import { choices, flipChoice, shutChoice, keepFocus, isOpen } from './coach.js';
@@ -71,7 +71,7 @@ async function dayRow(p, day, t, target) {
   for (const e of await entries('food', p)) if (e.day >= addDays(t, -27)) kc[e.day] = (e.data.items || []).length ? Math.round(sumN(e.data.items).kcal || 0) || 1 : 0;
   const cell = d => { const k = kc[d] || 0, pct = target ? Math.min(1, k / target) : k ? 1 : 0, r = 15, c = 2 * Math.PI * r, wd = new Date(d + 'T12:00:00Z');
     const on = d === day, name = wd.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
-    return `<button class="dcell" data-nday="${d}" aria-pressed="${on}" aria-label="${esc(name)}${d === t ? ', today' : ''}${k ? target ? `, ${k} of ${target} calories` : ', food logged' : ', nothing logged'}">
+    return `<button class="dcell" data-nday="${d}" aria-pressed="${on}" aria-label="${esc(name)}${d === t ? ', today' : ''}${k ? target ? `, ${k.toLocaleString('en-US')} of ${target.toLocaleString('en-US')} calories` : ', food logged' : ', nothing logged'}">
       <span aria-hidden="true">${'SMTWTFS'[wd.getUTCDay()]}</span><span class="dring"><svg viewBox="0 0 38 38" aria-hidden="true"><circle class="dt" cx="19" cy="19" r="${r}"/>${pct ? `<circle class="df" cx="19" cy="19" r="${r}" stroke-dasharray="${(c * pct).toFixed(1)} ${c.toFixed(1)}"/>` : ''}</svg><b>${+d.slice(8)}</b></span></button>`; };
   return `<div class="dayrow" role="group" aria-label="Nutrition day">${Array.from({ length: 28 }, (_, i) => cell(addDays(t, i - 27))).join('')}</div>`;
 }
@@ -122,6 +122,7 @@ export async function nutritionView() {
   const { food, gut } = await readDay(p, day);
   const items = [...food.items, ...legacyItems(gut)];
   const tot = sumN(items);
+  const noKcal = items.filter(it => it.n?.kcal == null).length; // they count as zero, so the day says so (2.46)
   const target = p.settings.kcalTarget || null;
   // Calorie targets and waist size are off on Gymnastics and practice-log profiles until turned on in Settings (2.16, review 10); a target or waist already in use keeps showing.
   const bodyOn = p.kind !== 'perf' || p.settings.bodyGoals === true || !!target || p.settings.trackWaist === true;
@@ -158,8 +159,8 @@ export async function nutritionView() {
   const mealCard = ([k, label]) => {
     const list = items.map((it, idx) => [it, idx]).filter(([it]) => (it.meal || 'snacks') === k);
     if (!list.length) return ''; // empty meals fold away; the line under them names what's left
-    const kc = Math.round(list.reduce((a, [it]) => a + (it.n?.kcal || 0), 0));
-    return `<section class="card meal"><div class="row"><h2 style="margin:0">${label}</h2><span class="num sub">${kc.toLocaleString('en-US')} cal</span></div>
+    const kc = sumN(list.map(x => x[0])).kcal; // whole calories per food, as each row shows them (2.46)
+    return `<section class="card meal"><div class="row"><h2 style="margin:0">${label}</h2><span class="num sub">${kc.toLocaleString('en-US')} calories</span></div>
       ${list.length ? `<ul class="list">${list.map(([it, idx]) => `<li><button class="itemrow" data-item="${idx}" aria-label="Edit ${esc(it.name)}">
         <span><b>${esc(tidyName(it.name, it.src))}</b>${it.brand ? ` <span class="sub">${esc(it.brand)}</span>` : ''}<br><span class="chain">${esc(amountText(it))}</span></span>
         <span class="num">${kcalText(it.n) ?? '—'}</span></button></li>`).join('')}</ul>` : ''}
@@ -173,6 +174,7 @@ export async function nutritionView() {
       <section class="card sum" style="margin-top:12px">
         <div class="ringd">${calRing(tot.kcal || 0, target, day === t ? 'today' : 'on ' + prettyDay(day))}
         ${mathStrip(tot.kcal || 0, target)}
+        ${noKcal ? `<p class="sub nobal" style="text-align:center;margin-top:6px">${noKcal === 1 ? '1 food has' : `${noKcal} foods have`} no calorie number.</p>` : ''}
         <div class="macros">
           <div class="mp"><b class="num">${fmt(tot.p)}</b><span>Protein</span></div>
           <div class="mc"><b class="num">${fmt(tot.c)}</b><span>Carbs</span></div>
@@ -260,8 +262,9 @@ export async function nutritionView() {
 function calRing(kcal, target, when = 'today') { // a past day is named (2.8.2)
   // Without a target a ring would have nothing to fill toward, so it shows the number alone.
   if (!target) return `<span class="ring plain"><span class="rv"><b class="num">${Math.round(kcal).toLocaleString('en-US')}</b><span class="sub">calories ${esc(when)}</span></span></span>`;
+  kcal = Math.round(kcal); // rounded once, then subtracted (2.46), so the ring and the strip never differ by one
   const R = 52, C = 2 * Math.PI * R, pct = Math.min(1, kcal / target), over = kcal > target;
-  const big = Math.abs(Math.round(target - kcal)).toLocaleString('en-US'), small = over ? 'over' : 'left';
+  const big = Math.abs(target - kcal).toLocaleString('en-US'), small = over ? 'over' : 'left';
   return `<span class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="rt"/>
     <circle cx="60" cy="60" r="${R}" class="rf${over ? ' over' : ''}" stroke-dasharray="${(C * pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>
     <span class="rv"><b class="num">${big}</b><span class="sub">${small}</span><span class="sub">${Math.round(kcal).toLocaleString('en-US')} of ${target.toLocaleString('en-US')}</span></span></span>`;
@@ -270,6 +273,7 @@ function calRing(kcal, target, when = 'today') { // a past day is named (2.8.2)
 // Show the math (2.36, review 55, from the accounting "Reconciliation Dashboard" on Dribbble): Goal − Food = Left.
 function mathStrip(kcal, target) {
   if (!target) return '';
+  kcal = Math.round(kcal);
   const left = target - kcal, n = v => Math.abs(Math.round(v)).toLocaleString('en-US');
   return `<div class="kmath" role="img" aria-label="Goal ${n(target)} minus food ${n(kcal)} equals ${n(left)} ${left < 0 ? 'over' : 'left'}">
     <span><b class="num">${n(target)}</b>Goal</span><i>−</i><span><b class="num">${n(kcal)}</b>Food</span><i>=</i><span><b class="num">${n(left)}</b>${left < 0 ? 'Over' : 'Left'}</span></div>`;
@@ -278,7 +282,7 @@ function mathStrip(kcal, target) {
 // once two meals have calories.
 const MEAL_COLOR = { breakfast: '#ff9f43', lunch: '#5ea4ff', dinner: '#8c6cff', snacks: '#19a974' };
 function mealRing(items, whose, day) {
-  const by = MEALS.map(([k, n]) => [k, n, items.filter(it => (it.meal || 'snacks') === k).reduce((a, it) => a + (it.n?.kcal || 0), 0)]).filter(x => x[2] > 0);
+  const by = MEALS.map(([k, n]) => [k, n, items.filter(it => (it.meal || 'snacks') === k).reduce((a, it) => a + Math.round(it.n?.kcal || 0), 0)]).filter(x => x[2] > 0);
   if (by.length < 2) return '';
   const tot = by.reduce((a, x) => a + x[2], 0), R = 54, C = 2 * Math.PI * R; let at = 0;
   const arcs = by.map(([k, , v]) => { const len = C * v / tot, a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${MEAL_COLOR[k]}" stroke-width="22" stroke-dasharray="${Math.max(0, len - 3).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at).toFixed(1)}" transform="rotate(-90 70 70)"/>`; at += len; return a; }).join('');
@@ -301,7 +305,7 @@ function kiBar(label, value, goal, unit, note, burst) {
 const GLASS = '<svg viewBox="0 0 20 26" aria-hidden="true"><path d="M2 2h16l-2 21a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" class="gl"/><path class="gw" d="M3.2 11h13.6l-1.2 12a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z"/></svg>';
 function glasses(waterOz, p) {
   const per = volumeUnit(p) === 'ml' ? 250 / 29.5735 : 8, n = waterOz / per, full = Math.floor(n);
-  return `<div class="glasses" role="img" aria-label="${Math.round(n * 10) / 10} glasses of water">${Array.from({ length: 8 }, (_, i) =>
+  return `<div class="glasses" role="img" aria-label="${Math.round(n * 10) / 10} glass${Math.round(n * 10) / 10 === 1 ? '' : 'es'} of water">${Array.from({ length: 8 }, (_, i) =>
     `<span class="glass${i < full ? ' on' : i < n ? ' half' : ''}">${GLASS}</span>`).join('')}${n > 8 ? `<span class="sub">+${Math.round(n - 8)}</span>` : ''}</div>
     <p class="sub" style="text-align:center">Each glass is ${volumeUnit(p) === 'ml' ? '250 ml' : '8 oz'}.</p>`;
 }
@@ -320,7 +324,7 @@ function patternCard(list, well = true) {
   const ready = list.filter(g => g.ready);
   if (!ready.length) {
     const most = Math.max(0, ...list.map(g => g.days));
-    return `${head}<p class="sub">Once an answer in How You Feel Today has 14 days, including 3 bad ones (like bloating 6 or more${well ? ', or energy 1 or 2' : ''}), this lists the foods and supplements that show up more often on those days.
+    return `${head}<p class="sub">Once an answer in How you feel today has 14 days, including 3 bad ones (like bloating 6 or more${well ? ', or energy 1 or 2' : ''}), this lists the foods and supplements that show up more often on those days.
     So far: ${most} answered day${most === 1 ? '' : 's'}.</p></section>`;
   }
   // One row per pattern (2.16, review 10): how many days and the top matches; the details open on tap.
@@ -371,7 +375,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
     ${day !== today(p) ? `<p class="sub">Adding to ${esc(prettyDay(day))}</p>` : ''}
     <button class="cta2 scanbtn" id="scan">${BARCODE}<span>Scan a barcode</span></button>
     <input id="fq" type="search" placeholder="Search foods, e.g. banana" autocomplete="off" enterkeyhint="search" aria-label="Search foods" style="margin-top:10px">
-    <div class="pills sugg" id="fsugg" aria-label="Suggestions"></div>
+    <p class="sub sugg" id="fsugg" data-raw></p>
     <div class="seg" id="tabs" role="group" aria-label="Show" style="margin-top:8px"></div>
     <p class="sub" id="fstat" role="status"></p>
     <div class="scroll" id="fres"></div>
@@ -394,25 +398,29 @@ function foodSheet(meal, day, { scan = false } = {}) {
     const a = parseAmount(text);
     const alts = (plainFirst ? [...found.filter(f => !['chain', 'brand'].includes(f.src)), ...found.filter(f => ['chain', 'brand'].includes(f.src))] : found).slice(0, 5), f = alts[0];
     if (!f) return { text, alts: [], n: 0, item: null };
-    const ps = portionsOf(f), pi = portionFor(ps, a.unit);
-    return { text, alts, n: 0, item: itemFrom(f, a.qty || 1, ps[pi >= 0 ? pi : startPortion(f, ps)], meal) };
+    const sv = servingFor(f, a);
+    return { text, alts, n: 0, miss: sv.miss, item: itemFrom(f, sv.qty, sv.ps[sv.i], meal) };
   };
   const drawMulti = async (parts, seq) => {
     const got = await matchFoods(parts, mine); if (seq !== drawn) return;
     multi = parts.map((t, i) => matchPart(t, got[i]));
     const ok = multi.filter(m => m.item), tot = sumN(ok.map(m => m.item));
     $('#fsugg').innerHTML = '';
-    $('#fstat').textContent = ok.length ? `Found ${ok.length} of ${multi.length} foods · ${kcalText(tot) ?? 0} cal. Check each one, then add them together.` : 'None of those matched. Try one food at a time.';
+    $('#fstat').textContent = ok.length ? `Found ${ok.length} of ${multi.length} foods · ${kcalText(tot) ?? 0} calories. Check each one, then add them together.` : 'None of those matched. Try one food at a time.';
     $('#fres').innerHTML = `<ul class="list">${multi.map((m, i) => m.item ? `<li><button class="itemrow" data-mrow="${i}"><span><span class="chain" data-raw>“${esc(m.text)}”</span><br><b>${esc(tidyName(m.item.name, m.item.src))}</b>${m.item.brand ? ` <span class="sub">${esc(m.item.brand)}</span>` : ''}<br>
-        <span class="chain" data-raw>${esc(amountText(m.item))} · tap to change the amount</span></span><span class="num">${kcalText(m.item.n) ?? ''}</span></button>
+        <span class="chain" data-raw>${esc(amountText(m.item))} · ${m.miss ? esc(missNote(m.miss)) : 'tap to change the amount'}</span></span><span class="num">${kcalText(m.item.n) ?? ''}</span></button>
         ${m.alts.length > 1 ? `<button class="cta2 rowedit" data-mswap="${i}" aria-label="Not ${esc(m.item.name)}? Show another match for ${esc(m.text)}">Swap</button>` : ''}</li>`
       : `<li><span><span class="chain" data-raw>“${esc(m.text)}”</span><br><b>No match</b><br><span class="chain">Left out. Search it on its own, or add it from its label.</span></span></li>`).join('')}</ul>
       ${ok.length ? `<button class="cta" id="addAll" style="margin-top:12px">Add ${ok.length === 1 ? 'It' : `All ${ok.length}`} to ${esc(mealName(meal))}</button>` : ''}`;
   };
   // 2.36 (review 55): searching happens in the food worker, so typing never waits; an answer for older text is dropped.
+  // A food from My foods keeps up with its label (2.46): once the label is corrected, Recent adds the corrected numbers.
+  const current = it => { const m = it.src === 'mine' && mine.find(x => x.name === it.name && x.brand === (it.brand || '')); if (!m) return it;
+    const ps = portionsOf(m); return itemFrom(m, it.qty, ps.find(x => x.label === it.pl) || ps[0], it.meal); };
   let drawn = 0;
   const draw = async () => {
     const seq = ++drawn;
+    recent = recent.map(current);
     $('#tabs').innerHTML = q ? '' : [['recent', 'Recent'], ['mine', 'My foods'], ['meals', 'Meals']].map(([k, n]) => `<button data-ftab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('');
     if (q) {
       if (!all) { $('#fstat').textContent = failed ? "The food list couldn't load. Check your connection once, then it works offline." : 'Loading the food list…'; if (failed) { failed = false; foodsReady().then(() => { all = true; draw(); }).catch(() => { failed = true; draw(); }); } return; }
@@ -446,7 +454,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
       }
       const sortPills = sortable ? `<div class="fsort" style="margin:0 0 8px" data-raw>${choices([['best', 'Best match'], ...(kLeft != null ? [['fits', "Fits what's left"]] : []), ['protein', 'Most protein'], ['az', 'A–Z']],
         { id: 'fd-sort', attr: 'data-csort', sel: [chainSort === 'fits' && kLeft == null ? 'best' : chainSort], label: `Sort ${chain}'s menu` })}</div>
-        ${chainSort === 'fits' && kLeft != null ? `<p class="sub" style="margin:0 0 8px" data-raw>You have ${Math.max(0, Math.round(kLeft)).toLocaleString('en-US')} cal left${pLeft != null ? ` and ${Math.round(pLeft)} g of protein to go` : ''} today. What fits is listed first, most protein on top.</p>` : ''}` : '';
+        ${chainSort === 'fits' && kLeft != null ? `<p class="sub" style="margin:0 0 8px" data-raw>You have ${Math.max(0, Math.round(kLeft)).toLocaleString('en-US')} calories left${pLeft != null ? ` and ${Math.round(pLeft)} g of protein to go` : ''} today. What fits is listed first, most protein on top.</p>` : ''}` : '';
       // A calorie slider over the menu (2.36, review 55, from the hotel apps' price slider on Dribbble): a small bar chart of
       // the chain's items by calories, and two handles that narrow the list. It starts at what fits today when there is a target.
       let slider = '', full = shown; ksl = null;
@@ -465,8 +473,9 @@ function foodSheet(meal, day, { scan = false } = {}) {
           <p class="sub" id="ksn">${ksl.inRange()} of ${own2.length} ${esc(chain)} items</p></div>`;
       }
       // A spelling fix is only ever offered as a suggestion; what you typed is what's searched.
-      $('#fsugg').innerHTML = [...(shown.suggest ? [[`Did you mean ${shown.suggest}?`, shown.suggest]] : []), ...res.sugg.map(s => [s, s])]
-        .map(([label, s]) => `<button data-fsugg="${esc(s)}">${esc(label)}</button>`).join('');
+      // One plain line with the best two (2.46): "Did you mean chicken or chickpeas?" Each word is a link that searches it.
+      const mean = [...new Set([shown.suggest, ...res.sugg].filter(Boolean))].slice(0, 2).map(s => `<button class="link" data-fsugg="${esc(s)}" style="min-height:0;padding:0;font-size:inherit;text-decoration:underline">${esc(s)}</button>`);
+      $('#fsugg').innerHTML = mean.length ? `Did you mean ${mean.join(' or ')}?` : '';
       $('#fstat').textContent = shown.length ? `${shown.length >= 60 ? 'Top 60' : shown.length} match${shown.length === 1 ? '' : 'es'}` : `No “${q}” in the food list yet.`;
       const sp = p.modules?.nutrition !== false ? suppNamed(amt.q) : null;
       listOut = () => shown.length ? `<ul class="list">${shown.map((f, i) => row(f, 's:' + i, (f.src === 'brand' ? '' : f.src === 'mine' ? 'My food · ' : '') + sub(f) + (sortable && chainSort !== 'best' && f.src === 'chain' && f.brand === chain ? ` · ${Math.round(scale(f.per, firstPortion(f).g).p ?? 0)} g protein` : ''))).join('')}</ul>`
@@ -499,8 +508,10 @@ function foodSheet(meal, day, { scan = false } = {}) {
     const f = kind === 's' ? shown[i] : kind === 'm' ? mine[i] : kind === 'r' ? { ...recent[i] } : null;
     if (!f) return;
     // A typed amount ("2 slices pizza") opens at that amount and serving (2.8.2).
-    const typedPortion = kind === 's' && amt.qty ? portionsOf(f)[portionFor(portionsOf(f), amt.unit)]?.label || null : null;
-    serving(f, { meal, qty: kind === 'r' ? recent[i].qty : kind === 's' && amt.qty ? amt.qty : 1, portionLabel: kind === 'r' ? recent[i].pl : typedPortion, onDone: async item => {
+    // 2.46: a unit this food has no serving for is said, not quietly logged on another serving.
+    const sv = kind === 's' && amt.qty ? servingFor(f, amt) : null;
+    if (sv?.miss) toast(missNote(sv.miss), 4000);
+    serving(f, { meal, qty: kind === 'r' ? recent[i].qty : sv ? sv.qty : 1, portionLabel: kind === 'r' ? recent[i].pl : sv && (amt.unit || amt.each) && !sv.miss ? sv.ps[sv.i].label : null, onDone: async item => {
       await addItems(day, [item]); toast(`${item.name} added`); close(); window.goku.render();
     } });
   };
@@ -528,10 +539,10 @@ function foodSheet(meal, day, { scan = false } = {}) {
     if (b.dataset.csort) { chainSort = b.dataset.csort; shutChoice('fd-sort'); return keepFocus(el, draw); }
     if (b.dataset.fkind) { fkind = b.dataset.fkind; shutChoice('fd-kind'); return keepFocus(el, draw); }
     if (b.dataset.mswap) { const m = multi[+b.dataset.mswap]; m.n = (m.n + 1) % m.alts.length; // the next-best match, at the amount already shown
-      const f = m.alts[m.n], a = parseAmount(m.text), ps = portionsOf(f), pi = portionFor(ps, a.unit);
-      m.item = itemFrom(f, a.qty || 1, ps[pi >= 0 ? pi : startPortion(f, ps)], meal); fixed.set(m.text, m); return draw(); }
+      const f = m.alts[m.n], sv = servingFor(f, parseAmount(m.text));
+      m.item = itemFrom(f, sv.qty, sv.ps[sv.i], meal); m.miss = sv.miss; fixed.set(m.text, m); return draw(); }
     if (b.dataset.mrow) { const m = multi[+b.dataset.mrow], f = m.alts[m.n] || m.item;
-      return serving({ ...f }, { meal, qty: m.item.qty, portionLabel: m.item.pl, onDone: async item => { m.item = item; fixed.set(m.text, m); draw(); } }); }
+      return serving({ ...f }, { meal, qty: m.item.qty, portionLabel: m.item.pl, onDone: async item => { m.item = item; m.miss = null; fixed.set(m.text, m); draw(); } }); }
     if (b.id === 'addAll') { const items = multi.filter(m => m.item).map(m => ({ ...m.item, meal }));
       await addItems(day, items); toast(`${items.length} food${items.length === 1 ? '' : 's'} added to ${mealName(meal)}`); close(); return window.goku.render(); }
     if (b.dataset.fsugg) { q = b.dataset.fsugg; const i = $('#fq'); i.value = q + ' '; i.focus(); return draw(); }
@@ -590,7 +601,7 @@ function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = nul
     <button class="cta" id="ok">${onRemove ? 'Save' : 'Add to ' + esc(mealName(meal))}</button>
     ${onRemove ? '<button class="cta2 danger" id="rm" style="width:100%;margin-top:8px">Delete</button>' : ''}`, { label: f.name });
   const $ = s => el.querySelector(s);
-  const amount = () => Math.max(0, +String($('#qty').value).replace(',', '.') || 0);
+  const amount = () => Math.max(0, num($('#qty').value) || 0); // "1,200", "1/2" and "1 1/2" all read as typed (2.46)
   const draw = () => {
     const n = scale(f.per, amount() * ps[pi].g);
     $('#nt').innerHTML = `<p class="big num" style="text-align:center;margin-top:12px">${kcalText(n) ?? '—'} <span class="sub">calories</span></p>
@@ -652,7 +663,7 @@ function quickAdd(meal, onDone, existing = null, onRemove = null) {
     if (b.id === 'rm') { close(); return onRemove(); }
     if (b.id !== 'ok') return;
     const n = {}, bad = [];
-    el.querySelectorAll('[data-k]').forEach(i => { const x = +String(i.value).replace(',', '.'), ok = x >= 0 && x < 20000;
+    el.querySelectorAll('[data-k]').forEach(i => { const x = num(i.value), ok = x >= 0 && x < 20000;
       if (i.value.trim() && !ok) bad.push(i.closest('label').querySelector('span').textContent);
       n[i.dataset.k] = i.value.trim() && ok ? round(x, 1) : null; });
     const msg = el.querySelector('#qm');
@@ -691,10 +702,10 @@ export function labelFood(pre = {}, onSaved = () => {}, onDeleted = () => {}) {
     if (b.id === 'x') { if (await leave.ok()) close(); return; }
     if (b.id === 'delfood') { if (await ask(`Delete ${ed.data.name}?`, 'Days you already logged keep it. It leaves My foods and barcode results.', [{ label: 'Delete', value: true, danger: true }])) { await deleteEntry(ed.id); close(); toast('Food deleted'); onDeleted(); } return; }
     if (b.id !== 'ok') return;
-    const name = $('#ln').value.trim().slice(0, 60), g = +String($('#lg').value).replace(',', '.');
+    const name = $('#ln').value.trim().slice(0, 60), g = num($('#lg').value);
     if (!name || !(g > 0 && g <= 5000)) { $('#lm').textContent = 'Add the food name and the serving weight from the label (the number in g or ml).'; return; }
     const per = {}, bad = [];
-    el.querySelectorAll('[data-k]').forEach(i => { const x = +String(i.value).replace(',', '.'), ok = x >= 0 && x <= (i.dataset.k === 'na' ? 20000 : 5000);
+    el.querySelectorAll('[data-k]').forEach(i => { const x = num(i.value), ok = x >= 0 && x <= (i.dataset.k === 'na' ? 20000 : 5000);
       if (i.value.trim() && !ok) bad.push(i.closest('label').querySelector('span').textContent);
       per[i.dataset.k] = i.value.trim() && ok ? round(x * 100 / g, 2) : null; });
     if (bad.length) { $('#lm').textContent = `${bad.join(', ')}: that number is too big or below zero. Check the label.`; return; }
@@ -754,7 +765,7 @@ export function setTarget(p) {
     if (b.id === 'clr') { p.settings.kcalTarget = null; await saveProfile(p); close(); return window.goku.render(); }
     if (b.id !== 'ok') return;
     const v = Math.round(+el.querySelector('#kt').value.replace(/\D/g, ''));
-    if (!(v >= 800 && v <= 6000)) return toast('Enter a number between 800 and 6000');
+    if (!(v >= 800 && v <= 6000)) return toast('Enter a number between 800 and 6,000');
     p.settings.kcalTarget = v; await saveProfile(p); close(); window.goku.render();
   }));
 }

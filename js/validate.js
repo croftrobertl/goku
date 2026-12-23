@@ -78,6 +78,8 @@ function cleanStretch(s) {
   if (sets.length) o.mySets = sets;
   const swaps = obj(s.setSwaps).slice(0, 60).filter(([k]) => MOVE_ID.test(k)).map(([k, v]) => [k, Object.fromEntries(obj(v).slice(0, 40).filter(([a, b]) => MOVE_ID.test(a) && typeof b === 'string' && MOVE_ID.test(b)))]).filter(([, v]) => Object.keys(v).length);
   if (swaps.length) o.setSwaps = Object.fromEntries(swaps);
+  const lens = obj(s.setLen).slice(0, 60).filter(([k, v]) => MOVE_ID.test(k) && Number.isInteger(v) && v >= 1 && v <= 60); // 2.46: the length picked for a ready-made set, in minutes
+  if (lens.length) o.setLen = Object.fromEntries(lens);
   if (hurt.length) o.hurt = hurt;
   for (const k of ['steady', 'setVoice', 'stretchCheck', 'routineSix']) if (s[k] === true) o[k] = true;
   if (s.coolDown === false) o.coolDown = false;

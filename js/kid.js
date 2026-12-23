@@ -24,13 +24,13 @@ const PUSH = [['wall-pushup', 'wall push-ups', 'Wall Push-ups'], ['knee-pushup',
 const PLANK = [['knee-plank', 'a knee plank', 'Knee Plank'], ['plank', 'a plank', 'Plank']];
 const TIP = {
   push: 'Keep your body straight like a board.',
-  curl: 'Slide your hands forward, then lie back down.',
+  curl: 'Lie on your back with your knees bent. Slide your hands forward, then lie back down.',
   squat: 'Point your knees at your toes, and keep your chest up.',
   plank: "Keep your body straight, and don't let your bottom sag.",
   jump: 'Jump up and spread out like a star, then land with your feet together.',
   dome: 'Stand on the middle of the dome and look at one spot. Hold a grown-up\'s hand if you wobble.',
   legs: 'Lie on your side with the ankle weights on. Lift your top leg 8 times, then roll over and do the other leg.',
-  wheel: 'Kneel facing a wall and roll the wheel until it touches the wall. Then roll it back to you.',
+  wheel: 'Kneel with your knees two big steps from a wall. Roll the wheel until it touches the wall. Then roll it back to you.',
   vest: 'Ask a grown-up to help you put on the vest. Walk around until the circle reaches 0.',
 };
 // 2.37 (review 56): moves for the gear Lennon has, each only while it's on his equipment list.
@@ -54,11 +54,11 @@ export function ensureKid(p) {
 function steps(p) {
   const k = p.kid, push = PUSH[k.push] || PUSH[0], plank = PLANK[k.plank] || PLANK[0];
   const one = [
+    { key: 'jump', id: 'star-jump', name: 'star jumps', title: 'Star Jumps', reps: REPS }, // first, as the warm-up
     { key: 'push', id: push[0], name: push[1], title: push[2], reps: REPS },
     { key: 'curl', id: 'curl-up', name: 'curl-ups', title: 'Curl-ups', reps: REPS },
     { key: 'squat', id: 'bw-squat', name: 'squats', title: 'Squats', reps: REPS },
     { key: 'plank', id: plank[0], name: plank[1], title: plank[2], hold: HOLD },
-    { key: 'jump', id: 'star-jump', name: 'star jumps', title: 'Star Jumps', reps: REPS },
     ...GEAR_STEPS.filter(([g]) => (p.about?.equipment || []).includes(g)).map(([, x]) => x),
   ];
   return k.rounds === 2 ? [...one, ...one] : one;
@@ -103,7 +103,8 @@ const stretchTime = p => `<section class="card kstretch"><p class="lbl">Stretch 
   <div class="kcards" role="list" aria-label="Stretches">${STRETCH.map(([id, n]) => `<div class="kcard" role="listitem">${artOf(id) ? `<img src="${artOf(id).end}" alt="" loading="lazy">` : ''}<b>${esc(n)}</b></div>`).join('')}</div>
   <button class="cta2" id="kidStretch" style="width:100%">${p.kid.stretch === today(p) ? 'Stretch again' : 'Start stretching'}</button></section>`;
 async function kidStretch(p) {
-  await unlockAudio(); if (document.getElementById('kidrun')) return; // a double tap keepAwake(true);
+  await unlockAudio(); if (document.getElementById('kidrun')) return; // a double tap
+  keepAwake(true);
   let i = 0, left = 0, timer = null, over = false;
   const { el, close } = overlay('', { label: 'Stretch Time', id: 'kidrun' }); el.classList.add('kidrun');
   const inner = el.querySelector('.inner'), stop = () => { clearInterval(timer); timer = null; try { speechSynthesis.cancel(); } catch { /* none */ } };

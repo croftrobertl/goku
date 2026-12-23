@@ -339,7 +339,7 @@ export const MOVES = [
     'Only go as high as is comfortable for your lower back.', ['30 seconds', '15 seconds'], 'hold'),
   M('down-dog', 'Downward dog', 'mobility', 'bw', 1, 'Hamstrings, calves, shoulders', ['plankHigh', 'floor', ['mat']], ['downDog', 'floorFront', ['mat']],
     ['Start in a high plank.', 'Push your hips up and back into an upside-down V.', 'Press your heels toward the floor and hold.'],
-    'Bend your knees if your back rounds.', ['45 seconds', '20 seconds'], 'hold'),
+    'Bend your knees if your back rounds.', ['15 seconds', '10 seconds'], 'hold'),
   M('hip-flexor', 'Half-kneeling hip flexor stretch', 'mobility', 'bw', 1, 'Hip flexors, quads', ['kneelHalf', 'hips', ['mat']], ['hipFlexor', 'hips', ['mat']],
     ['Kneel on one knee with the other foot in front.', 'Squeeze the glute of the kneeling leg and gently shift your hips forward.', 'Hold, then switch sides.'],
     'A small move forward is enough; don\'t arch your back.', ['45 seconds', '30 seconds'], 'hold'),
@@ -366,7 +366,7 @@ export const MOVES = [
     'Keep your knees together on the floor.', ['open book']),
   M('arm-circles', 'Arm circles', 'mobility', 'bw', 1, 'Shoulders', ['stand', 'raiseSide'], ['stand', 'armCircle'],
     ['Stand with your arms straight out to the sides.', 'Make small circles, growing them bigger.', 'Switch direction halfway.'],
-    'A quick shoulder warm-up.', ['arm circles']),
+    'A quick shoulder warm-up.', ['arm circles'], 'hold'),
   M('leg-swings', 'Leg swings', 'mobility', 'wall', 1, 'Hips, hamstrings', ['balance', 'wallPush', ['wall']], ['runKick', 'wallPush', ['wall']],
     ['Hold a wall and stand on one leg.', 'Swing the other leg forward and back, letting it go a bit higher each time.', 'Switch legs.'],
     'Stay tall and keep the swing relaxed.', ['leg swings']),
@@ -549,7 +549,7 @@ export const MOVES = [
     'Turn from your middle and keep your arms long.', ['heavy', 'medium', 'light']),
   M('suitcase-carry', 'Suitcase carry', 'core', 'db', 1, 'Obliques, grip, core', ['carry', 'carry', ['db1']], ['carry', 'carry', ['db1']],
     ['Pick up one heavy dumbbell or kettlebell in one hand.', 'Stand tall and walk with short, steady steps without leaning toward the weight.', 'Set it down carefully, switch hands and walk back.'],
-    'Pretend you\'re carrying a full suitcase and don\'t want anyone to notice.', ['heavy', 'medium']),
+    'Pretend you\'re carrying a full suitcase and don\'t want anyone to notice.', ['heavy', 'medium'], 'hold'),
   M('renegade-row', 'Renegade row', 'core', 'db', 2, 'Core, upper back, shoulders', ['plankHigh', 'floor', ['db']], ['plankHigh', 'renegade', ['db']],
     ['Start in a high plank with your hands on two dumbbells, feet a little wider than your hips.', 'Row one dumbbell up to your ribs without letting your hips turn.', 'Set it down and row the other side.'],
     'Widen your feet to make it easier to stay still.', ['heavy', 'light', 'no weight']),
@@ -625,7 +625,7 @@ export const MOVES = [
   // Ankle weights: Harvard Health (wearable weights), NHS North Tees (standing exercises), RNOH (functional fitness pack).
   // Legs and hips only, never for walking or aerobics (Harvard).
   M('aw-side-leg-lift', 'Side-lying leg lift', 'legs', 'ankle', 1, 'Outer hips, glutes', ['clamshell', 'toFeet', ['mat']], ['clamOpen', 'toFeet', ['mat']],
-    ['Lie on your side with both legs straight.', 'Lift the top leg toward the ceiling, keeping your hips stacked and facing forward. Hold for a moment.', 'Lower it slowly. Do 12, then switch sides.'],
+    ['Lie on your side with both legs straight.', 'Lift the top leg toward the ceiling, keeping your hips stacked and facing forward. Hold for a moment.', 'Lower it slowly. Finish one side, then switch.'],
     'Don\'t let your hips roll back.', ['ankle weight', 'no weight']),
   M('aw-hip-abduction', 'Standing hip abduction', 'legs', 'ankle', 1, 'Outer hips', ['stand', 'wallPush', ['wall']], ['stand', 'wallPush', ['wall']],
     ['Face a wall or sturdy chair with a hand on it, feet together, and an ankle weight on one leg.', 'Keeping both legs straight, lift that leg out to the side.', 'Lower it with control. Finish one side, then switch.'],
@@ -661,10 +661,10 @@ export const MOVES = [
   M('dome-walk-over', 'Dome walk-over', 'legs', 'dome', 1, 'Thighs, glutes, ankles', ['stand', 'side'], ['stand', 'side'],
     ['Stand beside the dome.', 'Step up with the near foot, then the far foot.', 'Step down on the other side, then walk back over.'],
     'Look ahead, not at your feet.', ['quick steps', 'slow steps']),
-  M('dome-kneel', 'Kneeling dome balance', 'core', 'dome', 1, 'Core, hips', ['plankKnee', 'floor', ['mat']], ['plankKnee', 'floor', ['mat']],
+  M('dome-kneel', 'Kneeling dome balance', 'core', 'dome', 2, 'Core, hips', ['plankKnee', 'floor', ['mat']], ['plankKnee', 'floor', ['mat']],
     ['Kneel with your shins on top of the dome and your toes on the floor.', 'Keep your back straight and your hands in front of your shoulders.', 'Hold. To make it harder, lift your toes off the floor.'],
     'Look at one spot ahead of you.', ['toes up', 'toes down'], 'hold'),
-  M('dome-plank', 'Feet-up plank', 'core', 'dome', 1, 'Abs, shoulders, glutes', ['plankLow', 'forearm', ['mat']], ['plankLow', 'forearm', ['mat']],
+  M('dome-plank', 'Feet-up plank', 'core', 'dome', 2, 'Abs, shoulders, glutes', ['plankLow', 'forearm', ['mat']], ['plankLow', 'forearm', ['mat']],
     ['Put your feet close together on top of the dome.', 'Place your elbows on the floor under your shoulders, hands in fists.', 'Squeeze your belly and glutes so your body makes a straight line, and hold.'],
     'Lower your knees to the floor if your hips sag.', ['30 seconds', '15 seconds', 'knees down'], 'hold'),
   M('dome-toe-tap', 'Dome toe taps', 'cardio', 'dome', 2, 'Legs, hips', ['stand', 'side'], ['stand', 'side'],
@@ -683,7 +683,7 @@ export const MOVES = [
   M('tripod-tuck', 'Tripod tuck', 'core', 'wall', 3, 'Shoulders, core', ['allFours', 'floor', ['mat']], ['child', 'floor', ['mat']],
     [CROWN, 'Kneel facing a wall. Put your hands flat, shoulder-width apart, with your fingertips 8 to 10 inches from the wall.', 'Put your crown on the floor in front of your hands to make a triangle. Keep your elbows right above your wrists.', 'Hug your elbows in and press your hands down so your shoulders lift away from your ears.', 'Walk your feet in, then rest one knee on the back of the same arm, then the other.', "Lower one foot at a time and rest in Child's Pose."],
     'Hold for 5 to 10 seconds at first, and build up over the weeks. Put a thin folded towel under your head, not a pillow.', ['10 seconds', '5 seconds', 'feet on the floor'], 'hold'),
-  M('tripod-headstand', 'Headstand at the wall', 'core', 'wall', 3, 'Shoulders, core', ['allFours', 'floor', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
+  M('tripod-headstand', 'Tripod headstand at the wall', 'core', 'wall', 3, 'Shoulders, core', ['allFours', 'floor', ['wall']], ['handstand', 'hsArms', ['wallFeet']],
     [CROWN, 'Face the wall. Put your hands shoulder-width apart, 8 to 10 inches from the wall, and your crown on the floor in front of them.', 'Walk your feet in until your hips are over your shoulders. Bring one knee, then the other, onto your arms.', 'Slowly straighten your legs up the wall. Keep your elbows in and your shoulders lifted.', 'When you feel steady, squeeze your legs together and let your feet come off the wall.', DOWN],
     'Learn the tripod tuck first. Hold for 5 to 10 seconds at first, and build up over the weeks. Put a thin folded towel under your head, not a pillow.', ['10 seconds', '5 seconds', 'tripod tuck'], 'hold'),
   M('headstand-straddle', 'Headstand straddle', 'core', 'wall', 3, 'Shoulders, core, inner thighs', ['handstand', 'hsArms', ['wallFeet']], ['handstand', 'hsArms', ['wallFeet']],
@@ -703,7 +703,7 @@ export const MOVES = [
     'Do this one only when you can hold dolphin pose for 1 minute. Start with one foot on the wall.', ['15 seconds', '10 seconds', 'one foot on the wall', 'dolphin pose'], 'hold'),
   M('legs-up-wall', 'Legs up the wall', 'mobility', 'wall', 1, 'Hamstrings, rest and recovery', ['sit', 'down', ['wall']], ['supineLegsUp', 'toFeet', ['wall']],
     ['Sit sideways at a wall, with one hip against it.', 'Swing your legs up the wall as you lie back.', 'Rest with your hips close to the wall and your arms by your sides.', 'If the backs of your legs pull, move your hips away from the wall. Breathe slowly.', 'Come out slowly, then sit quietly for at least 30 seconds before you stand.'],
-    'Put a thin pillow under your head if you need it.', ['3 minutes', '1 minute'], 'hold'),
+    'Put a thin pillow under your head if you need it.', ['5 minutes', '3 minutes', '1 minute'], 'hold'),
   M('front-splits', 'Front splits with blocks', 'mobility', 'bw', 2, 'Hamstrings, hip flexors', ['kneelHalf', 'down', ['mat']], ['split', 'down', ['mat']],
     ['Warm up first with a few minutes of walking or gentle stretching.', 'Kneel in a low lunge with your hands on two blocks or stacked cushions, one on each side.', 'Slide your front heel forward and straighten that leg as far as is comfortable. Keep your hips facing forward.', 'Lower your hips until you feel a stretch, then hold and breathe slowly.', 'Press into the blocks, bend your front leg and step back. Repeat on the other side.'],
     'Full splits can take years. Put a cushion under your front thigh if you need it.', ['30 seconds each side', '20 seconds each side', 'cushion under the thigh'], 'hold'),
@@ -755,7 +755,7 @@ export function careParts(id) {
 const OLD_AREA = { 'child-pose': 2, 'cat-cow': 2, cobra: 2, 'open-book': 2, 'doorway-stretch': 1, 'arm-circles': 6, 'leg-swings': 6, 'kb-halo': 0, 'single-leg-balance': 5, 'calf-stretch': 5,
   'hip-flexor': 3, pigeon: 3, 'figure-four': 3, 'bridge-pose': 3, butterfly: 4 };
 export const areaOf = m => m.area || (m.group === 'mobility' ? AREAS.mobility[OLD_AREA[m.id] ?? 4] : null);
-const OLD_SIDED = ['hip-flexor', 'pigeon', 'quad-stretch', 'calf-stretch', 'figure-four', 'open-book', 'leg-swings', 'single-leg-balance', 'front-splits', 'clamshell', 'aw-side-leg-lift'];
+const OLD_SIDED = ['hip-flexor', 'pigeon', 'quad-stretch', 'calf-stretch', 'figure-four', 'open-book', 'leg-swings', 'single-leg-balance', 'front-splits', 'clamshell', 'aw-side-leg-lift', 'side-plank', 'copenhagen', 'bird-dog', 'single-leg-bridge'];
 export const sidedOf = m => m.sided ?? OLD_SIDED.includes(m.id);
 
 // The Moves screen's filters (2.44, review 72). Skills are listed from first step to hardest.
@@ -765,7 +765,7 @@ export const kindOf = m => SKILL_IDS.includes(m.id) ? 'skills' : m.group === 'mo
 export const PATHS = [['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle'], ['dolphin', 'forearm-stand'], ['wall-l-shape', 'wall-handstand', 'handstand-pushup'], ['pullup', 'muscle-up']];
 // "Where am I?" on a move's page: skills climb Learning to Competition-ready, held stretches climb Working on it to
 // Held with control. Rest poses and balance have nothing to climb.
-const REST = ['child-pose', 'legs-up-wall', 'single-leg-balance'];
+const REST = ['child-pose', 'legs-up-wall', 'single-leg-balance', 'arm-circles']; // arm circles are timed now, and are a warm-up, not a held stretch
 export const stageEvent = m => kindOf(m) === 'skills' ? 'floor' : kindOf(m) === 'stretches' && m.mode === 'hold' && !m.lib && !REST.includes(m.id) ? 'flex' : null;
 
 export const moveById = id => MOVES.find(m => m.id === id) || null;

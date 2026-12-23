@@ -1411,3 +1411,14 @@ h1 .mword .cv { width: 18px; height: 18px; }
 .qasheet .mgear input:checked { background: var(--accent); border-color: var(--accent); } .qasheet .mgear input:checked::after { left: 23px; background: #fff; box-shadow: 0 0 0 1px #141414; }
 .overlay #tabs { margin-bottom: 8px; }
 .qasheet { max-height: calc(100dvh - 10px); overflow: auto; overscroll-behavior: contain; } /* sideways phones */
+
+/* 2.46: a tab name never breaks inside a word ("Workout/s" at large text). It stays on one line and the text is a little smaller on a narrow phone. */
+@media (max-width: 899px) {
+  nav.tabs .tb, nav.tabs .center { font-size: min(.72rem, 3.3vw); overflow-wrap: normal; }
+  nav.tabs .tb:not(.center) > span:last-child { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* 2.46: each link under Sources is at least 40 px tall to tap; the text stays the same size. */
+.srcs > .note a { display: inline-block; padding: 13px 0; }
+.srcs > .note:has(a) { margin-top: 0; }
+/* 2.46: the length slider on a ready-made set's start card, and the line that says what the set needs. */
+.rlen { max-width: 420px; margin: 4px auto 10px; } #rneed { margin-top: 0; }
