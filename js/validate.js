@@ -95,6 +95,9 @@ function cleanStretch(s) {
 const NK = ['kcal', 'p', 'c', 'f', 'fib', 'sug', 'na', 'sat'];
 const per = v => Object.fromEntries(NK.map(k => [k, v && typeof v === 'object' ? num(v[k], 0, 100000) : null]));
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'];
+// The serving and count used last for a food (foodplus.js): [[food key, serving label, count]], the 300 most recent.
+const lastAmt = v => { const l = Array.isArray(v) ? v.filter(x => Array.isArray(x) && x.length === 3 && typeof x[0] === 'string' && /^[a-z0-9]{1,16}$/.test(x[0]) && typeof x[1] === 'string' && x[1].trim() && num(x[2], 0.01, 5000) !== null)
+  .map(x => [x[0], x[1].slice(0, 48), num(x[2], 0.01, 5000)]).slice(-300) : []; return l.length ? { lastAmt: l } : {}; };
 // The marks that let two phones join one day (2.45, daymerge.js): an item's id, what was deleted, and when each answer changed.
 const MARK = /^[a-z0-9-]{1,40}$/, stamp = v => num(v, 0, 1e14);
 const ownId = (raw, clean) => clean && MARK.test(raw?.id || '') ? { ...clean, id: raw.id, at: stamp(raw.at) || 0 } : clean;
@@ -135,7 +138,9 @@ const DATA = {
     ...(num(d.sleepH, 0, 14) !== null ? { sleepH: num(d.sleepH, 0, 14) } : {}) }),
   food: d => ({ items: Array.isArray(d.items) ? d.items.slice(0, 200).map(x => ownId(x, foodItem(x))).filter(Boolean) : [], water: num(d.water, 0, 1000) }),
   myfood: d => ({ name: str(d.name, 60).trim() || 'Food', brand: str(d.brand, 40), upc: String(d.upc || '').replace(/\D/g, '').slice(0, 14), unit: d.unit === 'ml' ? 'ml' : 'g',
-    serving: str(d.serving, 48) || '1 serving', servingG: num(d.servingG, 0.1, 5000, 100), per: per(d.per) }),
+    serving: str(d.serving, 48) || '1 serving', servingG: num(d.servingG, 0.1, 5000, 100), per: per(d.per),
+    // A recipe: its foods and how many servings it makes. One with a restaurant food that has no weight is kept by the serving.
+    ...(Array.isArray(d.items) && Number.isInteger(d.makes) && d.makes >= 1 && d.makes <= 100 && d.items.slice(0, 60).some(foodItem) ? { items: d.items.slice(0, 60).map(foodItem).filter(Boolean).map(({ meal, ...it }) => it), makes: d.makes, ...(d.unit === 'srv' ? { unit: 'srv' } : {}) } : {}) }),
   meal: d => ({ name: str(d.name, 40).trim() || 'Meal', items: Array.isArray(d.items) ? d.items.slice(0, 60).map(foodItem).filter(Boolean) : [] }),
   activity: d => ({ kind: ['soccer', 'run', 'bike', 'swim', 'row', 'gym', 'lift', 'hike', 'basketball', 'volleyball', 'tennis', 'baseball', 'football', 'hockey', 'track', 'cheer', 'dance', 'martial', 'boxing', 'wrestling', 'climb', 'skate', 'badminton', 'tabletennis', 'racquetball', 'squash', 'golf', 'bowling', 'archery', 'fencing', 'rugby', 'cricket', 'handball', 'frisbee', 'waterpolo', 'paddle', 'surf', 'sup', 'diving', 'aqua', 'ski', 'snowboard', 'snowshoe', 'horse', 'skateboard', 'trampoline', 'jumprope', 'stretch', 'yoga', 'pilates', 'elliptical', 'hiit', 'sport', 'other'].includes(d.kind) ? d.kind : 'other',
     minutes: int(d.minutes, 1, 1440, 30), effort: int(d.effort, 0, 10, 5), ...(d.source === 'health' ? { source: 'health' } : {}),
@@ -220,7 +225,7 @@ export function cleanBackup(prof, entries) {
         dbStep: num(prof.settings?.dbStep, 1, 50, 5) }
       : { weekPlan: plan, sharing: false, bodyGoals: prof.settings?.bodyGoals === true, ...(num(prof.settings?.dbStep, 1, 50) ? { dbStep: num(prof.settings.dbStep, 1, 50) } : {}) }),
       ...(prof.settings?.movesGear === true ? { movesGear: true } : {}),
-      ...cleanStretch(prof.settings),
+      ...cleanStretch(prof.settings), ...lastAmt(prof.settings?.lastAmt),
         ...(num(prof.settings?.bar, 5, 100) ? { bar: num(prof.settings.bar, 5, 100) } : {}),
         ...(Array.isArray(prof.settings?.plates) ? { plates: [...new Set(prof.settings.plates.map(x => num(x, 0.5, 120)).filter(Boolean))].slice(0, 12), platesUnit: prof.settings.platesUnit === 'kg' ? 'kg' : 'lb' } : {}) },
     lockRemember: [0, 1, 7, 30, 90].includes(prof.lockRemember) ? prof.lockRemember : 7,

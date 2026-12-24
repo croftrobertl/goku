@@ -6,6 +6,7 @@ import { esc, overlay, ask, toast, guard, beep, unlockAudio, keepAwake, announce
 import { CARE, moveById, nameIn } from './moves.js';
 import { SRC } from './library.js';
 import { artOf, stretches } from './muscles.js';
+import { stepPics } from './steppics.js';
 import { secs } from './moverun.js';
 import { breathing, cycleSecs, breathAt, drawCircle, CIRCLE } from './breath.js';
 import { steadyOn, steadyNote, steadyMark, asIs, CUE } from './steady.js';
@@ -13,6 +14,21 @@ import { steadyOn, steadyNote, steadyMark, asIs, CUE } from './steady.js';
 const GAP = 8, REP = 5; // seconds to change position, and a rough length for one rep, only used to estimate minutes
 const KIND = { mobility: ['stretch', 'Stretching', 2, 'Stretch'], yoga: ['yoga', 'Yoga', 3, 'Pose'], pilates: ['pilates', 'Pilates', 4, 'Exercise'] }; // activity, its name, effort, what one move is called
 export const srcLinks = list => (list || []).map(i => SRC[i]).filter(Boolean).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`);
+
+// Step pictures (2.46): each step is a button. A tap shows that step's drawing in the move's picture spot; a second tap brings the normal drawing back.
+// The move page uses these too. cap is the line under the drawing that says what is shown.
+export const stepList = (list, pics) => `<ol class="steps tapsteps">${list.map((t, i) => `<li><button class="stepb" data-step="${i}" data-pic="${esc(pics[i])}" aria-pressed="false" aria-label="Step ${i + 1}: show its picture. ${esc(t)}">${esc(t)}</button></li>`).join('')}</ol>`;
+export function stepTap(root, b, img, cap = null) {
+  const list = [...root.querySelectorAll('.stepb')], on = b.getAttribute('aria-pressed') !== 'true', box = img.closest('.figs, .mrunpic');
+  const put = i => { list.forEach((x, k) => x.setAttribute('aria-pressed', k === i));
+    img.dataset.own ??= img.getAttribute('src'); img.dataset.alt ??= img.alt; if (cap) cap.dataset.own ??= cap.textContent;
+    img.onerror = i < 0 ? null : () => put(-1); // not fetched yet and offline: the normal drawing comes back
+    img.src = i < 0 ? img.dataset.own : list[i].dataset.pic; if (img.dataset.alt) img.alt = i < 0 ? img.dataset.alt : `${img.dataset.alt.split(':')[0]}: step ${i + 1}`;
+    if (cap) cap.textContent = i < 0 ? cap.dataset.own : `Step ${i + 1} of ${list.length}.`;
+    box.classList.toggle('stepon', i >= 0); };
+  put(on ? list.indexOf(b) : -1);
+  if (on) box.scrollIntoView({ block: 'nearest' }); // the drawing may be above the screen when the list is long
+}
 
 // A breathing move done in rounds runs on the clock, so nobody has to tap with their eyes closed.
 const timed = x => x.secs || (breathing(x.id) ? x.reps * cycleSecs(x.id) : 0);
@@ -66,7 +82,8 @@ export async function playSet({ name, kind = 'mobility', items, flow = false, ro
   function show() { // a new move or side
     const s = cur(), m = moveById(s.id), art = s.pic ? { end: s.pic, one: true } : artOf(m.id), next = steps[at + 1], title = nameIn(m, kind), circle = breathing(m.id);
     const cue = steady ? (steadyMark(p, m.id) ? 'Ask first. ' + CUE : steadyNote(p, m.id) || (stretches(m.id) && !asIs(m.id) ? CUE : '')) : '';
-    const how = `<details class="show"${art || flow || circle ? '' : ' open'}><summary><b>How to do it</b></summary><ol class="steps">${m.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>`;
+    const sp = art ? stepPics(m.id) : null; // 2.46: with a drawing on screen, a step shows its own picture there
+    const how = `<details class="show"${art || flow || circle ? '' : ' open'}><summary><b>How to do it</b></summary>${sp ? stepList(m.steps, sp) : `<ol class="steps">${m.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`}</details>`;
     $('#sbody').innerHTML = `<p class="sub scount" data-raw>${where(s)}</p><h1 data-raw>${esc(title)}</h1>
       ${s.side ? `<p class="sside"><b>${s.side === 1 ? 'First side' : 'Second side'}</b></p>` : ''}
       ${s.note ? `<p class="snote" data-raw>${esc(s.note)}</p>` : ''}${cue ? `<p class="scue" data-raw>${esc(cue)}</p>` : ''}
@@ -121,6 +138,7 @@ export async function playSet({ name, kind = 'mobility', items, flow = false, ro
   }
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b || closed) return; unlockAudio();
+    if (b.dataset.step) return stepTap(el, b, $('.mrunpic img:last-child'));
     if (b.id === 'mtap') { if (phase === 'tap') return next(true); if (phase === 'paused') { from = Date.now(); phase = was; return draw(); } return pause(); }
     if (b.id === 'svoice') { voice = !voice; drawVoice(); if (voice) speak('The voice is on.'); else hush(); if (voice) p.settings.setVoice = true; else delete p.settings.setVoice; return saveProfile(p); }
     if (b.id === 'sback' && at) { at--; return arrive(); }

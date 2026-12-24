@@ -11,7 +11,8 @@ import { routineOn } from './routine.js';
 import { stagesFor, skillFor, setMoveStage } from './skills.js';
 import { startMove, moveLogs, moveNumbers } from './moverun.js';
 import { videosFor } from './videos.js';
-import { srcLinks } from './setrun.js';
+import { srcLinks, stepList, stepTap } from './setrun.js';
+import { stepPics } from './steppics.js';
 import { steadyNote, steadyMark } from './steady.js';
 import { esc, overlay, guard, toast, sources, ask } from './ui.js';
 
@@ -68,7 +69,7 @@ const onceEach = list => { const seen = new Set(); return list.filter(h => { con
 // Details (level, equipment, the drawings' credits) sit last, in small print.
 export function showMove(id, { onAdd = null, added = false, onEdit = null, extra = '', addWord = 'Add to my library' } = {}) {
   const m = moveById(id); if (!m) return;
-  const art = artOf(m.id);
+  const art = artOf(m.id), sp = art ? stepPics(m.id) : null; // 2.46: a tap on a step shows that step's drawing
   const steps = list => `<ol class="steps">${list.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   const pic = (src, alt) => `<img src="${src}" alt="${esc(alt)}" loading="lazy">`;
   const p = profile(), full = movesOn(p) && !added && !onAdd, busy = window.goku?.busy; // Lennon's grown-up side keeps the page as it was
@@ -76,9 +77,9 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
   const { el, close } = overlay(`<div class="row mhead"><h1 style="text-align:left" data-raw>${esc(m.name)}</h1><button class="cta2" id="x" data-close>Close</button></div>
     ${full && !busy ? `<div class="mactions"><button class="cta" id="mvStart">Start</button>${vids.length ? '<button class="cta2" id="mvWatch">Watch the video</button>' : ''}<button class="cta2" id="mvSave" aria-pressed="false">Save</button></div>` : ''}
     <div class="scroll">
-      ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art?.one ? `<div class="figs art one"><figure>${pic(art.end, `${m.name}: the position`)}</figure></div>` : art ? `<div class="figs art">
+      ${/* 2.9: real drawings only; without one, the muscle map and steps carry the how-to */ ''}${art?.one ? `<div class="figs art one"><figure>${pic(art.end, `${m.name}: the position`)}${sp ? '<figcaption class="stepcap"></figcaption>' : ''}</figure></div>` : art ? `<div class="figs art">
         <figure>${pic(art.start, `${m.name}: start position`)}<figcaption>1 · Start</figcaption></figure>
-        <figure>${pic(art.end, `${m.name}: finish position`)}<figcaption>2 · Finish</figcaption></figure></div>` : ''}
+        <figure>${pic(art.end, `${m.name}: finish position`)}<figcaption${sp ? ' class="stepcap"' : ''}>2 · Finish</figcaption></figure></div>` : ''}
       ${art?.note ? `<p class="note" style="text-align:center">${esc(art.note)}</p>` : ''}
       ${full ? pathLinks(m.id) : ''}
       ${full ? '<div id="mvNums"></div>' : ''}
@@ -86,7 +87,7 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
       ${steadyNote(p, m.id) ? `<p class="easy" data-raw><b>${steadyMark(p, m.id) || 'Go easy'}:</b> ${esc(steadyNote(p, m.id))}</p>` : ''}
       ${safety(m.id)}
       ${m.dose ? `<p class="dose" data-raw><b>How much:</b> ${esc(m.dose)}.${m.extra ? `<br><b>Handy to have:</b> ${esc(m.extra)}.${/block/.test(m.extra) && !/book/.test(m.extra) ? ' Thick books work as blocks.' : ''}` : ''}</p>` : ''}
-      ${steps(m.steps)}
+      ${sp ? stepList(m.steps, sp) : steps(m.steps)}
       <p class="tipline"><b>Tip:</b> ${esc(m.tip)}</p>
       <div class="musmap" id="musmap"></div>
       ${muscleLine(m.id)}
@@ -130,6 +131,7 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') leave();
+    if (b.dataset.step) return stepTap(el, b, el.querySelector('.stepcap').previousElementSibling, el.querySelector('.stepcap'));
     if (b.id === 'mvStart') return startMove(m.id);
     if (b.dataset.path) { leave(); return showMove(b.dataset.path); }
     if (b.id === 'mvWatch') {

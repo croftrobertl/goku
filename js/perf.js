@@ -146,6 +146,7 @@ export async function home() {
       ['compare', perfCompareCard(p, all, t)],
       ['trend', `${trendCard(p, all, t)}`],
       ['feelgrid', feelGrid(all.filter(e => e.type === 'checkin'), t, { q: PERF_Q, sleepTarget: sleepTarget(p), attr: 'ci', where: 'as a check-in' })],
+      ['foodweek', on(p, 'nutrition') ? await (await import('./nutrition.js')).foodWeekCard(p, t) : ''],
       ['fuel', `${on(p, 'fuel') ? fuelCard(p, fuelMin, { title: fuelMin ? 'Fuel today' : 'Fuel · rest day', hard: Math.max(planned.gym + planned.vault, hardMinutes(doneToday)) }) : ''}`],
       ['timing', `${on(p, 'fuel') ? timingCard(p, fuelMin) : ''}`],
       ['saga', sagaCard(arcs, t, { skills, all })],
@@ -163,6 +164,7 @@ export async function home() {
         const st = e.target.closest('[data-st]'); if (st) return stretchClick(p, st);
         if (e.target.closest('[data-ci]')) return openCheckin(e.target.closest('[data-ci]').dataset.ci);
         if (e.target.closest('[data-act]')) return editActivityById(e.target.closest('[data-act]').dataset.act);
+        if (e.target.closest('.foodweek [data-nday]')) return import('./nutrition.js').then(m => m.openNutritionDay(e.target.closest('[data-nday]').dataset.nday)); // Food This Week on Stats
         if (e.target.closest('[data-day]') && !e.target.closest('.coach')) window.goku.go('week');
       });
     },

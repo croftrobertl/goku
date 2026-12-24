@@ -10,7 +10,7 @@ import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
 import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
-import { openNutritionDay, nutritionDays, dayTotals } from './nutrition.js';
+import { openNutritionDay, nutritionDays, dayTotals, foodWeekCard } from './nutrition.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge, quickFeelCard } from './homecards.js';
 import { trendCard } from './trend.js';
 import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
@@ -301,6 +301,7 @@ export async function home() {
         <p class="big num">${eaten.kcal.toLocaleString('en-US')}<span class="sub"> calories</span></p><p class="sub">${eaten.n ? `${eaten.p} g protein` : 'Nothing logged yet'}</p>
         ${week.filter(d => d.n).length >= 2 ? `${spark(week.map(d => d.n ? d.kcal : null), 'Calories, last 7 days')}<p class="sub sparknote">7 days${kcalAvg ? ` · avg ${kcalAvg.toLocaleString('en-US')}` : ''}</p>` : ''}</section>` : ''}
     </div>`],
+      ['foodweek', eaten ? await foodWeekCard(p, t) : ''],
       ['sleep', `${lowSleep ? `<section class="card"><p class="lbl">Recovery</p><p>You sleep about ${esc(sleepH)} hours. ${sleepMin === 8 ? 'Teens are advised to get 8–10' : 'Adults are advised to get 7 or more'}, and muscle grows during recovery.</p>
       <p class="note">Sleep: American Academy of Sleep Medicine ${sleepMin === 8 ? 'pediatric consensus, 2016' : 'and Sleep Research Society adult consensus, 2015'}.</p></section>` : ''}`],
       ['fuel', `${on(p, 'fuel') ? fuelCard(p, (sessMin || cap) + minutesOf(todayActs), { planned: sessMin ? 0 : cap, hard: (sessMin || cap) + hardMinutes(todayActs) }) : ''}`],

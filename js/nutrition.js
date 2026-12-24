@@ -16,11 +16,12 @@ import { scanBarcode } from './scan.js';
 import { choices, flipChoice, shutChoice, keepFocus, isOpen } from './coach.js';
 import { slider, dropWord, popout, closePopout } from './compact.js';
 import { suppCard, bindSupps, recentSupps, suppNamed } from './supplements.js';
+import { noteServing, openAmount, copyItems, dropCopied, weekFood, recipeFood, recipeServing, cleanMakes } from './foodplus.js';
 
 // The person's own foods (from a label) shaped like database foods (moved here from foods.js in 2.36).
 export async function myFoods() {
   return (await entries('myfood')).map(e => ({ i: 'my:' + e.id, mine: e, name: e.data.name, brand: e.data.brand || '', per: e.data.per, unit: e.data.unit || 'g',
-    portions: `${e.data.serving}|${e.data.servingG}`, upc: e.data.upc || '', src: 'mine', key: (e.data.name + ' ' + (e.data.brand || '')).toLowerCase() }));
+    portions: `${e.data.serving}|${e.data.servingG}`, upc: e.data.upc || '', src: 'mine', ...(e.data.items ? { recipe: true } : {}), key: (e.data.name + ' ' + (e.data.brand || '')).toLowerCase() }));
 }
 
 export const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snacks', 'Snacks']];
@@ -121,6 +122,7 @@ export async function nutritionView() {
   await movePantry(p);
   const { food, gut } = await readDay(p, day);
   const items = [...food.items, ...legacyItems(gut)];
+  const prevDay = addDays(day, -1), yd = (await readDay(p, prevDay)).food.items || []; // for the copy lines
   const tot = sumN(items);
   const noKcal = items.filter(it => it.n?.kcal == null).length; // they count as zero, so the day says so (2.46)
   const target = p.settings.kcalTarget || null;
@@ -164,7 +166,7 @@ export async function nutritionView() {
       ${list.length ? `<ul class="list">${list.map(([it, idx]) => `<li><button class="itemrow" data-item="${idx}" aria-label="Edit ${esc(it.name)}">
         <span><b>${esc(tidyName(it.name, it.src))}</b>${it.brand ? ` <span class="sub">${esc(it.brand)}</span>` : ''}<br><span class="chain">${esc(amountText(it))}</span></span>
         <span class="num">${kcalText(it.n) ?? '—'}</span></button></li>`).join('')}</ul>` : ''}
-      ${list.filter(([it]) => it.legacy === undefined).length >= 2 ? `<div class="row" style="margin-top:6px;justify-content:center"><button class="link" data-savemeal="${k}">Save as a meal</button></div>` : ''}
+      ${list.some(([it]) => it.legacy === undefined) ? `<p class="mealmenu">${dropWord(`data-mealmenu="${k}"`, 'Save or Copy', `${label}: save as a meal, or copy these foods`)}</p>` : ''}
       </section>`;
   };
 
@@ -189,7 +191,7 @@ export async function nutritionView() {
       ${mealRing(items, day === t ? "today's" : null, day)}
       ${MEALS.map(mealCard).join('')}
       ${(() => { const empty = MEALS.filter(([k]) => !items.some(it => (it.meal || 'snacks') === k)).map(m => m[1]);
-        return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>`
+        return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>${yd.length && !items.length ? `<div class="row copyday"><button class="link" id="copyYday">${day === t ? "Copy Yesterday's Foods" : `Copy Foods From ${esc(prettyDay(prevDay))}`}</button></div>` : ''}`
           : empty.length ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">Not logged yet: ${empty.join(' · ')}</p>` : ''; })()}
     </div><div>
       <section class="card"><div class="row"><p class="lbl" style="margin:0">Water</p><span class="num big">${esc(volume(water, p))} <span class="sub">${volumeUnit(p)}</span></span></div>
@@ -229,7 +231,16 @@ export async function nutritionView() {
           if (it.legacy !== undefined) { if (await ask('Delete this quick protein entry?', esc(it.n.p + ' g'), [{ label: 'Delete', value: true, danger: true }])) { g.protein.splice(it.legacy, 1); await saveGut(); window.goku.render(); } return; }
           return editItem(food, food.items.indexOf(it), day);
         }
-        if (b.dataset.savemeal) return saveMeal(food.items.filter(it => it.meal === b.dataset.savemeal));
+        if (b.id === 'copyYday') return copyFoods(p, yd, day, null, `from ${day === t ? 'yesterday' : prettyDay(prevDay)}`);
+        // One menu per meal: save it, or copy it. Each copy is a new entry; the foods it came from stay as they are.
+        if (b.dataset.mealmenu) { const k = b.dataset.mealmenu, inMeal = l => l.filter(it => (it.meal || 'snacks') === k), mine = inMeal(food.items), prev = inMeal(yd), next = addDays(day, 1);
+          return popout(b, [...(mine.length >= 2 ? [['save', 'Save as a Meal']] : []), ['other', day === t ? 'Copy to Another Meal Today' : 'Copy to Another Meal This Day'],
+            ['next', day === t ? 'Copy to Tomorrow' : next === t ? 'Copy to Today' : `Copy to ${prettyDay(next)}`], ...(prev.length ? [['prev', day === t ? 'Copy From Yesterday' : `Copy From ${prettyDay(prevDay)}`]] : [])], null, v => {
+            if (v === 'save') return saveMeal(mine);
+            if (v === 'next') return copyFoods(p, mine, next, k, `to ${day === t ? 'tomorrow' : next === t ? 'today' : prettyDay(next)}`);
+            if (v === 'prev') return copyFoods(p, prev, day, k, `from ${day === t ? 'yesterday' : prettyDay(prevDay)}`);
+            popout(b, MEALS.filter(m => m[0] !== k), null, to => copyFoods(p, mine, day, to, `to ${mealName(to)}`), { label: 'Copy to which meal?', width: 200 });
+          }, { label: `Save or copy ${mealName(k)}`, width: 280 }); }
         if (b.id === 'kcalTarget') return setTarget(p);
         if (b.id === 'dayDetail') return dayDetail(items, day);
         if (b.id === 'trackWaist') { p.settings.trackWaist = true; await saveProfile(p); return window.goku.render(); }
@@ -350,6 +361,23 @@ async function addItems(day, list) {
   const { food } = await readDay(p, day);
   food.items.push(...list);
   await saveEntry('food', food, { id: foodId(p, day), day });
+  await remember(p, list);
+}
+// The serving and count used last for each food, kept in the profile so the amount sheet opens there next time.
+async function remember(p, list) {
+  let mem = p.settings.lastAmt, changed = false;
+  for (const it of list) { const nx = noteServing(mem, it); if (nx) { mem = nx; changed = true; } }
+  if (changed) { p.settings.lastAmt = mem; await saveProfile(p); }
+}
+// Copies foods onto a day (and into one meal, or each into its own meal) through the normal log path, then offers Undo.
+// Saving gives every new entry its own id; Undo removes exactly those.
+async function copyFoods(p, items, toDay, meal, where) {
+  const list = copyItems(items, meal); if (!list.length) return;
+  await addItems(toDay, list);
+  const ids = list.map(x => x.id).filter(Boolean), said = `${list.length} food${list.length === 1 ? '' : 's'} copied ${where}.`;
+  await window.goku.render();
+  if (ids.length !== list.length) return toast(said);
+  toast(said, 2400, ['Undo', async () => { const cur = (await readDay(p, toDay)).food; cur.items = dropCopied(cur.items, ids); await saveDay(p, toDay, cur); window.goku.render(); }]);
 }
 
 // Meal first (2.8.2): Add food asks "Which meal is this?" before the search, so nothing lands in a
@@ -367,19 +395,21 @@ export function addFood(meal, day, opts = {}) {
   });
 }
 
-function foodSheet(meal, day, { scan = false } = {}) {
+// into: a recipe is being made, so picked foods go to it (a function that takes the list) and not onto the day.
+function foodSheet(meal, day, { scan = false, into = null } = {}) {
   // Scan sits above search so people see it first (review 31).
   const p = profile();
   let tab = 'recent', q = '', all = false, mine = [], recent = [], meals = [], failed = false, prevDay = [], thisDay = [];
-  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${dropWord('id="fmeal"', mealName(meal), `Add food to ${mealName(meal)}. Change the meal`)}</h1><button class="cta2" id="x" data-close>Close</button></div>
-    ${day !== today(p) ? `<p class="sub">Adding to ${esc(prettyDay(day))}</p>` : ''}
+  const put = list => into ? into(list.map(({ meal: _, ...it }) => it)) : addItems(day, list), okText = into ? 'Add to Recipe' : null;
+  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${into ? 'Add to Recipe' : dropWord('id="fmeal"', mealName(meal), `Add food to ${mealName(meal)}. Change the meal`)}</h1><button class="cta2" id="x" data-close>Close</button></div>
+    ${!into && day !== today(p) ? `<p class="sub">Adding to ${esc(prettyDay(day))}</p>` : ''}
     <button class="cta2 scanbtn" id="scan">${BARCODE}<span>Scan a barcode</span></button>
     <input id="fq" type="search" placeholder="Search foods, e.g. banana" autocomplete="off" enterkeyhint="search" aria-label="Search foods" style="margin-top:10px">
     <p class="sub sugg" id="fsugg" data-raw></p>
     <div class="seg" id="tabs" role="group" aria-label="Show" style="margin-top:8px"></div>
     <p class="sub" id="fstat" role="status"></p>
     <div class="scroll" id="fres"></div>
-    <div class="row" style="gap:8px;margin-top:8px;margin-right:3px"><button class="cta2" id="quick" style="flex:1">Quick add</button><button class="cta2" id="label" style="flex:1">Add from a label</button></div>`, { label: 'Add food' });
+    ${into ? '' : '<div class="row" style="gap:8px;margin-top:8px;margin-right:3px"><button class="cta2" id="quick" style="flex:1">Quick add</button><button class="cta2" id="label" style="flex:1">Add from a label</button></div>'}`, { label: into ? 'Add to Recipe' : 'Add food' });
   const $ = s => el.querySelector(s);
   const row = (f, key, sub) => `<li><button class="itemrow" data-pick="${esc(key)}"><span><b>${esc(f.name)}</b>${f.brand ? ` <span class="sub">${esc(f.brand)}</span>` : ''}<br>
     <span class="chain">${esc(sub)}</span></span><span class="num">${f.kc ?? ''}</span></button></li>`;
@@ -411,7 +441,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
         <span class="chain" data-raw>${esc(amountText(m.item))} · ${m.miss ? esc(missNote(m.miss)) : 'tap to change the amount'}</span></span><span class="num">${kcalText(m.item.n) ?? ''}</span></button>
         ${m.alts.length > 1 ? `<button class="cta2 rowedit" data-mswap="${i}" aria-label="Not ${esc(m.item.name)}? Show another match for ${esc(m.text)}">Swap</button>` : ''}</li>`
       : `<li><span><span class="chain" data-raw>“${esc(m.text)}”</span><br><b>No match</b><br><span class="chain">Left out. Search it on its own, or add it from its label.</span></span></li>`).join('')}</ul>
-      ${ok.length ? `<button class="cta" id="addAll" style="margin-top:12px">Add ${ok.length === 1 ? 'It' : `All ${ok.length}`} to ${esc(mealName(meal))}</button>` : ''}`;
+      ${ok.length ? `<button class="cta" id="addAll" style="margin-top:12px">Add ${ok.length === 1 ? 'It' : `All ${ok.length}`} to ${into ? 'Recipe' : esc(mealName(meal))}</button>` : ''}`;
   };
   // 2.36 (review 55): searching happens in the food worker, so typing never waits; an answer for older text is dropped.
   // A food from My foods keeps up with its label (2.46): once the label is corrected, Recent adds the corrected numbers.
@@ -488,12 +518,12 @@ function foodSheet(meal, day, { scan = false } = {}) {
     $('#fstat').textContent = ''; $('#fsugg').innerHTML = '';
     // Same meal as the day before (2.8.2): only while this meal is still empty, so it never adds twice.
     const prev = prevDay.filter(it => (it.meal || 'snacks') === meal && !it.quick), empty = !thisDay.some(it => (it.meal || 'snacks') === meal);
-    const same = prev.length && empty ? `<ul class="list"><li><button class="itemrow" data-same="1"><span><b>Same ${esc(mealName(meal).toLowerCase())} as ${day === today(p) ? 'yesterday' : esc(prettyDay(addDays(day, -1)))}</b><br>
+    const same = prev.length && empty && !into ? `<ul class="list"><li><button class="itemrow" data-same="1"><span><b>Same ${esc(mealName(meal).toLowerCase())} as ${day === today(p) ? 'yesterday' : esc(prettyDay(addDays(day, -1)))}</b><br>
       <span class="chain">${esc(prev.map(it => tidyName(it.name, it.src)).slice(0, 4).join(' · '))}${prev.length > 4 ? ` and ${prev.length - 4} more` : ''}</span></span><span class="num">${kcalText(sumN(prev)) ?? ''}</span></button></li></ul>` : '';
     if (tab === 'recent') $('#fres').innerHTML = same + (recent.length ? `<ul class="list">${recent.map((it, i) => { const f = { ...it, kc: kcalText(it.n) }; return row(f, 'r:' + i, amountText(it)); }).join('')}</ul>`
       : same ? '' : '<div class="empty"><p>Foods you log show up here for one-tap adding.</p></div>');
-    if (tab === 'mine') $('#fres').innerHTML = mine.length ? `<ul class="list">${mine.map((f, i) => row(f, 'm:' + i, sub(f)).replace('</li>', `<button class="cta2 rowedit" data-editmine="${i}" aria-label="Edit ${esc(f.name)}">Edit</button></li>`)).join('')}</ul>`
-      : '<div class="empty"><p>Foods you add from a label show up here.</p></div>';
+    if (tab === 'mine') $('#fres').innerHTML = (mine.length ? `<ul class="list">${mine.map((f, i) => row(f, 'm:' + i, sub(f)).replace('</li>', `<button class="cta2 rowedit" data-editmine="${i}" aria-label="Edit ${esc(f.name)}">Edit</button></li>`)).join('')}</ul>`
+      : '<div class="empty"><p>Foods you add from a label show up here.</p></div>') + (into ? '' : '<div class="row" style="justify-content:center;margin-top:4px"><button class="link" id="mkRecipe">Make a Recipe</button></div>');
     if (tab === 'meals') $('#fres').innerHTML = meals.length ? `<ul class="list">${meals.map((m, i) => `<li><button class="itemrow" data-pick="ml:${i}"><span><b>${esc(m.data.name)}</b><br>
       <span class="chain">${m.data.items.length} foods</span></span><span class="num">${kcalText(sumN(m.data.items))}</span></button><button class="cta2 rowedit" data-editmeal="${i}" aria-label="Edit ${esc(m.data.name)}">Edit</button></li>`).join('')}</ul>`
       : '<div class="empty"><p>Save a breakfast you often eat as a meal, then add it here in one tap.</p></div>';
@@ -502,17 +532,18 @@ function foodSheet(meal, day, { scan = false } = {}) {
     const [kind, n] = key.split(':'), i = +n;
     if (kind === 'ml') {
       const m = meals[i];
-      await addItems(day, m.data.items.map(it => ({ ...it, meal })));
+      await put(m.data.items.map(it => ({ ...it, meal })));
       toast(`${m.data.name} added`); close(); return window.goku.render();
     }
     const f = kind === 's' ? shown[i] : kind === 'm' ? mine[i] : kind === 'r' ? { ...recent[i] } : null;
     if (!f) return;
     // A typed amount ("2 slices pizza") opens at that amount and serving (2.8.2).
     // 2.46: a unit this food has no serving for is said, not quietly logged on another serving.
-    const sv = kind === 's' && amt.qty ? servingFor(f, amt) : null;
-    if (sv?.miss) toast(missNote(sv.miss), 4000);
-    serving(f, { meal, qty: kind === 'r' ? recent[i].qty : sv ? sv.qty : 1, portionLabel: kind === 'r' ? recent[i].pl : sv && (amt.unit || amt.each) && !sv.miss ? sv.ps[sv.i].label : null, onDone: async item => {
-      await addItems(day, [item]); toast(`${item.name} added`); close(); window.goku.render();
+    // Otherwise it opens on the serving and count used last time for this food; a typed amount wins.
+    const sv = kind === 'r' ? { qty: recent[i].qty, portionLabel: recent[i].pl } : openAmount(f, kind === 's' ? amt : null, p.settings.lastAmt);
+    if (sv.miss) toast(missNote(sv.miss), 4000);
+    serving(f, { meal, qty: sv.qty, portionLabel: sv.portionLabel, same: sv.same, okText, onDone: async item => {
+      await put([item]); toast(`${item.name} added`); close(); window.goku.render();
     } });
   };
   el.addEventListener('input', e => { if (e.target.id === 'fq') { q = e.target.value.trim(); fkind = 'all'; /* a new search starts unfiltered */ clearTimeout(el._t); el._t = setTimeout(draw, 120); }
@@ -532,7 +563,7 @@ function foodSheet(meal, day, { scan = false } = {}) {
     if (b.id === 'fmeal') return popout(b, MEALS, meal, v => { meal = v; b.querySelector('[data-raw]').textContent = mealName(meal); b.setAttribute('aria-label', `Add food to ${mealName(meal)}. Change the meal`); draw(); }, { label: 'Meal', width: 190 });
     if (b.dataset.same) {
       const prev = prevDay.filter(it => (it.meal || 'snacks') === meal && !it.quick).map(it => ({ ...structuredClone(it), meal }));
-      await addItems(day, prev); toast(`${mealName(meal)} added: ${prev.length} food${prev.length === 1 ? '' : 's'}`); close(); return window.goku.render();
+      await put(prev); toast(`${mealName(meal)} added: ${prev.length} food${prev.length === 1 ? '' : 's'}`); close(); return window.goku.render();
     }
     if (b.dataset.ftab) { tab = b.dataset.ftab; return draw(); }
     if (b.dataset.open && b.closest('.chl')) { flipChoice(b.dataset.open); return keepFocus(el, draw); }
@@ -542,12 +573,14 @@ function foodSheet(meal, day, { scan = false } = {}) {
       const f = m.alts[m.n], sv = servingFor(f, parseAmount(m.text));
       m.item = itemFrom(f, sv.qty, sv.ps[sv.i], meal); m.miss = sv.miss; fixed.set(m.text, m); return draw(); }
     if (b.dataset.mrow) { const m = multi[+b.dataset.mrow], f = m.alts[m.n] || m.item;
-      return serving({ ...f }, { meal, qty: m.item.qty, portionLabel: m.item.pl, onDone: async item => { m.item = item; m.miss = null; fixed.set(m.text, m); draw(); } }); }
+      return serving({ ...f }, { meal, qty: m.item.qty, portionLabel: m.item.pl, okText, onDone: async item => { m.item = item; m.miss = null; fixed.set(m.text, m); draw(); } }); }
     if (b.id === 'addAll') { const items = multi.filter(m => m.item).map(m => ({ ...m.item, meal }));
-      await addItems(day, items); toast(`${items.length} food${items.length === 1 ? '' : 's'} added to ${mealName(meal)}`); close(); return window.goku.render(); }
+      await put(items); toast(`${items.length} food${items.length === 1 ? '' : 's'} added to ${into ? 'the recipe' : mealName(meal)}`); close(); return window.goku.render(); }
     if (b.dataset.fsugg) { q = b.dataset.fsugg; const i = $('#fq'); i.value = q + ' '; i.focus(); return draw(); }
     // My foods and saved meals can be fixed or deleted (2.15).
-    if (b.dataset.editmine) return labelFood({ edit: mine[+b.dataset.editmine].mine }, async () => { mine = await myFoods(); draw(); }, async () => { mine = await myFoods(); draw(); });
+    if (b.dataset.editmine) { const e = mine[+b.dataset.editmine].mine, again = async () => { mine = await myFoods(); draw(); };
+      return e.data.items ? recipeSheet(e, again) : labelFood({ edit: e }, again, again); }
+    if (b.id === 'mkRecipe') return recipeSheet(null, async () => { mine = await myFoods(); draw(); });
     if (b.dataset.editmeal) return editMeal(meals[+b.dataset.editmeal], async () => { meals = (await entries('meal')).reverse(); draw(); });
     if (b.dataset.pick) return pick(b.dataset.pick);
     if (b.dataset.tosupp) { // "creatine" in food search opens Supplements, already searched (2.8.2)
@@ -564,11 +597,12 @@ function foodSheet(meal, day, { scan = false } = {}) {
       // The search list first, then the scan-only barcode files (2.11).
       let f = await barcodeFood(codes, mine).catch(() => null);
       if (!f) { $('#fstat').textContent = 'Looking up the barcode…'; f = await lookupBarcode(codes); $('#fstat').textContent = ''; }
-      if (f && f !== 'offline') return serving(f, { meal, onDone: async item => { await addItems(day, [item]); close(); window.goku.render(); } });
+      if (f && f !== 'offline') { const sv = openAmount(f, null, p.settings.lastAmt);
+        return serving(f, { meal, qty: sv.qty, portionLabel: sv.portionLabel, same: sv.same, okText, onDone: async item => { await put([item]); close(); window.goku.render(); } }); }
       if (await ask(f === 'offline' ? 'Needs internet this once' : 'Not in the food list yet',
         f === 'offline' ? `Goku looks up barcode ${esc(code)} online the first time, then remembers it. Connect and scan again, or add it from the label now.`
           : `Barcode ${esc(code)} isn't in USDA's product list. Add it from the label once, and the next scan finds it.`, [{ label: 'Add from the label', value: true }]))
-        labelFood({ upc: code }, async nf => { mine = await myFoods(); serving(nf, { meal, onDone: async item => { await addItems(day, [item]); close(); window.goku.render(); } }); });
+        labelFood({ upc: code }, async nf => { mine = await myFoods(); serving(nf, { meal, okText, onDone: async item => { await put([item]); close(); window.goku.render(); } }); });
     }
   }));
   Promise.all([myFoods(), recentItems(p), entries('meal'), readDay(p, addDays(day, -1)), readDay(p, day)]).then(([m, r, ml, y, td]) => {
@@ -581,7 +615,8 @@ function foodSheet(meal, day, { scan = false } = {}) {
 
 // Amount and serving for one food, with its nutrition for that amount.
 // When editing a logged food (move: { day }), its meal and day can change too (2.8); onDone then gets (item, { meal, day }).
-function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = null, move = null }) {
+// same: it opened on the amount used last time, and says so until the amount is changed. okText: the button's words when it isn't a meal.
+function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = null, move = null, same = false, okText = null }) {
   const ps = portionsOf(f);
   let pi = portionLabel ? Math.max(0, ps.findIndex(x => x.label === portionLabel)) : startPortion(f, ps);
   if (portionLabel && ps.findIndex(x => x.label === portionLabel) < 0) ps.unshift({ label: portionLabel, g: f.pg || 100 }), pi = 0;
@@ -592,33 +627,35 @@ function serving(f, { meal, qty = 1, portionLabel = null, onDone, onRemove = nul
         <div style="width:170px"><label class="f" for="qty" style="margin:0"><span>Amount</span></label>
           <div class="amt"><button class="cta2" data-qd="-1" aria-label="Less">${ARROW_DOWN}</button><input id="qty" inputmode="decimal" value="${round(qty, 2)}" aria-label="Amount"><button class="cta2" data-qd="1" aria-label="More">${ARROW_UP}</button></div></div>
         <label class="f" style="flex:1;margin:0"><span>Serving</span><select id="por">${ps.map((x, i) => `<option value="${i}" ${i === pi ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label></div>
+      ${same ? '<p class="sub" id="sameAmt" style="margin:6px 0 0">Same amount as last time.</p>' : ''}
       ${move ? `<div class="seg meals" role="group" aria-label="Meal" style="margin-top:12px">${MEALS.map(([k, n]) => `<button data-mmeal="${k}" aria-pressed="${k === meal}">${n}</button>`).join('')}</div>
       <div class="row" style="margin-top:8px"><span class="lbl" style="margin:0">Day</span><span id="mday">${dayPicker(move.day, today(), 'Day this food was eaten')}</span></div>` : ''}
       <div id="nt"></div>
-      <p class="note">${f.src === 'brand' ? 'From the maker’s label (USDA Branded Foods).' : f.src === 'mine' ? 'Your own food, from its label.'
+      <p class="note">${f.src === 'brand' ? 'From the maker’s label (USDA Branded Foods).' : f.src === 'mine' ? (f.recipe || /recipe\)/.test(f.portions || '') ? 'Your own recipe.' : 'Your own food, from its label.')
         : f.src === 'chain' ? `From ${esc(f.from)}. <a href="${esc(f.url)}" target="_blank" rel="noopener">See the chain's page</a>` : 'USDA FoodData Central.'}</p>
     </div>
-    <button class="cta" id="ok">${onRemove ? 'Save' : 'Add to ' + esc(mealName(meal))}</button>
+    <button class="cta" id="ok">${onRemove ? 'Save' : okText || 'Add to ' + esc(mealName(meal))}</button>
     ${onRemove ? '<button class="cta2 danger" id="rm" style="width:100%;margin-top:8px">Delete</button>' : ''}`, { label: f.name });
   const $ = s => el.querySelector(s);
   const amount = () => Math.max(0, num($('#qty').value) || 0); // "1,200", "1/2" and "1 1/2" all read as typed (2.46)
+  const fresh = () => $('#sameAmt')?.remove(); // the amount changed, so it is no longer last time's
   const draw = () => {
     const n = scale(f.per, amount() * ps[pi].g);
     $('#nt').innerHTML = `<p class="big num" style="text-align:center;margin-top:12px">${kcalText(n) ?? '—'} <span class="sub">calories</span></p>
       <ul class="list">${NUTRIENTS.slice(1).map(([k, label, u]) => `<li><span>${label}</span><span class="num">${fmt(n[k], u)}</span></li>`).join('')}</ul>
       ${f.unit === 'srv' ? '' : `<p class="sub" style="text-align:center">${round(amount() * ps[pi].g, 1)} ${f.unit === 'ml' ? 'ml' : 'g'} in all</p>`}`; // a chain with no published weight: servings only (2.8.2)
   };
-  el.addEventListener('input', e => { if (e.target.id === 'qty') { closePopout(); draw(); } });
+  el.addEventListener('input', e => { if (e.target.id === 'qty') { closePopout(); fresh(); draw(); } });
   // Tap the number for the quick amounts (2.45, review 80); typing your own puts them away.
-  const quick = e => { if (e.target.id === 'qty') popout(e.target, [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2'], [3, '3']], amount(), v => { $('#qty').value = v; $('#qty').blur(); draw(); }, { label: 'Quick amounts', width: 120, typing: true }); };
+  const quick = e => { if (e.target.id === 'qty') popout(e.target, [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2'], [3, '3']], amount(), v => { $('#qty').value = v; $('#qty').blur(); fresh(); draw(); }, { label: 'Quick amounts', width: 120, typing: true }); };
   el.addEventListener('focusin', quick); el.addEventListener('click', quick);
-  el.addEventListener('change', e => { if (e.target.id === 'por') { pi = +e.target.value; draw(); } });
+  el.addEventListener('change', e => { if (e.target.id === 'por') { pi = +e.target.value; fresh(); draw(); } });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') return close();
     if (b.dataset.mmeal) { meal = b.dataset.mmeal; el.querySelectorAll('[data-mmeal]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mmeal === meal)); return; }
     if (b.dataset.dayshift && move) { const nd = addDays(move.day, +b.dataset.dayshift); if (nd <= today() && nd >= addDays(today(), -60)) move.day = nd; $('#mday').innerHTML = dayPicker(move.day, today(), 'Day this food was eaten'); return; }
-    if (b.dataset.qd) { const stepBy = ps[pi].g <= 1 ? 10 : ps[pi].g >= 100 && /^100 /.test(ps[pi].label) ? 0.25 : 0.5; $('#qty').value = round(Math.max(0, amount() + +b.dataset.qd * stepBy), 2); return draw(); }
+    if (b.dataset.qd) { const stepBy = ps[pi].g <= 1 ? 10 : ps[pi].g >= 100 && /^100 /.test(ps[pi].label) ? 0.25 : 0.5; $('#qty').value = round(Math.max(0, amount() + +b.dataset.qd * stepBy), 2); fresh(); return draw(); }
     if (b.id === 'ok') { if (!(amount() > 0)) return toast('Enter an amount'); close(); await onDone(itemFrom(f, amount(), ps[pi], meal), { meal, day: move?.day }); }
     if (b.id === 'rm') { close(); await onRemove(); }
   }));
@@ -633,6 +670,7 @@ function editItem(food, idx, day) {
   serving({ ...it }, { meal: it.meal, qty: it.qty, portionLabel: it.pl, move: { day },
     onDone: async (nx, to) => {
       const moved = { ...it, ...nx, meal: to.meal };
+      await remember(p, [moved]);
       if (to.day === day) { food.items[idx] = moved; return store(); }
       // Moved to another day: off this one, onto that one.
       food.items.splice(idx, 1); await saveDay(p, day, food);
@@ -716,6 +754,47 @@ export function labelFood(pre = {}, onSaved = () => {}, onDeleted = () => {}) {
     close(); toast(ed ? 'Food saved' : 'Saved to My foods');
     onSaved({ i: 'my:' + e2.id, mine: e2, name, brand: e2.data.brand, per, unit, portions: `${serving}|${round(g, 1)}`, upc: e2.data.upc, src: 'mine' });
   }));
+}
+
+// A recipe: a name, a list of foods with amounts, and how many servings it makes. It saves to My foods as one food whose
+// serving is the totals divided by that number. Foods are picked with the same search and amount sheet as the log.
+// Days already logged keep their numbers, as they do when a label is corrected.
+function recipeSheet(ed, onDone = () => {}) {
+  const items = ed ? structuredClone(ed.data.items || []) : [];
+  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${ed ? 'Edit Recipe' : 'Make a Recipe'}</h1><button class="cta2" id="x" data-close>Close</button></div>
+    <p class="sub" style="text-align:center">Add each food and its amount. One serving is the total divided by the servings it makes.</p>
+    <div class="scroll">
+      <label class="f"><span>Recipe name</span><input id="rn" maxlength="60" value="${esc(ed?.data.name || '')}" placeholder="e.g. Turkey chili"></label>
+      <div class="row rmakes"><label for="rmk">Makes</label><input id="rmk" inputmode="numeric" maxlength="3" value="${ed?.data.makes || 4}" aria-label="Servings this recipe makes"><span>servings</span></div>
+      <div id="rlist"></div>
+      <button class="cta2" id="radd" style="width:100%;margin-top:10px">Add a Food</button>
+    </div>
+    <p class="msg" id="rmsg" role="status"></p>
+    <button class="cta" id="ok">Save</button>
+    ${ed ? '<button class="cta2 danger" id="rdel" style="width:100%;margin-top:8px">Delete</button>' : ''}`, { label: ed ? 'Edit recipe' : 'Make a recipe' });
+  const $ = s => el.querySelector(s), leave = discardGuard(el);
+  const draw = () => { const n = cleanMakes($('#rmk').value), one = items.length && n ? recipeServing(items, n) : null;
+    $('#rlist').innerHTML = (items.length ? `<ul class="list" style="margin-top:10px">${items.map((it, i) => `<li><button class="itemrow" data-ri="${i}" aria-label="Change ${esc(it.name)}"><span><b>${esc(tidyName(it.name, it.src))}</b>${it.brand ? ` <span class="sub">${esc(it.brand)}</span>` : ''}<br>
+        <span class="chain">${esc(amountText(it))}</span></span><span class="num">${kcalText(it.n) ?? ''}</span></button></li>`).join('')}</ul>` : '<p class="sub" style="text-align:center;margin-top:12px">No foods yet.</p>')
+      + (one ? `<p class="sub" style="text-align:center;margin-top:8px">One serving has ${kcalText(one) ?? 0} calories and ${fmt(one.p ?? 0)} of protein.</p>` : ''); };
+  el.addEventListener('input', e => { if (e.target.id === 'rmk') draw(); });
+  el.addEventListener('click', guard(async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'x') { if (await leave.ok()) close(); return; }
+    if (b.id === 'radd') return foodSheet('snacks', today(), { into: list => { items.push(...list); leave.touch(); draw(); } });
+    if (b.dataset.ri) { const i = +b.dataset.ri, it = items[i];
+      return serving({ ...it }, { qty: it.qty, portionLabel: it.pl, okText: 'Save', onDone: async nx => { const { meal, ...rest } = nx; items[i] = rest; leave.touch(); draw(); },
+        onRemove: async () => { items.splice(i, 1); leave.touch(); draw(); } }); }
+    if (b.id === 'rdel') { if (await ask(`Delete ${ed.data.name}?`, 'Days you already logged keep it. It leaves My foods.', [{ label: 'Delete', value: true, danger: true }])) { await deleteEntry(ed.id); close(); toast('Recipe deleted'); onDone(); } return; }
+    if (b.id !== 'ok') return;
+    const name = $('#rn').value.trim().slice(0, 60), makes = cleanMakes($('#rmk').value);
+    if (!name) { $('#rmsg').textContent = 'Give the recipe a name.'; return; }
+    if (!makes) { $('#rmsg').textContent = 'Enter how many servings it makes, from 1 to 100.'; return; }
+    if (!items.length) { $('#rmsg').textContent = 'Add at least one food.'; return; }
+    await saveEntry('myfood', { name, brand: '', upc: '', ...recipeFood(items, makes), items: items.slice(0, 60), makes }, ed ? { id: ed.id, day: ed.day, ts: ed.ts } : { day: '1970-01-01' });
+    close(); toast(ed ? 'Recipe saved' : 'Saved to My foods'); onDone();
+  }));
+  draw();
 }
 
 // A saved meal can be renamed or deleted (2.15).
@@ -840,4 +919,21 @@ export async function nutritionDays(p) {
   for (const f of food) days[f.day] = { ...(days[f.day] || {}), kcal: Math.round(sumN(f.data.items).kcal || 0), n: f.data.items.length };
   for (const g of gut) days[g.day] = { ...(days[g.day] || {}), bloat: g.data.bloat };
   return Object.entries(days).sort((a, b) => b[0].localeCompare(a[0])).map(([day, v]) => ({ day, ...v }));
+}
+
+// Food This Week, on Stats: the seven days ending today, newest first. Each day shows calories and protein against the
+// targets, when there are targets; a day with nothing logged says so. A tap opens Nutrition on that day.
+export async function foodWeekCard(p, t = today(p)) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(t, -i)), tots = await Promise.all(days.map(d => dayTotals(p, d))), wk = weekFood(tots);
+  if (!wk.logged) return '';
+  const kGoal = p.settings.kcalTarget || null, pGoal = proteinGoal(p), n = v => Math.round(v).toLocaleString('en-US');
+  const bar = (v, goal, y) => `<rect class="tb" x="0" y="${y}" width="100" height="3" rx="1" ry="1.5"/><rect class="tb now" x="0" y="${y}" width="${Math.min(100, v / goal * 100).toFixed(1)}" height="3" rx="1" ry="1.5"/>`;
+  const row = (d, x) => { const name = d === t ? 'Today' : prettyDay(d), long = new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    const said = x.n ? `${n(x.kcal)}${kGoal ? ` of ${n(kGoal)}` : ''} calories · ${n(x.p)}${pGoal ? ` of ${n(pGoal)}` : ''} g protein` : 'Nothing logged.';
+    return `<li><button class="itemrow" data-nday="${d}" aria-label="${esc(`Open Nutrition for ${long}. ${said.replace(' ·', ',')}`)}"><span><b>${esc(name)}</b><br><span class="chain">${esc(said)}</span>
+      ${x.n && (kGoal || pGoal) ? `<svg class="fwbar" viewBox="0 0 100 ${kGoal && pGoal ? 9 : 3}" style="height:${kGoal && pGoal ? 18 : 6}px" preserveAspectRatio="none" aria-hidden="true">${kGoal ? bar(x.kcal, kGoal, 0) : ''}${pGoal ? bar(x.p, pGoal, kGoal ? 6 : 0) : ''}</svg>` : ''}</span>
+      <span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`; };
+  return `<section class="card trend foodweek"><p class="lbl">Food This Week</p><p class="sub nobal" style="margin:4px 0 6px">${esc(wk.text)}</p>
+    <ul class="list">${days.map((d, i) => row(d, tots[i])).join('')}</ul>
+    ${kGoal || pGoal ? `<p class="note">${kGoal && pGoal ? 'For each day, the top bar is calories and the bottom bar is protein, each against your target.' : `The bar is ${kGoal ? 'calories' : 'protein'} against your target.`}</p>` : ''}</section>`;
 }
