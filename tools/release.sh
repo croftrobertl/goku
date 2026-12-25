@@ -20,6 +20,10 @@ done
 tmp=$(mktemp -d)
 for f in js/*.js; do cp "$f" "$tmp/$(basename "$f" .js).mjs"; node --check "$tmp/$(basename "$f" .js).mjs" || { echo "Syntax error: $f"; fail=1; }; done
 node --check sw.js || { echo "Syntax error: sw.js"; fail=1; }
+# Phones keep pictures by file name, so a picture replaced under the same name needs a new ART_VERSION in sw.js.
+if [[ -n "$(git diff --name-only --diff-filter=M origin/main -- img)" ]] && [[ "$(git show origin/main:sw.js | grep '^const ART_VERSION')" == "$(grep '^const ART_VERSION' sw.js)" ]]; then
+  echo "Pictures were replaced but ART_VERSION in sw.js is unchanged, so phones would keep the old ones."; fail=1
+fi
 node tools/check-themes.mjs >/dev/null 2>&1 || { node tools/check-themes.mjs; fail=1; }
 rm -rf "$tmp"
 grep -q "\"$v\"\|'$v'" js/version.js || fail=1

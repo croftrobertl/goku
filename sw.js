@@ -1,6 +1,6 @@
 // Offline cache. Release with tools/release.sh, which bumps CACHE_VERSION here and
 // VERSION in js/version.js together. The app then offers "Update" and never reloads on its own.
-const CACHE_VERSION = '2.46.0';
+const CACHE_VERSION = '2.46.1';
 const CACHE = 'goku-app-' + CACHE_VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
@@ -24,7 +24,7 @@ const DATA_FILES = ['./data/foods.json', './data/foodvocab.json', './vendor/zxin
 // Bump UPC_VERSION only when tools/build-barcodes.py runs again.
 const UPC_VERSION = 'upc-2026-11-05';
 const UPC = 'goku-upc-' + UPC_VERSION;
-const ART_VERSION = 'art-2026-11-04';
+const ART_VERSION = 'art-2026-12-25';
 const ART = 'goku-art-' + ART_VERSION;
 const ART_FILES = ['./img/muscles.svg', ...['goku', 'gokusleep', 'vegeta', 'gohan', 'piccolo', 'krillin', 'trunks', 'roshi', 'bulma', 'tien', 'yamcha', 'frieza', 'cell', 'buu', 'android18', 'broly', 'beerus', 'whis', 'jiren'].map(n => `./img/char/${n}.png`), ...['coach', 'wave', 'think', 'cheer', 'letstrain', 'yougotthis', 'restday', 'recharge', 'protips', 'senzu', 'scouter', 'shenron'].map(n => `./img/pose/${n}.png`), ...[1, 2, 3, 4, 5, 6, 7].flatMap(n => [`./img/balls/lit-${n}.png`, `./img/balls/dim-${n}.png`]), ...['0077', '0075', '0162', '0055', '0018', '0033', '0056', '0198', '0042', '0020', '0086', '0087', '0224', '0227',
   '0261', '0105', '0122', '0152', '0129', '0115', '0121', '0137', '0109', '0118', '0107', '0099', '0101', '0113', '0291', '0284', '0287', '0021', '0032',
