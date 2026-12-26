@@ -11,9 +11,9 @@ export const GROUPS = [['push', 'Push (chest, shoulders, triceps)'], ['pull', 'P
 export const EQUIP = [['bw', 'No equipment'], ['db', 'Dumbbells'], ['kb', 'Kettlebell'], ['band', 'Resistance band'], ['bb', 'Barbell'],
   ['bench', 'Bench, chair or step'], ['bar', 'Pull-up bar'], ['trx', 'Suspension trainer (TRX)'], ['ball', 'Medicine ball'], ['wall', 'Wall'],
   ['machine', 'Weight machines'], ['cable', 'Cable machine'], ['cardio', 'Cardio machines'], ['sled', 'Sled or battle ropes'], ['rope', 'Jump rope'], ['wheel', 'Ab wheel'],
-  ['slider', 'Core sliders'], ['ankle', 'Ankle weights'], ['vest', 'Weighted vest'], ['dome', 'Half balance ball']];
+  ['slider', 'Core sliders'], ['ankle', 'Ankle weights'], ['vest', 'Weighted vest'], ['dome', 'Half balance ball'], ['pbars', 'Push-up bars']];
 // What setup asks about (2.8): everything except what every home has. "Full gym" picks all of these.
-export const GEAR = ['db', 'kb', 'bb', 'bench', 'band', 'bar', 'trx', 'ball', 'machine', 'cable', 'cardio', 'sled', 'rope', 'wheel', 'slider', 'ankle', 'vest', 'dome'];
+export const GEAR = ['db', 'kb', 'bb', 'bench', 'band', 'bar', 'trx', 'ball', 'machine', 'cable', 'cardio', 'sled', 'rope', 'wheel', 'slider', 'ankle', 'vest', 'dome', 'pbars'];
 export const LEVELS = ['', 'Beginner', 'Intermediate', 'Advanced'];
 
 const M = (id, name, group, equip, level, muscles, start, end, steps, tip, chain, mode = 'reps') =>
@@ -674,6 +674,27 @@ export const MOVES = [
     ['Put one foot on the middle of the dome and the other foot behind you.', 'Lift your back heel and lower your back knee toward the floor.', 'Push back up. Do all your reps, then switch legs.'],
     'Keep your front knee over your toes.', ['deeper', 'small dip', 'holding a wall']),
 
+  // Push-up bars (2.48): a pair of low bars, body weight only. Exercises from REP Fitness "The 10 Best Parallette Exercises" (updated Aug. 3, 2026),
+  // checked against Experience Life (L-sit), Hybrid Calisthenics (assisted dips) and ACE (mountain climbers, dips). Sources are in MOVE_SRC (js/gear.js).
+  M('bar-support', 'Bar support hold', 'push', 'pbars', 1, 'Triceps, shoulders, core', ['sit', 'lsitArms', ['mat']], ['tuckHold', 'lsitArms', ['mat']],
+    ['Set the bars about shoulder-width apart. Sit on the floor between them with your knees bent, and hold the middle of each bar.', 'Press down until your arms are straight and your hips lift. Keep both feet on the floor.', 'Push your shoulders down, away from your ears, and hold.', 'Bend your elbows slowly to sit back down.'],
+    'Put more weight on your feet to make it easier.', ['30 seconds', '15 seconds', '5 seconds'], 'hold'),
+  M('bar-pushup', 'Bar push-up', 'push', 'pbars', 2, 'Chest, shoulders, triceps, core', ['plankHigh', 'floor'], ['pushBottom', 'pushBottom'],
+    ['Set the bars side by side, about shoulder-width apart. Kneel behind them and hold the middle of each bar.', 'Step your feet back until your body makes a straight line, with your shoulders over your hands.', 'Bend your elbows back and lower your chest between the bars.', 'Push back up until your arms are straight.'],
+    'Keep your wrists straight, and only go as low as feels good in your shoulders.', ['deep', 'halfway down', 'knees down']),
+  M('bar-climber', 'Bar mountain climber', 'core', 'pbars', 2, 'Abs, shoulders, hips', ['plankHigh', 'floor'], ['plankHigh', 'floor'],
+    ['Hold the bars and step your feet back until your body makes a straight line.', 'Pull one knee toward your chest and keep your hips level.', 'Step that foot back and pull the other knee in.', 'Keep switching legs. Start slowly.'],
+    'Press down on the bars so they stay still.', ['quick', 'slow']),
+  M('bar-dip', 'Feet-down bar dip', 'push', 'pbars', 2, 'Triceps, chest, shoulders', ['tuckHold', 'lsitArms', ['mat']], ['sit', 'lsitArms', ['mat']],
+    ['Get into the bar support hold: arms straight, hips up and both feet on the floor.', 'Bend your elbows straight back and lower your hips a few inches.', 'Stop when you feel a slight stretch in your shoulders. Then press down until your arms are straight.', 'After your last one, sit back down slowly.'],
+    'Let your legs help as much as you need.', ['legs straighter', 'knees bent', 'small dip']),
+  M('bar-tuck', 'Bar tuck hold', 'core', 'pbars', 3, 'Abs, hip flexors, triceps', ['sit', 'lsitArms', ['mat']], ['tuckHold', 'lsitArms', ['mat']],
+    ['Get into the bar support hold: arms straight, hips up and both feet on the floor.', 'Lift one foot and bring that knee toward your chest.', 'Lift the other foot too. Hold with both knees tucked.', 'Put your feet down one at a time.'],
+    'Learn the bar support hold first. Start with 5 seconds.', ['20 seconds', '5 seconds', 'one foot down'], 'hold'),
+  M('bar-l-sit', 'Bar L-sit', 'core', 'pbars', 3, 'Abs, hip flexors, triceps, quads', ['tuckHold', 'lsitArms', ['mat']], ['sitLong', 'lsitArms', ['mat']],
+    ['Get into the bar tuck hold, with both knees tucked.', 'Stretch one leg out in front of you.', 'Stretch out the other leg too. Hold with both legs straight.', 'Bend your knees and put your feet down one at a time.'],
+    'Learn the bar tuck hold first. Keep one knee bent until your legs feel strong.', ['both legs straight', 'one leg straight', 'tuck'], 'hold'),
+
   // ---------- Headstands, balances and big stretches (review 71 and the Dec. 16 picks) ----------
   // The videos (tools/video/skills.mjs) read their steps from here, so the app, the voice and YouTube always say the same thing.
   // Sources are in MOVE_SRC (js/gear.js); who should skip a move is in CARE below.
@@ -739,6 +760,7 @@ export const CARE = {
   'legs-up-wall': 'Skip this if you have glaucoma or high blood pressure that is not under control. Ask a doctor first if you have heart, kidney or liver disease.',
   'front-splits': 'Stretch only until you feel it, never into pain. Skip this if your knee pinches.',
   'middle-splits': "Don't bounce or push into pain.",
+  'bar-dip': 'Skip this if your shoulder hurts or has been injured. Dips push the shoulder far back.',
   'pike-fold': 'Skip this, or bend your knees, if you have a low back or neck injury, high blood pressure, glaucoma or a hernia, or if you are pregnant.',
 };
 
@@ -759,10 +781,10 @@ const OLD_SIDED = ['hip-flexor', 'pigeon', 'quad-stretch', 'calf-stretch', 'figu
 export const sidedOf = m => m.sided ?? OLD_SIDED.includes(m.id);
 
 // The Moves screen's filters (2.44, review 72). Skills are listed from first step to hardest.
-export const SKILL_IDS = ['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'forearm-stand', 'wall-l-shape', 'wall-handstand', 'l-sit', 'handstand-pushup', 'muscle-up'];
+export const SKILL_IDS = ['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'forearm-stand', 'wall-l-shape', 'wall-handstand', 'l-sit', 'bar-tuck', 'bar-l-sit', 'handstand-pushup', 'muscle-up'];
 export const kindOf = m => SKILL_IDS.includes(m.id) ? 'skills' : m.group === 'mobility' ? 'stretches' : m.group === 'yoga' || m.group === 'pilates' ? m.group : m.group === 'cardio' ? 'cardio' : 'strength';
 // Moves that lead to one another, easiest first: shown as Comes before and Comes after (2.45).
-export const PATHS = [['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle'], ['dolphin', 'forearm-stand'], ['wall-l-shape', 'wall-handstand', 'handstand-pushup'], ['pullup', 'muscle-up']];
+export const PATHS = [['crown-spot', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle'], ['dolphin', 'forearm-stand'], ['wall-l-shape', 'wall-handstand', 'handstand-pushup'], ['pullup', 'muscle-up'], ['bar-support', 'bar-tuck', 'bar-l-sit']];
 // "Where am I?" on a move's page: skills climb Learning to Competition-ready, held stretches climb Working on it to
 // Held with control. Rest poses and balance have nothing to climb.
 const REST = ['child-pose', 'legs-up-wall', 'single-leg-balance', 'arm-circles']; // arm circles are timed now, and are a warm-up, not a held stretch
@@ -774,7 +796,7 @@ export const moveById = id => MOVES.find(m => m.id === id) || null;
 // ("pushup", "abs", "bicep") all work. An empty result carries .suggest, a spelling fix to offer.
 const norm = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[-–]/g, ' ');
 // Words for each kind of equipment, and other names people search for (2.8). Searched, never shown.
-const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest', dome: 'half ball balance bosu dome' };
+const GEAR_WORDS = { db: 'dumbbell', kb: 'kettlebell', bb: 'barbell', machine: 'machine', cable: 'cable machine', cardio: 'machine', sled: 'sled', rope: 'rope', wheel: 'ab wheel', slider: 'slider glider', ankle: 'ankle weight', vest: 'weighted vest', dome: 'half ball balance bosu dome', pbars: 'parallettes parallette parallel bars dip bars push up bars handles' };
 const AKA = {
   butterfly: 'bound angle cobbler',
   'tricep-pushdown': 'pushdown pressdown', 'ez-skull-crusher': 'skullcrusher lying triceps extension', 'db-skull-crusher': 'skullcrusher lying triceps extension',

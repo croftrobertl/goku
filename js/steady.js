@@ -17,7 +17,7 @@ const ASK = new Set([
   'pil-hip-circle', 'pil-seal', 'pil-saw', 'pil-double-leg-kick', 'pil-side-bend-prep', 'pil-side-bend', 'pil-back-support', 'pil-leg-pull-back',
   'pil-kneeling-side-kick', 'bench-dip', 'dead-hang', 'scap-pullup', 'negative-pullup', 'pullup', 'chinup', 'hanging-knee-raise', 'hanging-leg-raise', 'db-fly',
   'db-pullover', 'pike-pushup', 'kb-snatch', 'db-snatch', 'db-push-press', 'kb-clean', 'kb-swing', 'ball-slam', 'battle-ropes', 'nordic-curl', 'copenhagen', 'cossack',
-  'pistol-squat', 'jump-squat', 'broad-jump', 'box-jump', 'tuck-jump', 'skater', 'burpee', 'ankle-hops', 'jump-rope', 'jumping-jack', 'high-knees', 'butt-kicks',
+  'bar-dip', 'bar-tuck', 'bar-l-sit', 'pistol-squat', 'jump-squat', 'broad-jump', 'box-jump', 'tuck-jump', 'skater', 'burpee', 'ankle-hops', 'jump-rope', 'jumping-jack', 'high-knees', 'butt-kicks',
   'treadmill-run', 'dome-toe-tap', 'v-up', 'hollow-rock', 'pec-deck', 'cable-crossover',
 ]);
 const GENTLE = {
@@ -30,6 +30,9 @@ const GENTLE = {
   'figure-four': "Hold your thigh lightly and stop at the first mild pull.",
   'open-book': "Turn only a little and rest your arm on a pillow.",
   'arm-circles': "Make small circles below shoulder height with soft elbows.",
+  'bar-support': "Let your feet carry most of your weight, and keep your elbows soft.",
+  'bar-pushup': "Put your knees down, stop high and keep your elbows soft.",
+  'bar-climber': "Go slowly and keep your elbows soft.",
   'l-sit': "Keep your feet down and press gently with soft elbows.",
   'bridge-pose': "Stop when your body makes a straight line. Do not push higher.",
   'kb-halo': "Use very little weight and make small circles.",

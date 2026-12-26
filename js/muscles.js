@@ -22,6 +22,9 @@ const MAP = {
   'dome-balance': m('calves shins', 'quads glutes abs'), 'dome-step-up': m('quads glutes', 'calves hamstrings'), 'dome-walk-over': m('quads glutes', 'calves shins'),
   'dome-kneel': m('abs', 'hips obliques lowback'), 'dome-plank': m('abs', 'shoulders glutes'), 'dome-toe-tap': m('quads calves', 'hips glutes'),
   'dome-lunge': m('glutes quads', 'hamstrings adductors'),
+  // 2.48: push-up bars.
+  'bar-support': m('triceps', 'shoulders abs'), 'bar-pushup': m('chest', 'shoulders triceps abs'), 'bar-climber': m('abs', 'shoulders hips quads'),
+  'bar-dip': m('triceps', 'chest shoulders'), 'bar-tuck': m('abs hips', 'triceps shoulders'), 'bar-l-sit': m('abs hips', 'triceps quads shoulders'),
   'wall-pushup': m('chest', 'shoulders triceps'), 'incline-pushup': m('chest', 'shoulders triceps'), 'knee-pushup': m('chest', 'shoulders triceps'),
   pushup: m('chest', 'shoulders triceps abs'), 'decline-pushup': m('chest shoulders', 'triceps abs'), 'pike-pushup': m('shoulders', 'triceps traps'),
   'bench-dip': m('triceps', 'shoulders chest'), 'db-bench-press': m('chest', 'shoulders triceps'), 'db-floor-press': m('chest triceps', 'shoulders'),
@@ -121,6 +124,7 @@ const ART = {
 const GPT = new Set(['wall-pushup', 'knee-pushup', 'curl-up', 'bw-squat', 'knee-plank', 'plank', 'star-jump', 'slider-side-lunge', 'slider-climber', 'slider-knee-elbow', 'slider-arm-slide', 'aw-side-leg-lift', 'aw-hip-abduction', 'aw-kickback', 'aw-hamstring-curl', 'vest-walk', 'vest-squat', 'vest-plank',
   'slider-reverse-lunge', 'slider-bridge-curl', 'vest-reverse-lunge', // 2.35 (review 54)
   'dome-balance', 'dome-step-up', 'dome-walk-over', 'dome-kneel', 'dome-plank', 'dome-toe-tap', 'dome-lunge', // 2.37 (review 57)
+  'bar-support', 'bar-pushup', 'bar-climber', 'bar-dip', 'bar-tuck', 'bar-l-sit', // 2.48: push-up bars
   'db-floor-press', 'db-floor-fly', 'db-squeeze-press', 'db-floor-pullover', 'incline-pushup', 'db-shoulder-press', 'box-squat', 'dead-bug', 'db-row', 'bird-dog', // workout videos (review 69)
   'ab-wheel', 'calf-raise', // drawings 76: an ab wheel and no weight instead of a barbell
   'crown-spot', 'child-pose', 'tripod-tuck', 'tripod-headstand', 'headstand-straddle', 'crow', 'dolphin', 'wall-l-shape', 'forearm-stand', 'legs-up-wall', 'front-splits', 'middle-splits', 'pike-fold', 'bridge-pose', 'wall-handstand', // review 71 and the Dec. 16 picks

@@ -1,6 +1,12 @@
 // The drawing for each step of a move (2.46), from the follow-along videos. Made by tools/video/app-steps.mjs: do not edit by hand.
 // A bare name is img/moves/gpt/video/<name>.png.
 export const STEP_PICS = {
+  "bar-support": ["bars-sit","img/moves/gpt/bar-support-end.png","img/moves/gpt/bar-support-end.png","bars-sit"],
+  "bar-pushup": ["bars-kneel","img/moves/gpt/bar-pushup-start.png","img/moves/gpt/bar-pushup-end.png","img/moves/gpt/bar-pushup-start.png"],
+  "bar-climber": ["img/moves/gpt/bar-climber-start.png","img/moves/gpt/bar-climber-end.png","bars-climber-other","img/moves/gpt/bar-climber-end.png"],
+  "bar-dip": ["img/moves/gpt/bar-dip-start.png","img/moves/gpt/bar-dip-end.png","img/moves/gpt/bar-dip-start.png","bars-sit"],
+  "bar-tuck": ["img/moves/gpt/bar-tuck-start.png","bars-one-knee","img/moves/gpt/bar-tuck-end.png","img/moves/gpt/bar-tuck-start.png"],
+  "bar-l-sit": ["img/moves/gpt/bar-l-sit-start.png","bars-one-leg","img/moves/gpt/bar-l-sit-end.png","bars-one-knee"],
   "belly-breathing": ["belly-breathing-start","belly-breathing-pose","belly-breathing-pose","belly-breathing-pose","belly-breathing-pose"],
   "bent-knee-calf": ["bent-knee-calf-ready","bent-knee-calf-ready","bent-knee-calf-pose","bent-knee-calf-pose","bent-knee-calf-ready"],
   "bird-dog": ["bird-dog-first","bird-dog-pose","bird-dog-first"],

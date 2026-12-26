@@ -31,6 +31,7 @@ const TIP = {
   dome: 'Stand on the middle of the dome and look at one spot. Hold a grown-up\'s hand if you wobble.',
   legs: 'Lie on your side with the ankle weights on. Lift your top leg 8 times, then roll over and do the other leg.',
   wheel: 'Kneel with your knees two big steps from a wall. Roll the wheel until it touches the wall. Then roll it back to you.',
+  bars: 'Ask a grown-up to hold the bars still. Sit between them, push down, and lift your bottom up. Keep your feet on the floor.',
   vest: 'Ask a grown-up to help you put on the vest. Walk around until the circle reaches 0.',
 };
 // 2.37 (review 56): moves for the gear Lennon has, each only while it's on his equipment list.
@@ -38,6 +39,7 @@ const GEAR_STEPS = [
   ['dome', { key: 'dome', id: 'dome-balance', name: 'dome balance', title: 'Dome Balance', hold: HOLD }],
   ['ankle', { key: 'legs', id: 'aw-side-leg-lift', name: 'leg lifts', title: 'Leg Lifts', reps: REPS * 2, per: REPS }],
   ['wheel', { key: 'wheel', id: 'ab-wheel', name: 'ab wheel rolls', title: 'Ab Wheel Rolls', reps: 6 }],
+  ['pbars', { key: 'bars', id: 'bar-support', name: 'bar hold', verb: 'Do a', title: 'Bar Hold', hold: 10 }], // 2.48
   ['vest', { key: 'vest', id: 'vest-walk', name: 'vest walk', title: 'Vest Walk', hold: 120, walk: true }],
 ];
 // The prize list lives in rewards.js (2.33, review 48); a grown-up picks one for the next wish.
@@ -63,7 +65,7 @@ function steps(p) {
   ];
   return k.rounds === 2 ? [...one, ...one] : one;
 }
-const line = s => s.walk ? `Do a ${s.hold / 60}-minute ${s.name}. ${TIP[s.key]}` : s.hold ? `Hold ${s.name} for ${s.hold} seconds. ${TIP[s.key]}`
+const line = s => s.walk ? `Do a ${s.hold / 60}-minute ${s.name}. ${TIP[s.key]}` : s.hold ? `${s.verb || 'Hold'} ${s.name} for ${s.hold} seconds. ${TIP[s.key]}`
   : s.per ? `Do ${s.per} ${s.name} with each leg. ${TIP[s.key]}` : `Do ${s.reps} ${s.name}. ${TIP[s.key]}`;
 // About 2 minutes a move (five moves took about 10 minutes, review 44).
 export const roundMinutes = p => 2 * steps({ ...p, kid: { ...p.kid, rounds: 1 } }).length;
