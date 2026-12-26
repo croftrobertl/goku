@@ -10,7 +10,7 @@ import { movesOn } from './plan.js';
 import { routineOn } from './routine.js';
 import { stagesFor, skillFor, setMoveStage } from './skills.js';
 import { startMove, moveLogs, moveNumbers } from './moverun.js';
-import { videosFor } from './videos.js';
+import { videosFor, openVideo } from './videos.js';
 import { srcLinks, stepList, stepTap } from './setrun.js';
 import { stepPics } from './steppics.js';
 import { steadyNote, steadyMark } from './steady.js';
@@ -137,7 +137,7 @@ export function showMove(id, { onAdd = null, added = false, onEdit = null, extra
     if (b.id === 'mvWatch') {
       if (navigator.onLine === false) return toast('The video needs the internet. Try again when you are online.');
       const v = vids.length === 1 ? vids[0][1] : await ask('Which video?', '', vids.map(([label, value]) => ({ label, value })));
-      if (v) window.open('https://www.youtube.com/watch?v=' + v, '_blank', 'noopener');
+      if (v) openVideo(v);
       return;
     }
     if (b.id === 'mvSave') {

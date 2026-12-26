@@ -1,5 +1,6 @@
-// Follow-along videos on YouTube, by move: [label, video id]. All have been public since Dec 17, 2026. Add a new one
-// only once it is public, so nobody gets a dead button.
+// Follow-along videos on YouTube. Add a new one only once it is public, so nobody gets a dead button.
+import { toast } from './ui.js';
+// By move: [label, video id]. Public since Dec 17, 2026.
 export const VIDEOS = {
   'box-squat': [['Beginner', 'pdMKWSCl_uE'], ['Harder', '9InvNr5awRI']],
   'knee-pushup': [['Beginner', 'ggf4uX6v61k'], ['Harder', 'gb_iWpGV4JI']],
@@ -31,3 +32,40 @@ export const VIDEOS = {
   'pike-fold': [['Beginner', 'O8_lx3AF45M'], ['Splits and folds practice', 'd4SmOUyBD20']],
 };
 export const videosFor = id => VIDEOS[id] || [];
+// By ready-made set: [video id, minutes]. Public since Dec 25, 2026.
+export const SET_VIDEOS = {
+  'rt-steady': ['gNlb_9ZeViI', 16],
+  'rt-easy-evening': ['u8uP_cck0ac', 13],
+  'rt-morning': ['CYPdW4d6Waw', 14],
+  'rt-desk-break': ['ectQmvvio8g', 10],
+  'rt-before-run': ['OH1ZwU0Ccmc', 14],
+  'rt-after-run': ['hfkfcE2xrvU', 12],
+  'rt-after-lifting': ['YJYEke_aInA', 12],
+  'rt-before-bed': ['Ue68EfWS6bs', 13],
+  'rt-hips': ['lz8QTrh0mW8', 13],
+  'rt-back': ['Kc8KsslVWEQ', 13],
+  'rt-splits-practice': ['VS98yZsAbUw', 21],
+  'rt-whole-body': ['qTI6Ii5Hsco', 18],
+  'sun-salutation-a': ['FCfl5LGHa30', 7],
+  'sun-salutation-b': ['TpxwouDYigs', 8],
+  'yoga-first-class': ['Wx9C4QZEKwc', 14],
+  'yoga-gentle-morning': ['BjjqmDJcWW8', 13],
+  'yoga-bedtime': ['YhRYGMbh43A', 17],
+  'yoga-chair': ['gc9wrfRIqx8', 14],
+  'yoga-balance': ['3UN9YAtWyqE', 17],
+  'yoga-hips': ['fb7l-gounIg', 17],
+  'yoga-backbends': ['4RSDYTOqWrg', 19],
+  'yoga-strength': ['VJCcjHymNG0', 18],
+  'pil-r-first-class': ['S5rUAclvDC4', 17],
+  'pil-r-classical-beginner': ['GlfDGqaIe0c', 12],
+  'pil-r-ten-minute-core': ['JS2kmFCuiMA', 15],
+  'pil-r-back-friendly': ['xgyu6-lBiss', 15],
+  'pil-r-legs-hips': ['U9DwGsdapoI', 17],
+  'pil-r-classical-intermediate': ['awLaKdRXUKM', 32],
+  'pil-r-head-down': ['aSgApj6W6xo', 13],
+  'pil-r-standing-wall': ['mn01BDsydW8', 12],
+};
+export function openVideo(id) {
+  if (navigator.onLine === false) return toast('The video needs the internet. Try again when you are online.');
+  window.open('https://www.youtube.com/watch?v=' + id, '_blank', 'noopener');
+}

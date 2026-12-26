@@ -7,6 +7,7 @@ import { AREAS, ROUTINES } from './library.js';
 import { artOf, miniMap, musclesOf, musclesReady } from './muscles.js';
 import { playSet, setMinutes, setSecs, amount, srcLinks, hurtList } from './setrun.js';
 import { breathing } from './breath.js';
+import { SET_VIDEOS, openVideo } from './videos.js';
 import { steadyOn, steadyMark, askFirst, asIs, STEADY_SETS } from './steady.js';
 
 export const HOLDS = [15, 20, 30, 45, 60], MAX_SET = 20, MAX_SETS = 12;
@@ -128,16 +129,18 @@ export async function openRoutine(id) {
     return `<li class="srow"><button class="librow" data-mv="${m.id}">${thumb(m.id, x.pic)}<span class="ltext"><b data-raw>${esc(name)}</b><span class="chain" data-raw>${mark(p, m.id)}${esc(sub)}${x.note ? `<br>${esc(x.note)}` : ''}${x.was ? `<br>In place of ${esc(nameIn(moveById(x.was), r.kind))}` : ''}</span></span></button>${r.flow ? '' : `<button class="cta2 swapb" data-swap="${from}" aria-label="Swap ${esc(name)}">Swap</button>`}</li>`; };
   // 2.46: one slider picks the length. Its stops are minutes, and the list below is the fitted set that Start plays.
   let len = lengthOf(p, r), stops = [], fit;
+  const vid = SET_VIDEOS[r.id]; // it has one fixed length, whatever the slider says
   const say = () => `${len} minutes`;
   const fill = () => { fit = fitRoutine(r, len, p); const need = gearLine({ id: r.id, moves: fit.items }), n = inner.querySelector('#rneed');
     inner.querySelector('h1').textContent = fitName(r, fit); inner.querySelector('#rsub').textContent = `About ${fit.minutes} minutes · ${LEVELS[r.level]} · ${fit.items.length} ${r.flow ? 'steps' : 'moves'}`;
     n.textContent = need; n.hidden = !need; inner.querySelector('.rlist').innerHTML = fit.items.map(row).join(''); inner.querySelector('[data-sl="rlen"]')?.setAttribute('aria-valuetext', say()); };
   const draw = () => { const top = inner.querySelector('.scroll')?.scrollTop || 0; stops = lengthsFor(p, r); if (!stops.includes(len)) len = minutesOf(p, r);
     inner.innerHTML = `<div class="row mhead"><h1 style="text-align:left" data-raw></h1><button class="cta2" id="x" data-close>Close</button></div>
-    <div class="mactions"><button class="cta" id="rgo">Start</button></div>
+    <div class="mactions"><button class="cta" id="rgo">Start</button>${vid ? '<button class="cta2" id="rwatch">Watch the video</button>' : ''}</div>
     <div class="scroll"><p class="sub" id="rsub" role="status" style="text-align:center" data-raw></p>
       ${stops.length > 1 ? `<div class="rlen" id="rlen">${slider('rlen', stops.indexOf(len), { min: 0, max: stops.length - 1, label: 'How long this set takes', lo: `${stops[0]} minutes`, hi: `${stops.at(-1)} minutes` })}</div>` : ''}
       <p>${esc(r.when)} ${esc(r.why)}</p><p id="rneed" data-raw></p>
+      ${vid ? `<p>The video takes ${vid[1]} minutes${p.settings.setSwaps?.[r.id] ? ' and does not show your swaps' : ''}.</p>` : ''}
       <ol class="list librows rlist"></ol>
       <p class="note">Move slowly, and stop if anything hurts. Each move's page says who should skip it.</p>${sources(srcLinks(r.src))}</div>`; fill(); inner.querySelector('.scroll').scrollTop = top; };
   el.addEventListener('input', e => { if (e.target.dataset?.sl !== 'rlen') return; len = stops[+e.target.value] ?? len; fill(); });
@@ -145,6 +148,7 @@ export async function openRoutine(id) {
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') close();
+    if (b.id === 'rwatch') return openVideo(vid[0]);
     if (b.id === 'rgo') { const next = nextSet(p, r.id); close(); playSet({ name: fitName(r, fit), kind: r.kind, items: fit.items, flow: !!r.flow, rounds: fit.rounds, after: next && { name: next.name, open: () => openRoutine(next.id) } }); }
     if (b.dataset.mv) { const { showMove } = await import('./movepicker.js'); showMove(b.dataset.mv); }
     if (b.dataset.swap) { const from = b.dataset.swap, to = await pickSwap(p, r, from); if (to === undefined) return; await setSwap(p, r.id, from, to); draw(); inner.querySelector(`[data-swap="${from}"]`)?.focus({ preventScroll: true }); toast(to ? `Goku will use ${moveById(to).name} in this set from now on.` : 'The first move is back.'); }
