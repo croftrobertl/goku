@@ -1,6 +1,6 @@
 // Follow-along videos on YouTube. Add a new one only once it is public, so nobody gets a dead button.
 import { toast } from './ui.js';
-// By move: [label, video id]. Public since Dec 17, 2026.
+// By move: [label, video id]. Public since Dec 17, 2026 (the push-up bars since Dec 26).
 export const VIDEOS = {
   'box-squat': [['Beginner', 'pdMKWSCl_uE'], ['Harder', '9InvNr5awRI']],
   'knee-pushup': [['Beginner', 'ggf4uX6v61k'], ['Harder', 'gb_iWpGV4JI']],
@@ -30,6 +30,12 @@ export const VIDEOS = {
   'front-splits': [['With blocks', 'Rbc_JQ2Jrek'], ['Splits and folds practice', 'd4SmOUyBD20']],
   'middle-splits': [['Beginner', 'wy-GBz7za-A'], ['Splits and folds practice', 'd4SmOUyBD20']],
   'pike-fold': [['Beginner', 'O8_lx3AF45M'], ['Splits and folds practice', 'd4SmOUyBD20']],
+  'bar-support': [['Beginner', 'RSJTIBorGVk']],
+  'bar-pushup': [['Beginner', 'mo7Jw0GDby0']],
+  'bar-climber': [['Beginner', 'DrDD_U4w_MQ']],
+  'bar-dip': [['Beginner', '-QFwesYkoj0']],
+  'bar-tuck': [['Beginner', 'XpGI7pFN_0s']],
+  'bar-l-sit': [['Step by step', '3gNXDFNtLe8']],
 };
 export const videosFor = id => VIDEOS[id] || [];
 // By ready-made set: [video id, minutes]. Public since Dec 25, 2026.
