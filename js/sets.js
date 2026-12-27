@@ -7,7 +7,7 @@ import { AREAS, ROUTINES } from './library.js';
 import { artOf, miniMap, musclesOf, musclesReady } from './muscles.js';
 import { playSet, setMinutes, setSecs, amount, srcLinks, hurtList } from './setrun.js';
 import { breathing } from './breath.js';
-import { SET_VIDEOS, openVideo } from './videos.js';
+import { setVideo, openVideo } from './videos.js';
 import { steadyOn, steadyMark, askFirst, asIs, STEADY_SETS } from './steady.js';
 
 export const HOLDS = [15, 20, 30, 45, 60], MAX_SET = 20, MAX_SETS = 12;
@@ -76,7 +76,8 @@ const paired = (a, b) => !!a && !!b && (a.id === b.id || FIT_PAIRS.some(q => q.i
 const restful = id => breathing(id) || areaOf(moveById(id)) === AREAS.yoga.at(-1) || id === 'legs-up-wall';
 const up5 = n => Math.ceil(n / 5) * 5;
 // One move at a scale: down to 60 percent but never under 15 seconds or 4 times, or up to 150 percent.
-const scaled = (x, f) => { const k = x.secs ? 'secs' : 'reps', v = x[k], step = x.secs ? 5 : 1, to = Math.round(v * f / step) * step;
+// The hundred is 10 rounds by definition, so it keeps its length and the other moves change (2.49, review 83).
+const scaled = (x, f) => { if (x.id === 'pil-hundred') return x; const k = x.secs ? 'secs' : 'reps', v = x[k], step = x.secs ? 5 : 1, to = Math.round(v * f / step) * step;
   return f === 1 ? x : { ...x, [k]: f < 1 ? Math.min(v, Math.max(to, x.secs ? up5(Math.max(15, v * 6 / 10)) : Math.max(4, Math.ceil(v * 6 / 10)))) : Math.max(v, Math.min(to, Math.floor(v * 15 / 10 / step) * step)) }; };
 const again = x => /^Second time/.test(x.note || '') ? x : { ...x, note: x.note ? `Second time. ${x.note}` : 'Second time' };
 // A ready-made set fitted to a number of minutes. Nothing is written back: it returns the moves to play, how long they
@@ -121,15 +122,27 @@ async function setLength(p, r, len) {
 }
 // "Sun salutation A, 3 rounds" says its rounds, so the name follows the length.
 const fitName = (r, fit) => fit.rounds && fit.rounds !== r.rounds ? r.name.replace(/\d+ rounds?$/, `${fit.rounds} round${fit.rounds === 1 ? '' : 's'}`) : r.name;
-export async function openRoutine(id) {
+// ---------- Pick a Set for Me (2.49, review 83) ----------
+export const WANTS = [['mobility', 'Stretch'], ['yoga', 'Do Yoga'], ['pilates', 'Do Pilates']];
+const TIED = ['rt-before-run', 'rt-after-run', 'rt-after-lifting', 'rt-splits-practice']; // sets that belong to something else that day
+const NIGHT = ['rt-easy-evening', 'rt-before-bed', 'yoga-bedtime'], MORNING = ['rt-morning', 'yoga-gentle-morning'];
+// Every ready-made set that can take this long, with gear that is here and no move marked as hurting. The easiest come first.
+export function setsThatFit(p, kind, minutes, hour = 12) {
+  const have = new Set(['bw', 'wall', ...(p.about?.equipment || ['bench'])]), hurt = hurtList(p);
+  const list = ROUTINES.filter(r => r.kind === kind && r.level < 3 && !TIED.includes(r.id) && (minutesOf(p, r) === minutes || lengthsFor(p, r).includes(minutes))
+    && itemsOf(p, r).every(x => !hurt.includes(x.id) && have.has(moveById(x.id).equip)));
+  const now = list.filter(r => (hour >= 17 || !NIGHT.includes(r.id)) && (hour < 12 || !MORNING.includes(r.id)));
+  return (now.length ? now : list).sort((a, b) => first(p, a) - first(p, b));
+}
+export async function openRoutine(id, want = 0) {
   const r = ROUTINES.find(x => x.id === id), p = profile(); if (!r) return; await musclesReady().catch(() => {});
   const { el, close } = overlay('', { label: r.name }), inner = el.querySelector('.inner');
   const row = x => { const m = moveById(x.id); if (!m) return '';
     const name = nameIn(m, r.kind), sub = [amount(x), name !== m.name ? `Also called ${m.name}` : ''].filter(Boolean).join(' · '), from = x.was || x.id;
     return `<li class="srow"><button class="librow" data-mv="${m.id}">${thumb(m.id, x.pic)}<span class="ltext"><b data-raw>${esc(name)}</b><span class="chain" data-raw>${mark(p, m.id)}${esc(sub)}${x.note ? `<br>${esc(x.note)}` : ''}${x.was ? `<br>In place of ${esc(nameIn(moveById(x.was), r.kind))}` : ''}</span></span></button>${r.flow ? '' : `<button class="cta2 swapb" data-swap="${from}" aria-label="Swap ${esc(name)}">Swap</button>`}</li>`; };
   // 2.46: one slider picks the length. Its stops are minutes, and the list below is the fitted set that Start plays.
-  let len = lengthOf(p, r), stops = [], fit;
-  const vid = SET_VIDEOS[r.id]; // it has one fixed length, whatever the slider says
+  let len = want && lengthsFor(p, r).includes(want) ? want : lengthOf(p, r), stops = [], fit;
+  const vid = setVideo(r.id); // it has one fixed length, whatever the slider says
   const say = () => `${len} minutes`;
   const fill = () => { fit = fitRoutine(r, len, p); const need = gearLine({ id: r.id, moves: fit.items }), n = inner.querySelector('#rneed');
     inner.querySelector('h1').textContent = fitName(r, fit); inner.querySelector('#rsub').textContent = `About ${fit.minutes} minutes · ${LEVELS[r.level]} · ${fit.items.length} ${r.flow ? 'steps' : 'moves'}`;

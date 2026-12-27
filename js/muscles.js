@@ -185,6 +185,13 @@ export function bodyWork(sessions, acts, moveOf, today, weekStart) {
   const days = Object.fromEntries(Object.entries(last).map(([r, d]) => [r, Math.round((Date.parse(today) - Date.parse(d)) / 864e5)]));
   return { days, week };
 }
+// What one workout worked (2.49, review 83): the darkest muscles had the most sets. A muscle that only helped counts as half.
+export function workedCard(ids) {
+  const n = {}; for (const id of ids) { const mm = musclesOf(id); if (!mm) continue; mm[0].forEach(r => { n[r] = (n[r] || 0) + 1; }); mm[1].forEach(r => { n[r] = (n[r] || 0) + 0.5; }); }
+  const list = Object.keys(n).sort((a, b) => n[b] - n[a]), top = n[list[0]]; if (!top) return '';
+  const map = bodyMap(Object.fromEntries(list.map(r => [r, n[r] >= top * 2 / 3 ? 'var(--mus-main)' : n[r] >= top / 3 ? 'var(--mus-also)' : 'var(--mus-faint)'])), { label: `Worked the most: ${list.filter(r => n[r] >= top * 2 / 3).map(r => REGIONS[r]).join(', ')}.` });
+  return map ? `<section class="card worked"><p class="lbl">What You Worked</p>${map}</section>` : '';
+}
 export function bodyMapCard({ days, week }) {
   const rec = Object.fromEntries(Object.entries(days).filter(([, d]) => d <= 2).map(([r, d]) => [r, ['var(--mus-main)', 'var(--mus-also)', 'var(--mus-faint)'][d]]));
   const wk = Object.fromEntries(Object.entries(week).map(([r, n]) => [r, n >= 10 ? 'var(--mus-main)' : n >= 5 ? 'var(--mus-also)' : 'var(--mus-faint)']));

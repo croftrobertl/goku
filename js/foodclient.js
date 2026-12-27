@@ -21,8 +21,8 @@ async function local(op, args) {
   const list = async () => [...(args.mine || []), ...await f.loadFoods()];
   if (op === 'ready') { const all = await f.loadFoods(); f.foodVocab(); return all.length; }
   if (op === 'find') { const l = await list(), parts = f.splitMeal(l, args.q); if (parts.length > 1) return { parts };
-    const wide = f.search(l, args.aq, 400); return { wide: [...wide], suggest: wide.suggest || null, chain: f.chainOf(l, args.aq), sugg: f.suggestFoods(args.aq) }; }
-  if (op === 'match') { const l = await list(); return args.texts.map(t => { const a = f.parseAmount(t); return { found: f.search(l, a.q, 40), plain: !f.chainOf(l, a.q) }; }); }
+    const aq = f.askFor(l, args.q), wide = f.search(l, aq, 400); return { wide: [...wide], suggest: wide.suggest || null, chain: f.chainOf(l, aq), sugg: f.suggestFoods(aq) }; }
+  if (op === 'match') { const l = await list(); return args.texts.map(t => { const a = f.askFor(l, t); return { found: f.search(l, a, 40), plain: !f.chainOf(l, a) }; }); }
   if (op === 'barcode') return f.byBarcode(await list(), args.codes);
   if (op === 'common') return (await f.loadFoods()).find(x => x.src === 'common' && x.name === args.name) || null;
 }

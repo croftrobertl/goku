@@ -6,7 +6,7 @@
 //   workout,<start date-time>,<end date-time>,<name>
 //   workout,YYYY-MM-DD,<name>,<minutes>
 import * as db from './db.js';
-import { profile } from './state.js';
+import { profile, saveProfile } from './state.js';
 import { dayKey, addDays } from './time.js';
 import { round } from './ui.js';
 
@@ -114,7 +114,7 @@ export function parseHealth(text, p) {
 export async function saveHealth({ nights, workouts }) {
   const p = profile(), now = Date.now(), oldest = addDays(dayKey(now, 3, p.tz), -60);
   const have = new Map((await db.byIndex('entries', 'profile', p.id)).map(e => [e.id, e]));
-  const gone = new Set((await db.getMeta('healthDeleted:' + p.id)) || []);
+  const gone = new Set([...((await db.getMeta('healthDeleted:' + p.id)) || []), ...Object.keys(p.healthGone || {})]);
   const manual = [...have.values()].filter(e => e.type === 'activity' && e.data.source !== 'health');
   const rows = [];
   for (const n of nights) {
@@ -134,8 +134,9 @@ export async function saveHealth({ nights, workouts }) {
 // Remembered so a later import doesn't bring a deleted workout back.
 export async function forgetHealthWorkout(e) {
   if (e?.data?.source !== 'health') return;
-  const key = 'healthDeleted:' + profile().id, list = (await db.getMeta(key)) || [];
-  await db.setMeta(key, [...new Set([...list, e.id])].slice(-500));
+  const p = profile(); // 2.49 (review 83): kept in the profile, so it stays deleted on the person's other phones too
+  p.healthGone = { ...(p.healthGone || {}), [e.id]: e.day };
+  await saveProfile(p);
 }
 
 export const RECIPE = [

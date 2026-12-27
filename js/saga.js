@@ -56,7 +56,7 @@ export const secsOf = label => { const s = String(label || '').toLowerCase();
   const c = /(\d+):([0-5]\d)/.exec(s); if (c) return +c[1] * 60 + +c[2];
   let t = 0; for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*-?\s*(min(?:ute)?s?|s(?:ec(?:ond)?s?)?)\b/g)) t += +m[1] * (m[2].startsWith('min') ? 60 : 1);
   return Math.round(t); };
-const heldSecs = set => Math.max(0, ...(set.stages || []).filter(x => x.reps > 0).map(x => secsOf(x.label)));
+const heldSecs = set => Math.max(0, ...(set.stages || []).filter(x => x.reps > 0).map(x => x.secs ?? secsOf(x.label))); // a timed hold counts the seconds held (2.49)
 // A hold whose steps have times (the plank) can be won by seconds held. One like the Copenhagen plank (long lever, short
 // lever) has no times, so it is tracked by its steps, as before 2.41 (2.42, review 65).
 export const timedHold = ex => moveFor(ex)?.mode === 'hold' && (ex.stages || []).some(st => secsOf(st.label) > 0);

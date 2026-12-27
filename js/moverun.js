@@ -1,11 +1,13 @@
 // One move on its own (2.44, review 72): Start on a move's page. Count reps with a tap, or time a hold, and Finish logs it.
 // It is saved as a "move" entry: it keeps the streak and shows in History, and never counts as a whole workout.
-import { profile, entries, saveEntry, deleteEntry, today } from './state.js';
+import { S, profile, entries, saveEntry, deleteEntry, today } from './state.js';
+import { kidOn } from './kid.js';
 import * as db from './db.js';
-import { esc, overlay, ask, toast, guard, beep, unlockAudio, keepAwake, announce } from './ui.js';
+import { esc, overlay, ask, toast, guard, beep, unlockAudio, keepAwake, announce, titleCase } from './ui.js';
+import { dropWord, popout } from './compact.js';
 import { prettyDay, dayKey } from './time.js';
 import { weight, weightUnit } from './units.js';
-import { moveById, CARE } from './moves.js';
+import { moveById, CARE, kindOf } from './moves.js';
 import { artOf } from './muscles.js';
 import { stepLoad } from './engine.js';
 import { BREATH, breathsOf, breathCount, breathing, drawCircle, CIRCLE } from './breath.js';
@@ -21,8 +23,8 @@ export const moveLogs = async id => (await entries('move')).filter(e => e.data.m
 export const goalOf = label => { const m = /(\d+)\s*(second|minute)/.exec(label || ''); return m ? +m[1] * (m[2] === 'minute' ? 60 : 1) : 0; };
 // What to hold for: the version's own time or breaths, else the amount on the move's page ("Hold 20 to 30 seconds" is 20).
 const perDose = t => { const m = /(\d+)(?:\s*to\s*\d+)?\s*-?(second|minute)/.exec(t || ''); return m ? +m[1] * (m[2] === 'minute' ? 60 : 1) : 0; };
-const breathsFor = (m, stage) => breathing(m.id) || goalOf(stage) ? 0 : breathsOf(stage) || (perDose(m.dose) ? 0 : breathsOf(m.dose));
-const goalFor = (m, stage) => goalOf(stage) || breathsFor(m, stage) * BREATH || perDose(m.dose);
+export const breathsFor = (m, stage) => breathing(m.id) || goalOf(stage) ? 0 : breathsOf(stage) || (perDose(m.dose) ? 0 : breathsOf(m.dose));
+export const goalFor = (m, stage) => goalOf(stage) || breathsFor(m, stage) * BREATH || perDose(m.dose);
 export const secs = n => n < 60 ? `${n} s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 const amount = (d, s, p) => (d.mode === 'hold' ? secs(s.n) : `${s.n} rep${s.n === 1 ? '' : 's'}`) + (s.load ? ` at ${weight(s.load, p)} ${weightUnit(p)}` : '');
 export const setsText = (d, p) => d.sets.map(s => amount(d, s, p)).join(', ');
@@ -51,10 +53,19 @@ export async function deleteMove(id) {
 }
 
 async function store(run) {
-  if (!run.sets.length) return;
-  const p = profile(); // one fixed id for each run, so finishing it twice can't log it twice
-  await saveEntry('move', { moveId: run.moveId, name: run.name, mode: run.mode, sets: run.sets }, { id: `move-${p.id}-${run.startedAt}`, ts: run.startedAt, day: dayKey(run.startedAt, p.dayEndsAt, p.tz) });
+  for (const { pid, sets } of peopleIn(run)) { // two people took turns: each one's sets go to their own profile
+    const p = S.profiles.find(x => x.id === pid); if (!p || !sets.length) continue;
+    // one fixed id for each run, so finishing it twice can't log it twice
+    await saveEntry('move', { moveId: run.moveId, name: run.name, mode: run.mode, sets }, { p, id: `move-${p.id}-${run.startedAt}`, ts: run.startedAt, day: dayKey(run.startedAt, p.dayEndsAt, p.tz) });
+  }
 }
+// ---------- Take turns (2.49, review 83) ----------
+// run.sets, stage and load belong to the person whose turn it is (run.pid). run.mate holds the same for the one who rests.
+const peopleIn = run => [{ pid: run.pid || profile().id, sets: run.sets }, ...(run.mate ? [{ pid: run.mate.pid, sets: run.mate.sets }] : [])];
+const nameOf = pid => S.profiles.find(x => x.id === pid)?.name || '';
+const logged = run => peopleIn(run).some(x => x.sets.length);
+const swapTurn = run => { const { pid, sets, stage, load } = run.mate; Object.assign(run.mate, { pid: run.pid, sets: run.sets, stage: run.stage, load: run.load }); Object.assign(run, { pid, sets, stage, load, n: 0 }); };
+const allText = (run, d = profile()) => run.mate?.sets.length || (run.mate && run.pid !== d.id) ? peopleIn(run).filter(x => x.sets.length).map(x => `${nameOf(x.pid)}: ${setsText({ ...run, sets: x.sets }, d)}`).join('. ') : setsText(run, d);
 const withCurrent = run => run.n > 0 ? { ...run, sets: [...run.sets, { n: run.n, stage: run.stage, load: run.load }], n: 0 } : run;
 
 export async function startMove(id) {
@@ -64,7 +75,7 @@ export async function startMove(id) {
     unlockAudio();
     const last = (await moveLogs(id)).at(-1)?.data.sets.at(-1), mine = await ownExercise(id);
     const list = versions(m, mine), stage = list.includes(last?.stage) ? last.stage : list.at(-1); // the version used last, else the easiest
-    const run = { moveId: id, name: m.name, mode: m.mode, startedAt: Date.now(), stage, load: loadFor(mine, stage) ?? (last?.stage === stage ? last.load : null) ?? null, sets: [], n: 0 };
+    const run = { moveId: id, name: m.name, mode: m.mode, startedAt: Date.now(), stage, load: loadFor(mine, stage) ?? (last?.stage === stage ? last.load : null) ?? null, sets: [], n: 0, pid: profile().id };
     await db.setMeta(KEY(), run);
     openMove(run, m, mine, await careRead(id));
   } catch (e) { window.goku.busy = false; throw e; }
@@ -76,7 +87,8 @@ export async function resumeMove() {
   const run = await db.getMeta(KEY()); if (!run || window.goku.busy || document.getElementById('moverun')) return;
   const m = moveById(run.moveId);
   if (!m || Date.now() - run.startedAt > STALE_MS) { await store(withCurrent(run)); await db.setMeta(KEY(), null); return; }
-  if (!run.sets.length && !run.n) { await db.setMeta(KEY(), null); return; }
+  if (!logged(run) && !run.n) { await db.setMeta(KEY(), null); return; }
+  run.pid ||= profile().id;
   window.goku.busy = true;
   try { openMove(run, m, await ownExercise(run.moveId), await careRead(run.moveId)); } catch (e) { window.goku.busy = false; throw e; }
 }
@@ -91,19 +103,20 @@ const CARE_KEY = () => 'careread:' + profile().id;
 const careRead = async id => ((await db.getMeta(CARE_KEY())) || []).includes(id);
 
 function openMove(run, m, mine, read = false) {
-  const p = profile(), hold = run.mode === 'hold', art = artOf(m.id), list = versions(m, mine), loaded = LOADED.includes(m.equip) || !!run.load, circle = breathing(m.id), opened = Date.now(), steady = steadyNote(p, m.id);
+  const p = profile(), hold = run.mode === 'hold', art = artOf(m.id), listOf = () => run.pid === p.id ? versions(m, mine) : m.chain, list = listOf(), others = S.profiles.filter(x => x.id !== p.id && !kidOn(x)), loaded = LOADED.includes(m.equip) || !!run.load, circle = breathing(m.id), opened = Date.now(), steady = steadyNote(p, m.id);
   keepAwake(true);
-  let phase = 'idle', from = 0, beeped = false, closed = false, saving = Promise.resolve(); // idle, ready (getting set), on (timing)
+  let left = false, phase = 'idle', from = 0, beeped = false, closed = false, saving = Promise.resolve(); // idle, ready (getting set), on (timing)
   const { el, close } = overlay(`<div class="row"><button class="cta2" id="mx" data-close>Close</button><button class="cta2" id="mdone">Finish</button></div>
     <div class="scroll mrun"><h1 data-raw>${esc(m.name)}</h1>
+      ${others.length || run.mate ? `<p class="mturns">${dropWord('id="mturn"', 'Take Turns', 'Take turns with someone')}</p>` : ''}
       ${steady ? `<p class="scue" data-raw>${steadyMark(p, m.id) ? '<b>Ask first:</b> ' : ''}${esc(steady)}</p>` : ''}
       ${CARE[m.id] ? `<details class="care"${read ? '' : ' open'}><summary><b>Safety</b></summary><p>${esc(CARE[m.id])}</p></details>` : ''}
       ${art ? `<div class="mrunpic${art.one ? ' one' : ''}" aria-hidden="true">${art.one ? '' : `<img src="${art.start}" alt="">`}<img src="${art.end}" alt=""></div>` : ''}
-      ${list.length > 1 ? `<div class="pills" role="group" aria-label="Version" id="mver">${list.map(c => `<button data-ver="${esc(c)}" data-raw>${esc(c)}</button>`).join('')}</div>` : ''}
+      ${list.length > 1 ? `<p class="mverline">${dropWord('id="mver"', titleCase(run.stage), 'Version: ' + run.stage)}</p>` : ''}
       ${loaded ? `<div class="wrow" role="group" aria-label="Weight"><button class="cta2" id="mwd" aria-label="Less weight">−</button><b class="num" id="mwv"></b><button class="cta2" id="mwu" aria-label="More weight">+</button></div>` : ''}
       <button class="tap mtap${circle ? ' breathe' : ''}" id="mtap"><span>${circle ? CIRCLE : ''}<span class="reps num" id="mn" aria-live="polite">0</span><span class="sub" id="mhint" data-raw></span></span></button>
       <p class="sub" id="msets" role="status" style="text-align:center" data-raw></p></div>
-    <div class="row runfoot"><button class="cta2" id="mless">−${hold ? '5 s' : '1'}</button><button class="cta" id="mset">Set Done</button></div>`, { label: m.name, id: 'moverun' });
+    <div class="row runfoot"><button class="cta2" id="mless">−${hold ? '5 s' : '1'}</button><button class="cta" id="mset" data-raw>Set Done</button></div>`, { label: m.name, id: 'moverun' });
   const $ = s => el.querySelector(s);
   const save = () => { const snap = structuredClone(run); saving = saving.then(() => db.setMeta(KEY(), snap)).catch(() => toast("Couldn't save your last set. Keep the app open and tap Finish.")); return saving; };
   const put = (s, v) => { const n = $(s); if (n && n.textContent !== v) n.textContent = v; };
@@ -114,14 +127,19 @@ function openMove(run, m, mine, read = false) {
     if (phase === 'ready') { big = String(Math.max(1, READY - passed())); hint = 'Get into position.'; }
     else if (phase === 'on') { big = secs(passed()); const b = breathCount(passed());
       hint = breaths ? b.n <= breaths ? `Breath ${b.n} of ${breaths}. ${b.word}.` : `That was ${breaths} breaths. Tap when you stop.` : goal ? `Goal: ${aim}. Tap when you stop.` : 'Tap when you stop.'; }
+    else if (left) hint = 'The timer stopped when you left the app. Tap to start again.';
     else if (hold) hint = run.n ? 'Tap Set Done, or tap here to time it again.' : `Tap to start the timer.${goal ? ` Goal: ${aim}.` : ''}`;
     else hint = run.n ? '' : 'Tap anywhere here to count.';
+    const duo = run.mate && !run.mate.off, mate = duo ? nameOf(run.mate.pid) : '';
+    if (duo && run.n && phase === 'idle') hint = `Tap Done and hand the phone to ${mate}.`;
+    if ($('#mturn')) { const say = duo ? `${nameOf(run.pid)}, set ${run.sets.length + 1}. ${mate} is resting.` : 'Take Turns'; put('#mturn [data-raw]', say); $('#mturn').setAttribute('aria-label', duo ? `${say} Change it` : 'Take turns with someone'); $('#mturn').disabled = phase !== 'idle'; $('#mturn').classList.toggle('duo', !!duo); }
+    put('#mset', duo ? `Done. ${mate}${/s$/i.test(mate) ? '’' : '’s'} Turn` : 'Set Done');
     put('#mn', big); put('#mhint', hint);
     $('#mn').setAttribute('aria-live', phase === 'idle' ? 'polite' : 'off');
     $('#mtap').setAttribute('aria-label', hold ? (phase === 'idle' ? 'Start the timer' : 'Stop the timer') : `Add one rep. ${run.n} so far`);
     put('#msets', run.sets.length ? run.sets.map((s, i) => `Set ${i + 1}: ${amount(run, s, p)}`).join(' · ') : '');
     if (loaded) { put('#mwv', run.load ? `${weight(run.load, p)} ${weightUnit(p)}` : 'No weight'); $('#mwd').disabled = !run.load; }
-    el.querySelectorAll('[data-ver]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ver === run.stage));
+    if ($('#mver')) { put('#mver [data-raw]', titleCase(run.stage)); $('#mver').setAttribute('aria-label', 'Version: ' + run.stage); $('#mver').disabled = phase !== 'idle'; }
     $('#mless').disabled = !run.n || phase !== 'idle'; $('#mset').disabled = !run.n || phase !== 'idle';
   }
   const tick = setInterval(() => {
@@ -132,13 +150,17 @@ function openMove(run, m, mine, read = false) {
     // Breathing moves counted in rounds have the circle running the whole time; timed ones start it with the clock.
     if (circle) drawCircle(el, m.id, ((Date.now() - (hold ? from : opened)) / 1000), { stage: run.stage, still: hold && phase !== 'on' });
   }, 200);
+  // 2.49 (review 83): leaving the app ends a timed hold without saving a time, because nobody can tell when they came down.
+  // Cardio keeps counting, since a walk goes on with the phone in a pocket.
+  const onHide = () => { if (document.visibilityState !== 'hidden' || phase === 'idle' || kindOf(m) === 'cardio') return; phase = 'idle'; run.n = 0; left = true; save(); draw(); };
+  document.addEventListener('visibilitychange', onHide);
   async function end(keep) {
-    if (closed) return; closed = true; clearInterval(tick); await saving;
+    if (closed) return; closed = true; clearInterval(tick); document.removeEventListener('visibilitychange', onHide); await saving;
     const done = withCurrent(run);
     try { if (keep) await store(done); await db.setMeta(KEY(), null); }
     finally { keepAwake(false); window.goku.busy = false; close(); window.goku.render(); window.goku.idle?.(); }
     if (CARE[m.id] && !read) await db.setMeta('careread:' + p.id, [...((await db.getMeta('careread:' + p.id)) || []), m.id]);
-    if (keep && done.sets.length) toast(`Saved: ${done.name}, ${setsText(done, p)}`, 4000);
+    if (keep && logged(done)) toast(`Saved: ${done.name}, ${allText(done, p)}`, 4000);
     document.querySelectorAll('.movepage').forEach(o => o.dispatchEvent(new Event('moved'))); // the page behind shows the new numbers
   }
   const stopHold = () => { if (phase === 'on') run.n = Math.min(36000, passed()); phase = 'idle'; save(); };
@@ -147,12 +169,13 @@ function openMove(run, m, mine, read = false) {
     unlockAudio();
     if (b.id === 'mx') {
       if (phase !== 'idle') stopHold();
-      if (!run.sets.length && !run.n) return end(false);
+      if (!logged(run) && !run.n) return end(false);
       draw();
-      const r = await ask('Save this move?', esc(setsText(withCurrent(run), p)), [{ label: 'Save it', value: 'save' }, { label: "Don't save", value: 'drop' }]);
+      const r = await ask('Save this move?', esc(allText(withCurrent(run), p)), [{ label: 'Save it', value: 'save' }, { label: "Don't save", value: 'drop' }]);
       return r === 'save' ? end(true) : r === 'drop' ? end(false) : undefined;
     }
     if (b.id === 'mdone') { if (phase !== 'idle') stopHold(); return end(true); }
+    if (b.id !== 'mless') left = false;
     if (b.id === 'mtap') {
       if (!hold) run.n = Math.min(36000, run.n + 1);
       else if (phase === 'idle') { run.n = 0; phase = 'ready'; from = Date.now(); }
@@ -160,13 +183,22 @@ function openMove(run, m, mine, read = false) {
       b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 120);
     }
     if (b.id === 'mless') run.n = Math.max(0, run.n - (hold ? 5 : 1));
-    if (b.id === 'mset' && run.n) { if (run.sets.length >= 49) return toast('That is 49 sets. Tap Finish to save them.'); run.sets.push({ n: run.n, stage: run.stage, load: run.load }); announce(`Set ${run.sets.length} saved`); run.n = 0; }
-    if (b.dataset.ver && b.dataset.ver !== run.stage && phase === 'idle') { run.stage = b.dataset.ver; run.load = loadFor(mine, run.stage); }
+    if (b.id === 'mset' && run.n) { if (run.sets.length >= 49) return toast('That is 49 sets. Tap Finish to save them.'); run.sets.push({ n: run.n, stage: run.stage, load: run.load }); announce(`Set ${run.sets.length} saved`); run.n = 0;
+      if (run.mate && !run.mate.off) { swapTurn(run); announce(`${nameOf(run.pid)}, your turn`); } }
+    if (b.id === 'mturn') { const duo = run.mate && !run.mate.off, first = run.pid === p.id;
+      const opts = duo ? [['skip', `Skip ${nameOf(run.pid)}’s Turn`], ['solo', 'Stop Taking Turns']] : (run.mate?.sets.length ? others.filter(x => x.id === run.mate.pid) : others).map(x => [x.id, `With ${x.name}`]);
+      return popout(b, opts, null, v => { if (phase !== 'idle') return;
+        if (v === 'skip') swapTurn(run);
+        else if (v === 'solo') { if (!first) swapTurn(run); if (run.mate.sets.length) run.mate.off = true; else delete run.mate; }
+        else if (run.mate?.pid === v) delete run.mate.off;
+        else run.mate = { pid: v, sets: [], stage: m.chain.at(-1), load: null };
+        save(); draw(); }, { label: duo ? 'Taking turns' : 'Take turns', width: 230 }); }
+    if (b.id === 'mver') return popout(b, listOf().map(c => [c, titleCase(c)]), run.stage, v => { if (v === run.stage || phase !== 'idle') return; run.stage = v; run.load = run.pid === p.id ? loadFor(mine, v) : run.load; save(); draw(); }, { label: 'Version', width: 240 }); // one line in place of a pile of buttons (2.49, review 83)
     if (b.id === 'mwu' || b.id === 'mwd') {
       run.load = stepLoad({ name: m.name, moveId: m.id }, run.load, b.id === 'mwu', p);
       // The weight belongs to the person: a move of theirs keeps it for next time and for circuits.
       // Read again first, so a change from another phone isn't overwritten; a deleted one stays deleted.
-      const now = mine && (await entries('exercise')).find(e => e.id === mine.id), own = now?.data.stages.find(s => s.label === run.stage);
+      const now = mine && run.pid === p.id && (await entries('exercise')).find(e => e.id === mine.id), own = now?.data.stages.find(s => s.label === run.stage);
       if (own) { own.load = run.load; mine = now; await saveEntry('exercise', now.data, { id: now.id, day: now.day, ts: now.ts }); }
     }
     save(); draw();

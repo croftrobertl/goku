@@ -19,7 +19,7 @@ export function noteServing(list, it) {
 // usual serving. A remembered serving the food no longer has falls back to the usual one.
 export function openAmount(f, typed, list) {
   if (typed?.qty) { const sv = servingFor(f, typed);
-    return { qty: sv.qty, portionLabel: (typed.unit || typed.each) && !sv.miss ? sv.ps[sv.i].label : null, miss: sv.miss || null, same: false }; }
+    return { qty: sv.qty, portionLabel: !sv.miss ? sv.ps[sv.i].label : null, miss: sv.miss || null, same: false }; }
   const k = foodKey(f), m = (Array.isArray(list) ? list : []).find(x => x[0] === k);
   return m && portionsOf(f).some(x => x.label === m[1]) ? { qty: m[2], portionLabel: m[1], miss: null, same: true } : { qty: 1, portionLabel: null, miss: null, same: false };
 }
@@ -31,13 +31,14 @@ export const copyItems = (items, meal = null) => (items || []).filter(it => it.l
 export const dropCopied = (items, ids) => (items || []).filter(x => !ids.includes(x.id));
 
 // ---------- The week ----------
-// days: [{ kcal, p, n }], one per day; n is how many foods that day has. The average counts logged days only.
+// days: [{ kcal, p, n }], one per day, today first; n is how many foods that day has. The average counts logged days only,
+// and leaves today out because it isn't finished (2.49, review 83).
 export function weekFood(days) {
-  const done = days.filter(d => d.n), n = done.length;
-  if (!n) return { logged: 0, kcal: null, p: null, text: 'Nothing was logged in the last 7 days.' };
+  const done = days.slice(1).filter(d => d.n), n = done.length;
+  if (!n) return days[0]?.n ? { logged: 1, kcal: null, p: null, text: 'Your average starts once today is finished.' } : { logged: 0, kcal: null, p: null, text: 'Nothing was logged in the last 7 days.' };
   const avg = k => Math.round(done.reduce((a, d) => a + (d[k] || 0), 0) / n), kcal = avg('kcal'), p = avg('p');
-  return { logged: n, kcal, p, text: n === 1 ? `You logged 1 day, with ${kcal.toLocaleString('en-US')} calories and ${p.toLocaleString('en-US')} g of protein.`
-    : `You averaged ${kcal.toLocaleString('en-US')} calories and ${p.toLocaleString('en-US')} g of protein on the ${n} days you logged.` };
+  return { logged: n, kcal, p, text: n === 1 ? `You finished 1 day, with ${kcal.toLocaleString('en-US')} calories and ${p.toLocaleString('en-US')} g of protein.`
+    : `You averaged ${kcal.toLocaleString('en-US')} calories and ${p.toLocaleString('en-US')} g of protein on the ${n} days you finished.` };
 }
 
 // ---------- Recipes ----------
@@ -45,14 +46,30 @@ export function weekFood(days) {
 // divided by that number. Calories follow the whole-number rule: each food's whole calories are added (sumN), and one
 // serving is that sum divided and rounded once.
 export const cleanMakes = v => { const n = Math.round(+v); return n >= 1 && n <= 100 ? n : null; };
-export function recipeFood(items, makes) {
+// cooked (2.49): what the whole recipe weighs after cooking, when it was weighed. A Quick Add row can carry its own weight (g).
+export function recipeFood(items, makes, cooked = null) {
   const n = cleanMakes(makes) || 1, tot = sumN(items);
-  // A restaurant food with no published weight has no grams, so the recipe is offered by the serving only.
-  const unit = items.some(it => it.unit === 'srv') ? 'srv' : items.length && items.every(it => it.unit === 'ml') ? 'ml' : 'g';
-  const servingG = Math.min(5000, Math.max(0.1, Math.round(items.reduce((a, it) => a + (it.qty || 0) * (it.pg || 0), 0) / n * 10) / 10));
+  // A food with no weight has no grams, so the recipe is offered by the serving only, unless the cooked weight is known.
+  const bare = items.some(it => it.unit === 'srv' || (it.quick && !(it.g > 0))), weighed = cooked > 0;
+  const unit = weighed ? 'g' : bare ? 'srv' : items.length && items.every(it => it.unit === 'ml') ? 'ml' : 'g';
+  const raw = items.reduce((a, it) => a + (it.quick ? it.g || 0 : (it.qty || 0) * (it.pg || 0)), 0);
+  const servingG = Math.min(5000, Math.max(0.1, Math.round((weighed ? cooked : bare && items.some(it => it.quick) ? 100 * n : raw) / n * 10) / 10));
   const one = k => k === 'kcal' ? Math.round(tot.kcal / n) : tot[k] / n;
   const per = Object.fromEntries(NUTRIENTS.map(([k]) => [k, items.some(it => it.n?.[k] != null) ? Math.round(one(k) * 100 / servingG * 1e4) / 1e4 : null]));
   return { unit, serving: n === 1 ? '1 serving (the whole recipe)' : `1 serving (1/${n} of the recipe)`, servingG, per };
+}
+// ---------- What fits today (2.49, review 83) ----------
+// foods: every logged day's items, newest day first. Up to five foods they already eat, at the amount used last time,
+// that fit the calories left. While protein is still short, the most protein for the calories comes first; else the most logged.
+export function whatFits(days, kLeft, pLeft) {
+  const by = new Map();
+  for (const items of days) for (const it of items) {
+    if (it.quick || it.legacy !== undefined || !(it.n?.kcal >= 30)) continue;
+    const k = foodKey(it), o = by.get(k); if (o) o.times++; else by.set(k, { it, times: 1 });
+  }
+  const fit = [...by.values()].filter(o => Math.round(o.it.n.kcal) <= kLeft), usual = fit.filter(o => o.times >= 2), list = usual.length >= 5 ? usual : fit;
+  const rate = o => (o.it.n.p || 0) / o.it.n.kcal;
+  return list.sort((a, b) => (pLeft > 0 ? rate(b) - rate(a) : 0) || b.times - a.times || a.it.name.localeCompare(b.it.name)).slice(0, 5);
 }
 // One serving's numbers, as the amount sheet will show them.
 export const recipeServing = (items, makes) => { const r = recipeFood(items, makes); return scale(r.per, r.servingG); };

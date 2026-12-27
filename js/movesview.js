@@ -1,8 +1,9 @@
 // Moves, the first screen (2.44, review 72): one list of every exercise, skill and stretch, the same for everyone.
 // Search, filters, the person's Saved moves, then each group with its pictures. A tap opens the move's page.
 import { profile, entries, saveProfile } from './state.js';
-import { esc, guard, overlay, GLY } from './ui.js';
-import { dropLine, setDrop, pickRows } from './compact.js';
+import { esc, guard, overlay, toast, GLY } from './ui.js';
+import { dropLine, dropWord, popout, setDrop, pickRows } from './compact.js';
+import * as db from './db.js';
 import { art } from './skins.js';
 import { weight, weightUnit } from './units.js';
 import { MOVES, GROUPS, LEVELS, SKILL_IDS, areaOf, kindOf, moveById, searchMoves, suggestMoves } from './moves.js';
@@ -11,7 +12,7 @@ import { moveFor, isSaved, byChoice, showMove, equipName } from './movepicker.js
 import { ownSkills, editSkill, stageName, pips, skillList } from './skills.js';
 import { videosFor } from './videos.js';
 import { AREAS } from './library.js';
-import { setsCard, setClick, openRoutine, routineRows, routineRow, mark } from './sets.js';
+import { WANTS, LENGTHS, setsThatFit, setsCard, setClick, openRoutine, routineRows, routineRow, mark } from './sets.js';
 import { talk, partLists, tightCard, setsById, setsNamed } from './tight.js';
 import { library, editExercise, historyFor } from './engine.js';
 
@@ -43,10 +44,16 @@ const ofKind = k => k === 'skills' ? SKILL_IDS.map(moveById).filter(Boolean) : M
 const needsNothing = ['bw', 'wall', 'bench'];
 const fold = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[-–]/g, ' ');
 
+// Pick a Set for Me (2.49, review 83): one sentence with two words to tap. The choice is remembered on this phone.
+let pick = { who: '', min: 10, kind: 'mobility', last: '' };
+const pickCard = () => { const want = WANTS.find(w => w[0] === pick.kind)[1];
+  return `<section class="card setpick"><p class="lbl">Pick a Set for Me</p><p class="msay">I have ${dropWord('id="pkMin"', `${pick.min} Minutes`, `I have ${pick.min} minutes. Change it`)} and want to ${dropWord('id="pkKind"', want, `I want to ${want.toLowerCase()}. Change it`)}.</p><button class="cta" id="pkGo">Pick One</button></section>`; };
+
 export async function movesView() {
   const p = profile();
   if (f.who !== p.id) f = { who: p.id, kind: 'all', q: '' };
   if (tight.who !== p.id) tight = { who: p.id, open: false, at: '' };
+  if (pick.who !== p.id) { const was = await db.getMeta('pickset:' + p.id) || {}; pick = { who: p.id, min: LENGTHS.includes(was.min) ? was.min : 10, kind: WANTS.some(w => w[0] === was.kind) ? was.kind : 'mobility', last: '' }; }
   await musclesReady().catch(() => {}); // the muscle maps on rows without a drawing
   const lib = p.kind === 'engine' ? await library() : await entries('exercise');
   const skills = await skillList(); // shown even with the Skill Tree off, or one added here could never be seen (2.45)
@@ -109,7 +116,7 @@ export async function movesView() {
   function listed() {
     if (f.q.trim()) return found();
     const skillRows = [...mine.map(skillRow), ...kindList('skills').map(row)];
-    if (f.kind === 'all') return `<div class="libgrid">${saved.length ? card('Saved', saved.map(savedRow), 'saved') : noSaved}${card('Skills', skillRows, 'skills')}${card('Stretches', kindList('stretches').map(row), 'stretches')}${card('Yoga', kindList('yoga').map(row), 'yoga')}${card('Pilates', kindList('pilates').map(row), 'pilates')}${card('Strength', kindList('strength').map(row), 'strength')}${card('Cardio', kindList('cardio').map(row), 'cardio')}</div>`;
+    if (f.kind === 'all') return `${pickCard()}<div class="libgrid">${saved.length ? card('Saved', saved.map(savedRow), 'saved') : ''}${card('Skills', skillRows, 'skills')}${card('Stretches', kindList('stretches').map(row), 'stretches')}${card('Yoga', kindList('yoga').map(row), 'yoga')}${card('Pilates', kindList('pilates').map(row), 'pilates')}${card('Strength', kindList('strength').map(row), 'strength')}${card('Cardio', kindList('cardio').map(row), 'cardio')}</div>`;
     if (f.kind === 'saved') return (saved.length ? card('Saved', saved.map(savedRow)) : noSaved) + addOwn;
     if (f.kind === 'skills') return `<div class="libgrid">${mine.length ? card('Your own skills', mine.map(skillRow)) : ''}${card('Skills', kindList('skills').map(row))}</div>${addSkill}`;
     if (f.kind === 'strength') return `<div class="libgrid">${GROUPS.map(([g, n]) => [n, kindList('strength').filter(m => m.group === g).map(row)]).filter(([, r]) => r.length).map(([n, r]) => card(n, r)).join('')}</div>${addOwn}`;
@@ -141,6 +148,11 @@ export async function movesView() {
         const b = e.target.closest('button'); if (!b) return;
         const d = b.dataset, q = root.querySelector('#mq');
         if (b === btn) return showSheet(p, draw);
+        if (b.id === 'pkMin' || b.id === 'pkKind') { const min = b.id === 'pkMin';
+          const lens = kind => LENGTHS.filter(n => setsThatFit(p, kind, n).length); // only lengths that have a set
+          return popout(b, min ? (lens(pick.kind).length ? lens(pick.kind) : LENGTHS).map(n => [n, `${n} Minutes`]) : WANTS, min ? pick.min : pick.kind, async v => { if (min) pick.min = +v; else { pick.kind = v; const l = lens(v); if (l.length && !l.includes(pick.min)) pick.min = l.reduce((a, n) => Math.abs(n - pick.min) < Math.abs(a - pick.min) ? n : a); } box.querySelector('.setpick').outerHTML = pickCard(); box.querySelector('#' + b.id).focus({ preventScroll: true }); await db.setMeta('pickset:' + p.id, { min: pick.min, kind: pick.kind }); }, { label: min ? 'How long do you have?' : 'What do you want to do?', width: 190 }); }
+        if (b.id === 'pkGo') { const list = setsThatFit(p, pick.kind, pick.min, new Date().getHours()); if (!list.length) return toast(`No ${{ mobility: 'stretching', yoga: 'yoga', pilates: 'Pilates' }[pick.kind]} set fits ${pick.min} minutes and your gear. Try another length.`, 4000);
+          const at = list.findIndex(r => r.id === pick.last), r = at < 0 ? list[Math.floor(Math.random() * list.length)] : list[(at + 1) % list.length]; pick.last = r.id; return openRoutine(r.id, pick.min); } // another tap gives another set
         if (d.sugg) { f.q = d.sugg + ' '; q.value = f.q; q.focus(); return draw(); }
         if (d.everywhere !== undefined) { f.kind = 'all'; return draw(); }
         if (d.mv) return showMove(d.mv);

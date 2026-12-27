@@ -1,5 +1,7 @@
 // Follow-along videos on YouTube. Add a new one only once it is public, so nobody gets a dead button.
 import { toast } from './ui.js';
+// The videos are private while they are being reviewed (Dec 26, 2026), so the app hides every link to them. Set this to true once they are public again.
+export const VIDEOS_PUBLIC = false;
 // By move: [label, video id]. Public since Dec 17, 2026 (the push-up bars since Dec 26).
 export const VIDEOS = {
   'box-squat': [['Beginner', 'pdMKWSCl_uE'], ['Harder', '9InvNr5awRI']],
@@ -37,7 +39,8 @@ export const VIDEOS = {
   'bar-tuck': [['Beginner', 'XpGI7pFN_0s']],
   'bar-l-sit': [['Step by step', '3gNXDFNtLe8']],
 };
-export const videosFor = id => VIDEOS[id] || [];
+export const videosFor = id => VIDEOS_PUBLIC && VIDEOS[id] || [];
+export const setVideo = id => VIDEOS_PUBLIC ? SET_VIDEOS[id] : undefined;
 // By ready-made set: [video id, minutes]. Public since Dec 25, 2026.
 export const SET_VIDEOS = {
   'rt-steady': ['gNlb_9ZeViI', 16],

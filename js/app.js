@@ -334,7 +334,7 @@ document.addEventListener('click', e => {
 // Keeps the page's bottom padding equal to the dock's real height (it grows with text size).
 // 2.9: the whole bar counts (padding, border and the iPhone home-bar area), plus the + button
 // that pokes up above it. On desktop the dock is a side menu, so nothing is reserved.
-const wide = matchMedia('(min-width: 900px)');
+const wide = matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)'); // or a phone held sideways, with the buttons on the left (2.49)
 const dockSize = () => {
   const d = $('#dock'), top = d.getBoundingClientRect().top, btn = d.querySelector('.ki-btn');
   const poke = btn ? Math.max(0, top - btn.getBoundingClientRect().top) : 0;

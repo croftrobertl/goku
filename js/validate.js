@@ -62,7 +62,8 @@ function cleanAvatar(v) {
 
 export const AREAS = ['Neck', 'Shoulders', 'Elbows', 'Wrists', 'Upper back', 'Lower back', 'Hips', 'Knees', 'Ankles', 'Feet'];
 
-const stages = v => (Array.isArray(v) ? v.slice(0, 8).map(s => ({ label: str(s?.label, 40), load: num(s?.load, 0, 2000), reps: int(s?.reps, 0, 10000, 0) })) : []);
+const stages = v => (Array.isArray(v) ? v.slice(0, 8).map(s => ({ label: str(s?.label, 40), load: num(s?.load, 0, 2000), reps: int(s?.reps, 0, 10000, 0),
+  ...(int(s?.secs, 0, 36000) != null ? { secs: int(s.secs, 0, 36000), goal: int(s.goal, 0, 36000, 0) } : {}) })) : []);
 
 const ids = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 40) : [];
 
@@ -108,7 +109,7 @@ const withStamps = (raw, clean) => ({ ...clean, ...(Array.isArray(raw.seen) ? { 
 function foodItem(it) {
   if (!it || typeof it !== 'object') return null;
   const base = { meal: MEALS.includes(it.meal) ? it.meal : 'snacks', name: str(it.name, 80).trim() || 'Food', brand: str(it.brand, 40), n: per(it.n) };
-  if (it.quick === true) return { ...base, quick: true };
+  if (it.quick === true) return { ...base, quick: true, ...(num(it.g, 0.1, 5000) !== null ? { g: num(it.g, 0.1, 5000) } : {}) }; // g: its weight, for a recipe (2.49)
   return { ...base, src: ['sr', 'fndds', 'fdn', 'brand', 'chain', 'common', 'mine'].includes(it.src) ? it.src : 'mine', per: per(it.per), unit: ['ml', 'srv'].includes(it.unit) ? it.unit : 'g',
     portions: str(it.portions, 400), pl: str(it.pl, 48) || 'serving', pg: num(it.pg, 0.1, 5000, 100), qty: num(it.qty, 0.01, 5000, 1) };
 }
@@ -140,7 +141,7 @@ const DATA = {
   myfood: d => ({ name: str(d.name, 60).trim() || 'Food', brand: str(d.brand, 40), upc: String(d.upc || '').replace(/\D/g, '').slice(0, 14), unit: d.unit === 'ml' ? 'ml' : 'g',
     serving: str(d.serving, 48) || '1 serving', servingG: num(d.servingG, 0.1, 5000, 100), per: per(d.per),
     // A recipe: its foods and how many servings it makes. One with a restaurant food that has no weight is kept by the serving.
-    ...(Array.isArray(d.items) && Number.isInteger(d.makes) && d.makes >= 1 && d.makes <= 100 && d.items.slice(0, 60).some(foodItem) ? { items: d.items.slice(0, 60).map(foodItem).filter(Boolean).map(({ meal, ...it }) => it), makes: d.makes, ...(d.unit === 'srv' ? { unit: 'srv' } : {}) } : {}) }),
+    ...(Array.isArray(d.items) && Number.isInteger(d.makes) && d.makes >= 1 && d.makes <= 100 && d.items.slice(0, 60).some(foodItem) ? { items: d.items.slice(0, 60).map(foodItem).filter(Boolean).map(({ meal, ...it }) => it), makes: d.makes, ...(num(d.cooked, 1, 100000) !== null ? { cooked: num(d.cooked, 1, 100000) } : {}), ...(d.unit === 'srv' ? { unit: 'srv' } : {}) } : {}) }),
   meal: d => ({ name: str(d.name, 40).trim() || 'Meal', items: Array.isArray(d.items) ? d.items.slice(0, 60).map(foodItem).filter(Boolean) : [] }),
   activity: d => ({ kind: ['soccer', 'run', 'bike', 'swim', 'row', 'gym', 'lift', 'hike', 'basketball', 'volleyball', 'tennis', 'baseball', 'football', 'hockey', 'track', 'cheer', 'dance', 'martial', 'boxing', 'wrestling', 'climb', 'skate', 'badminton', 'tabletennis', 'racquetball', 'squash', 'golf', 'bowling', 'archery', 'fencing', 'rugby', 'cricket', 'handball', 'frisbee', 'waterpolo', 'paddle', 'surf', 'sup', 'diving', 'aqua', 'ski', 'snowboard', 'snowshoe', 'horse', 'skateboard', 'trampoline', 'jumprope', 'stretch', 'yoga', 'pilates', 'elliptical', 'hiit', 'sport', 'other'].includes(d.kind) ? d.kind : 'other',
     minutes: int(d.minutes, 1, 1440, 30), effort: int(d.effort, 0, 10, 5), ...(d.source === 'health' ? { source: 'health' } : {}),
@@ -195,6 +196,12 @@ function cleanRestLog(list) {
   return out.length ? out : undefined;
 }
 
+// Deleted Health workouts (2.49, review 83): { entry id: day }, so an import doesn't bring them back.
+function cleanGone(v) {
+  const out = v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v).filter(([k, d]) => ID.test(k) && DAY.test(d || '')).slice(-500) : [];
+  return out.length ? Object.fromEntries(out) : undefined;
+}
+
 export function cleanBackup(prof, entries) {
   if (!prof || typeof prof !== 'object') throw new Error('This backup has no profile in it.');
   if (!ID.test(prof.id || '')) throw new Error('This backup has a damaged profile ID.');
@@ -207,7 +214,7 @@ export function cleanBackup(prof, entries) {
     id: prof.id, kind: prof.kind, name, ...(['rob', 'erica', 'alice', 'lennon', 'else'].includes(prof.who) ? { who: prof.who } : {}), accent: /^#[0-9a-f]{6}$/i.test(prof.accent || '') ? prof.accent : null,
     units: prof.units === 'metric' || prof.units === 'imperial' ? prof.units : undefined, tz: tzOk(prof.tz) ? prof.tz : undefined, ...(tzOk(prof.tzNext?.tz) && num(prof.tzNext.at, 1, 1e14) ? { tzNext: { tz: prof.tzNext.tz, at: num(prof.tzNext.at, 1, 1e14) } } : {}), // 2.45: a zone change still waiting
     about: prof.about ? cleanAbout(prof.about) : undefined, coach: cleanCoach(prof.coach), custom: cleanCustom(prof.custom), kid: prof.who === 'lennon' ? cleanKid(prof.kid) : undefined,
-    restLog: cleanRestLog(prof.restLog),
+    restLog: cleanRestLog(prof.restLog), healthGone: cleanGone(prof.healthGone),
     prizes: ['lennon', 'alice'].includes(prof.who) ? cleanPrizes(prof.prizes) : undefined, encore: prof.who === 'alice' ? cleanEncore(prof.encore) : undefined,
     avatar: 'avatar' in prof ? cleanAvatar(prof.avatar) : undefined,
     dayEndsAt: int(prof.dayEndsAt, 0, 6, 3), createdAt: num(prof.createdAt, 0, 1e14, Date.now()),

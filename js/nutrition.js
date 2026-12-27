@@ -14,9 +14,9 @@ import { startPortion, parseAmount, servingFor, missNote, num, tidyName, portion
 import { foodsReady, findFoods, matchFoods, barcodeFood, commonFood } from './foodclient.js';
 import { scanBarcode } from './scan.js';
 import { choices, flipChoice, shutChoice, keepFocus, isOpen } from './coach.js';
-import { slider, dropWord, popout, closePopout } from './compact.js';
+import { slider, dropWord, popout, closePopout, listSheet } from './compact.js';
 import { suppCard, bindSupps, recentSupps, suppNamed } from './supplements.js';
-import { noteServing, openAmount, copyItems, dropCopied, weekFood, recipeFood, recipeServing, cleanMakes } from './foodplus.js';
+import { noteServing, openAmount, copyItems, dropCopied, weekFood, recipeFood, recipeServing, cleanMakes, whatFits } from './foodplus.js';
 
 // The person's own foods (from a label) shaped like database foods (moved here from foods.js in 2.36).
 export async function myFoods() {
@@ -87,7 +87,7 @@ const legacyItems = gut => (gut?.protein || []).map((g, i) => ({ meal: 'snacks',
 const waterOf = (food, gut) => food.water ?? gut?.fluidsOz ?? 0;
 
 // Protein in a day, for the weekly recap and anywhere else that needs it.
-export const dayProtein = (food, gut) => Math.round([...(food?.items || []), ...legacyItems(gut)].reduce((a, it) => a + (it.n?.p || 0), 0));
+export const dayProtein = (food, gut) => Math.round(sumN([...(food?.items || []), ...legacyItems(gut)]).p || 0); // the same sum Nutrition shows (2.49)
 
 // One pass over the log for a picker's Recent list: newest first, one per food.
 async function recentItems(p) {
@@ -117,10 +117,13 @@ async function movePantry(p) {
 export async function nutritionView() {
   const p = profile();
   const t = today();
-  if (!navDay || navAuto || navDay > t || navFor !== p.id) { navDay = t; navFor = p.id; navAuto = true; } // another profile's day never carries over
+  const tm = addDays(t, 1); // tomorrow can be planned (2.49, review 83)
+  if (!navDay || navAuto || navDay > tm || navFor !== p.id) { navDay = t; navFor = p.id; navAuto = true; } // another profile's day never carries over
   const day = navDay;
   await movePantry(p);
   const { food, gut } = await readDay(p, day);
+  const ahead = day === tm, plan = ahead ? food.items.length : (await readDay(p, tm)).food.items.length;
+  const dayWord = d => d === t ? 'Today' : d === tm ? 'Tomorrow' : d === addDays(t, -1) ? 'Yesterday' : prettyDay(d);
   const items = [...food.items, ...legacyItems(gut)];
   const prevDay = addDays(day, -1), yd = (await readDay(p, prevDay)).food.items || []; // for the copy lines
   const tot = sumN(items);
@@ -145,6 +148,7 @@ export async function nutritionView() {
   const water = waterOf(food, gut);
   const recent = on(p, 'nutrition') ? await recentSupps(p) : [];
 
+  const known = day === t && (await everLogged(p)); // there is something to suggest
   const save = () => saveDay(p, day, food);
   const g = gut || { bloat: null, foods: [], supplements: [], fluidsOz: 0, protein: [], amWaist: null, pmWaist: null };
   const saveGut = () => { hist = null; return saveEntry('gut', g, { id: gutId(p, day), day }); };
@@ -172,8 +176,10 @@ export async function nutritionView() {
 
   return {
     html: `<h1 style="margin:0;text-align:left">Nutrition</h1>${await dayRow(p, day, t, target)}
-    <div class="cols"><div>
-      <section class="card sum" style="margin-top:12px">
+    ${ahead ? `<p class="sub tmline">Planning tomorrow, ${esc(prettyDay(tm))}. <button class="link" id="tmBack">Back to Today</button></p>`
+      : plan ? `<p class="sub tmline">Tomorrow has ${plan} food${plan === 1 ? '' : 's'} planned. <button class="link" id="tmSee">See Tomorrow</button></p>` : ''}
+    <div class="cols" style="margin-top:12px"><div>
+      <section class="card sum">
         <div class="ringd">${calRing(tot.kcal || 0, target, day === t ? 'today' : 'on ' + prettyDay(day))}
         ${mathStrip(tot.kcal || 0, target)}
         ${noKcal ? `<p class="sub nobal" style="text-align:center;margin-top:6px">${noKcal === 1 ? '1 food has' : `${noKcal} foods have`} no calorie number.</p>` : ''}
@@ -185,15 +191,16 @@ export async function nutritionView() {
         ${range ? `<p class="sub nobal" style="text-align:center;margin-top:6px">Your protein range: ${range.protein[0]}–${range.protein[1]} g a day ${whyBtn('protein', '0')}</p>` : ''}
         <div class="row" style="justify-content:center;margin-top:8px;gap:8px">${bodyOn ? `<button class="link" id="kcalTarget">${target ? 'Change calorie target' : 'Set a calorie target'}</button>` : ''}
           <button class="link" id="dayDetail">All nutrients ${GLY.right}</button></div></div>
-        <div class="qadd"><button class="cta2" id="addFood">+ Food</button><button class="cta2" id="addWater">+ Water</button>
+        <div class="qadd"><button class="cta2" id="addFood">+ Food</button>${ahead ? '' : '<button class="cta2" id="addWater">+ Water</button>'}
           <button class="cta2" id="scanFood">${BARCODE}<span>Scan</span></button></div>
+        ${day === t && target > (tot.kcal || 0) && known ? '<p class="fitline"><button class="link" id="fitsToday">What Fits Today?</button></p>' : ''}
       </section>
       ${mealRing(items, day === t ? "today's" : null, day)}
       ${MEALS.map(mealCard).join('')}
       ${(() => { const empty = MEALS.filter(([k]) => !items.some(it => (it.meal || 'snacks') === k)).map(m => m[1]);
-        return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>${yd.length && !items.length ? `<div class="row copyday"><button class="link" id="copyYday">${day === t ? "Copy Yesterday's Foods" : `Copy Foods From ${esc(prettyDay(prevDay))}`}</button></div>` : ''}`
-          : empty.length ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">Not logged yet: ${empty.join(' · ')}</p>` : ''; })()}
-    </div><div>
+        return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : ahead ? 'Nothing planned yet. Tap + Food to plan a meal.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>${yd.length && !items.length ? `<div class="row copyday"><button class="link" id="copyYday">${day === t ? "Copy Yesterday's Foods" : `Copy Foods From ${esc(dayWord(prevDay))}`}</button></div>` : ''}`
+          : empty.length ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${ahead ? 'Not planned yet' : 'Not logged yet'}: ${empty.join(' · ')}</p>` : ''; })()}
+    </div>${ahead ? '' : `<div>
       <section class="card"><div class="row"><p class="lbl" style="margin:0">Water</p><span class="num big">${esc(volume(water, p))} <span class="sub">${volumeUnit(p)}</span></span></div>
         ${glasses(water, p)}
         <div class="row" style="justify-content:center;gap:8px;margin-top:8px">${volumeSteps(p).map(([label, oz]) => `<button class="cta2" data-fl="${oz}">${label > 0 ? '+' : '−'}${Math.abs(label)}</button>`).join('')}</div></section>
@@ -208,7 +215,7 @@ export async function nutritionView() {
       </details>
       ${hist.pattern}` : ''}
       ${sources([esc(SOURCE_NOTE)])}
-    </div></div>`,
+    </div>`}</div>`,
     bind(root) {
       { const r = root.querySelector('.dayrow'), on = r?.querySelector('[aria-pressed="true"]'); if (r) r.scrollLeft = on ? on.offsetLeft - r.clientWidth + on.offsetWidth + 4 : r.scrollWidth; } // today, or the chosen day, at the right edge
       bindSupps(root, g, async () => { await saveGut(); window.goku.render(); }, recent);
@@ -223,6 +230,8 @@ export async function nutritionView() {
         const b = e.target.closest('button'); if (!b || b.closest('.overlay') || b.closest('.supps') || b.dataset.fl) return;
         if (b.dataset.nday && b.closest('.dayrow')) { navDay = b.dataset.nday; navAuto = navDay === t; return window.goku.render(); }
         if (b.dataset.dayshift) { navDay = addDays(day, +b.dataset.dayshift); if (navDay < addDays(t, -60)) navDay = addDays(t, -60); navAuto = navDay === t; return window.goku.render(); }
+        if (b.id === 'tmSee' || b.id === 'tmBack') { navDay = b.id === 'tmSee' ? tm : t; navAuto = navDay === t; await window.goku.render(); return document.getElementById(b.id === 'tmSee' ? 'tmBack' : 'tmSee')?.focus({ preventScroll: true }); }
+        if (b.id === 'fitsToday') return fitsSheet(p, day, target, tot);
         if (b.id === 'addFood') return addFood(nowMeal(), day);
         if (b.id === 'addWater') return waterSheet(p, day, food, water);
         if (b.id === 'scanFood') return addFood(nowMeal(), day, { scan: true });
@@ -231,14 +240,14 @@ export async function nutritionView() {
           if (it.legacy !== undefined) { if (await ask('Delete this quick protein entry?', esc(it.n.p + ' g'), [{ label: 'Delete', value: true, danger: true }])) { g.protein.splice(it.legacy, 1); await saveGut(); window.goku.render(); } return; }
           return editItem(food, food.items.indexOf(it), day);
         }
-        if (b.id === 'copyYday') return copyFoods(p, yd, day, null, `from ${day === t ? 'yesterday' : prettyDay(prevDay)}`);
+        if (b.id === 'copyYday') return copyFoods(p, yd, day, null, `from ${ahead ? 'today' : day === t ? 'yesterday' : prettyDay(prevDay)}`);
         // One menu per meal: save it, or copy it. Each copy is a new entry; the foods it came from stay as they are.
         if (b.dataset.mealmenu) { const k = b.dataset.mealmenu, inMeal = l => l.filter(it => (it.meal || 'snacks') === k), mine = inMeal(food.items), prev = inMeal(yd), next = addDays(day, 1);
           return popout(b, [...(mine.length >= 2 ? [['save', 'Save as a Meal']] : []), ['other', day === t ? 'Copy to Another Meal Today' : 'Copy to Another Meal This Day'],
-            ['next', day === t ? 'Copy to Tomorrow' : next === t ? 'Copy to Today' : `Copy to ${prettyDay(next)}`], ...(prev.length ? [['prev', day === t ? 'Copy From Yesterday' : `Copy From ${prettyDay(prevDay)}`]] : [])], null, v => {
+            ...(ahead ? [] : [['next', day === t ? 'Copy to Tomorrow' : next === t ? 'Copy to Today' : `Copy to ${prettyDay(next)}`]]), ...(prev.length ? [['prev', `Copy From ${dayWord(prevDay)}`]] : [])], null, v => {
             if (v === 'save') return saveMeal(mine);
             if (v === 'next') return copyFoods(p, mine, next, k, `to ${day === t ? 'tomorrow' : next === t ? 'today' : prettyDay(next)}`);
-            if (v === 'prev') return copyFoods(p, prev, day, k, `from ${day === t ? 'yesterday' : prettyDay(prevDay)}`);
+            if (v === 'prev') return copyFoods(p, prev, day, k, `from ${ahead ? 'today' : day === t ? 'yesterday' : prettyDay(prevDay)}`);
             popout(b, MEALS.filter(m => m[0] !== k), null, to => copyFoods(p, mine, day, to, `to ${mealName(to)}`), { label: 'Copy to which meal?', width: 200 });
           }, { label: `Save or copy ${mealName(k)}`, width: 280 }); }
         if (b.id === 'kcalTarget') return setTarget(p);
@@ -315,10 +324,22 @@ function kiBar(label, value, goal, unit, note, burst) {
 // Water as glasses: one per 8 oz (or 250 ml), eight shown. A picture of what's logged, not a target.
 const GLASS = '<svg viewBox="0 0 20 26" aria-hidden="true"><path d="M2 2h16l-2 21a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" class="gl"/><path class="gw" d="M3.2 11h13.6l-1.2 12a1 1 0 0 1-1 1H5.4a1 1 0 0 1-1-1z"/></svg>';
 function glasses(waterOz, p) {
-  const per = volumeUnit(p) === 'ml' ? 250 / 29.5735 : 8, n = waterOz / per, full = Math.floor(n);
+  const per = volumeUnit(p) === 'ml' ? 250 / 29.5735 : 8, n = Math.round(waterOz / per * 100) / 100, full = Math.floor(n); // 8 × 250 ml is 8 glasses, though ounces are stored rounded (2.49)
   return `<div class="glasses" role="img" aria-label="${Math.round(n * 10) / 10} glass${Math.round(n * 10) / 10 === 1 ? '' : 'es'} of water">${Array.from({ length: 8 }, (_, i) =>
     `<span class="glass${i < full ? ' on' : i < n ? ' half' : ''}">${GLASS}</span>`).join('')}${n > 8 ? `<span class="sub">+${Math.round(n - 8)}</span>` : ''}</div>
     <p class="sub" style="text-align:center">Each glass is ${volumeUnit(p) === 'ml' ? '250 ml' : '8 oz'}.</p>`;
+}
+
+// What Fits Today? (2.49, review 83): foods from their own log that fit the calories left. A tap opens the usual amount sheet.
+const everLogged = async p => (await entries('food', p)).some(e => e.day < today(p) && e.data.items.some(it => !it.quick));
+async function fitsSheet(p, day, target, tot) {
+  const kLeft = target - Math.round(tot.kcal || 0), goal = proteinGoal(p), pLeft = goal ? Math.max(0, Math.round(goal - (tot.p || 0))) : 0, n = v => Math.round(v).toLocaleString('en-US');
+  const days = (await entries('food', p)).filter(e => e.day <= day && e.day >= addDays(day, -60)).sort((a, b) => b.day.localeCompare(a.day)).map(e => e.data.items);
+  const list = whatFits(days, kLeft, pLeft);
+  const it = await listSheet({ title: 'What Fits Today?', sub: `You have ${n(kLeft)} calories${pLeft ? ` and ${n(pLeft)} g of protein` : ''} left.`,
+    rows: list.map(o => ({ v: o.it, name: tidyName(o.it.name, o.it.src), sub: `${amountText(o.it)} · You logged this ${o.times === 1 ? 'once' : `${o.times} times`}`, right: kcalText(o.it.n) })),
+    note: list.length > 1 ? pLeft ? 'Most protein for the calories comes first.' : 'What you log most comes first.' : '', empty: 'None of the foods you logged lately fit the calories left.' });
+  if (it) serving({ ...it }, { meal: nowMeal(), qty: it.qty, portionLabel: it.pl, onDone: async item => { await addItems(day, [item]); toast(`${item.name} added`); window.goku.render(); } });
 }
 
 export const nowMeal = () => { const tz = profile().tz; let h; try { h = +new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()); } catch { h = new Date().getHours(); } return h < (profile().dayEndsAt ?? 3) ? 'snacks' : h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snacks'; };
@@ -684,13 +705,15 @@ function editItem(food, idx, day) {
     } });
 }
 
-function quickAdd(meal, onDone, existing = null, onRemove = null) {
+// weigh: the row sits in a recipe, so it can have a weight.
+function quickAdd(meal, onDone, existing = null, onRemove = null, weigh = false) {
   const v = existing?.n || {};
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">Quick add</h1><button class="cta2" id="x" data-close>Close</button></div>
     <p class="sub" style="text-align:center">For when you know the numbers but not the food. Leave anything blank.</p>
     <div class="scroll">
       <label class="f"><span>Name (optional)</span><input id="qn" maxlength="40" value="${esc(existing?.name && existing.name !== 'Quick add' ? existing.name : '')}"></label>
       ${[['kcal', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbohydrate (g)'], ['f', 'Fat (g)']].map(([k, n]) => `<label class="f"><span>${n}</span><input data-k="${k}" inputmode="decimal" value="${v[k] ?? ''}"></label>`).join('')}
+      ${weigh ? `<label class="f"><span>Weight (g, optional)</span><input id="qg" inputmode="decimal" value="${existing?.g ?? ''}"></label><p class="note">With a weight, you can log the recipe in grams too.</p>` : ''}
     </div>
     <p class="msg" id="qm" role="status"></p>
     <button class="cta" id="ok">${existing ? 'Save' : 'Add to ' + esc(mealName(meal))}</button>
@@ -707,8 +730,10 @@ function quickAdd(meal, onDone, existing = null, onRemove = null) {
     const msg = el.querySelector('#qm');
     if (bad.length) { msg.textContent = `${bad.join(', ')}: enter a number from 0 to 19,999.`; return; }
     if (Object.values(n).every(x => x == null)) { msg.textContent = 'Enter at least one number.'; return; }
+    const gt = el.querySelector('#qg')?.value.trim(), g = gt ? num(gt) : null;
+    if (gt && !(g > 0 && g <= 5000)) { msg.textContent = 'Enter a weight from 1 to 5,000 g, or leave it blank.'; return; }
     close();
-    await onDone({ meal, name: el.querySelector('#qn').value.trim().slice(0, 40) || 'Quick add', brand: '', quick: true, n });
+    await onDone({ meal, name: el.querySelector('#qn').value.trim().slice(0, 40) || 'Quick add', brand: '', quick: true, n, ...(g ? { g: round(g, 1) } : {}) });
   }));
 }
 
@@ -766,6 +791,8 @@ function recipeSheet(ed, onDone = () => {}) {
     <div class="scroll">
       <label class="f"><span>Recipe name</span><input id="rn" maxlength="60" value="${esc(ed?.data.name || '')}" placeholder="e.g. Turkey chili"></label>
       <div class="row rmakes"><label for="rmk">Makes</label><input id="rmk" inputmode="numeric" maxlength="3" value="${ed?.data.makes || 4}" aria-label="Servings this recipe makes"><span>servings</span></div>
+      <label class="f"><span>Weight After Cooking (g, optional)</span><input id="rck" inputmode="decimal" maxlength="7" value="${ed?.data.cooked ?? ''}" aria-describedby="rckn"></label>
+      <p class="note" id="rckn" style="margin-top:4px">Weigh the whole recipe once it is cooked. Then you can log a portion by its weight.</p>
       <div id="rlist"></div>
       <button class="cta2" id="radd" style="width:100%;margin-top:10px">Add a Food</button>
     </div>
@@ -776,22 +803,27 @@ function recipeSheet(ed, onDone = () => {}) {
   const draw = () => { const n = cleanMakes($('#rmk').value), one = items.length && n ? recipeServing(items, n) : null;
     $('#rlist').innerHTML = (items.length ? `<ul class="list" style="margin-top:10px">${items.map((it, i) => `<li><button class="itemrow" data-ri="${i}" aria-label="Change ${esc(it.name)}"><span><b>${esc(tidyName(it.name, it.src))}</b>${it.brand ? ` <span class="sub">${esc(it.brand)}</span>` : ''}<br>
         <span class="chain">${esc(amountText(it))}</span></span><span class="num">${kcalText(it.n) ?? ''}</span></button></li>`).join('')}</ul>` : '<p class="sub" style="text-align:center;margin-top:12px">No foods yet.</p>')
-      + (one ? `<p class="sub" style="text-align:center;margin-top:8px">One serving has ${kcalText(one) ?? 0} calories and ${fmt(one.p ?? 0)} of protein.</p>` : ''); };
-  el.addEventListener('input', e => { if (e.target.id === 'rmk') draw(); });
+      + (one ? `<p class="sub" style="text-align:center;margin-top:8px">One serving has ${kcalText(one) ?? 0} calories and ${fmt(one.p ?? 0)} of protein.</p>` : '')
+      + (() => { const bare = num($('#rck').value) > 0 ? [] : items.filter(it => it.quick && !(it.g > 0)); return bare.length ? `<p class="sub" style="text-align:center;margin-top:4px">${bare.length === 1 ? `${esc(bare[0].name)} has no weight, so this recipe is logged by the serving. Tap it to add one.` : 'Some foods have no weight, so this recipe is logged by the serving. Tap one to add its weight.'}</p>` : ''; })(); };
+  el.addEventListener('input', e => { if (e.target.id === 'rmk' || e.target.id === 'rck') draw(); });
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') { if (await leave.ok()) close(); return; }
     if (b.id === 'radd') return foodSheet('snacks', today(), { into: list => { items.push(...list); leave.touch(); draw(); } });
-    if (b.dataset.ri) { const i = +b.dataset.ri, it = items[i];
+    if (b.dataset.ri) { const i = +b.dataset.ri, it = items[i], drop = async () => { items.splice(i, 1); leave.touch(); draw(); };
+      if (it.quick) return quickAdd('snacks', async nx => { const { meal, ...rest } = nx; items[i] = rest; leave.touch(); draw(); }, it, drop, true); // it has numbers only, so it opens where they are typed (2.49)
       return serving({ ...it }, { qty: it.qty, portionLabel: it.pl, okText: 'Save', onDone: async nx => { const { meal, ...rest } = nx; items[i] = rest; leave.touch(); draw(); },
-        onRemove: async () => { items.splice(i, 1); leave.touch(); draw(); } }); }
+        onRemove: drop }); }
     if (b.id === 'rdel') { if (await ask(`Delete ${ed.data.name}?`, 'Days you already logged keep it. It leaves My foods.', [{ label: 'Delete', value: true, danger: true }])) { await deleteEntry(ed.id); close(); toast('Recipe deleted'); onDone(); } return; }
     if (b.id !== 'ok') return;
     const name = $('#rn').value.trim().slice(0, 60), makes = cleanMakes($('#rmk').value);
     if (!name) { $('#rmsg').textContent = 'Give the recipe a name.'; return; }
     if (!makes) { $('#rmsg').textContent = 'Enter how many servings it makes, from 1 to 100.'; return; }
     if (!items.length) { $('#rmsg').textContent = 'Add at least one food.'; return; }
-    await saveEntry('myfood', { name, brand: '', upc: '', ...recipeFood(items, makes), items: items.slice(0, 60), makes }, ed ? { id: ed.id, day: ed.day, ts: ed.ts } : { day: '1970-01-01' });
+    const ct = $('#rck').value.trim(), cooked = ct ? num(ct) : null;
+    if (ct && !(cooked >= 1 && cooked <= 100000)) { $('#rmsg').textContent = 'Enter the cooked weight in grams, or leave it blank.'; return; }
+    if (cooked && cooked / makes > 5000) { $('#rmsg').textContent = 'That is more than 5,000 g a serving. Check the weight and the number of servings.'; return; }
+    await saveEntry('myfood', { name, brand: '', upc: '', ...recipeFood(items, makes, cooked), items: items.slice(0, 60), makes, ...(cooked ? { cooked } : {}) }, ed ? { id: ed.id, day: ed.day, ts: ed.ts } : { day: '1970-01-01' });
     close(); toast(ed ? 'Recipe saved' : 'Saved to My foods'); onDone();
   }));
   draw();

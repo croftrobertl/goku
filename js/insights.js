@@ -56,12 +56,15 @@ export function recovery(sessions, activities, today) {
 
 // ---------- Records ("Power level records") ----------
 // Best reps in one set, per exercise and drop stage; and the heaviest load used for it.
+// A timed hold (2.49, review 83) keeps its seconds next to reps: 1, so it is compared by time and never with an old count of holds.
+export const scoreOf = st => st.secs != null ? st.secs : st.reps;
+export const scoreKey = (exId, st) => exId + '|' + st.label + (st.secs != null ? '|s' : '');
 export function records(sessions) {
   const best = {};
   for (const s of sessions) for (const set of s.data.sets || []) for (const st of set.stages || []) {
-    const k = set.exId + '|' + st.label;
-    const b = best[k] ||= { reps: 0, load: null, day: s.day, name: set.name, stage: st.label };
-    if (st.reps > b.reps) Object.assign(b, { reps: st.reps, day: s.day });
+    const k = scoreKey(set.exId, st), n = scoreOf(st);
+    const b = best[k] ||= { reps: 0, load: null, day: s.day, name: set.name, stage: st.label, ...(st.secs != null ? { timed: true } : {}) };
+    if (n > b.reps) Object.assign(b, { reps: n, day: s.day });
     if (st.load && (!b.load || st.load > b.load)) b.load = st.load;
   }
   return best;

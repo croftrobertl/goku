@@ -1,6 +1,6 @@
 // Erica's routine (2.30, review 40): two whole-body workouts that take turns on the Starter plan. One set, then two,
 // then one exercise at a time gets its next version. The exercises live in the library like any other.
-import { planId, starterOn, starterSets, SRC } from './plan.js';
+import { planId, starterOn, starterSets, SRC, fullSet } from './plan.js';
 import { moveById } from './moves.js';
 import { moveFor, moveData, howBtn } from './movepicker.js';
 import { VEST_SRC } from './gear.js';
@@ -89,7 +89,7 @@ export async function fillStep(p, lib) { const s = STEPS[stepsTaken(p) - 1]; if 
 export function routineReady(p, sessions) {
   const last = done(sessions).filter(s => s.ts > (p.plan?.stepAt || 0)).slice(-2), sets = routineSets(p);
   return last.length === 2 && last[0].data.routine !== last[1].data.routine
-    && last.every(s => s.data.sets.length >= LISTS[s.data.routine].length * sets && s.data.sets.every(x => (x.stages[0]?.reps || 0) >= 12));
+    && last.every(s => s.data.sets.length >= LISTS[s.data.routine].length * sets && s.data.sets.every(x => fullSet(x.stages[0])));
 }
 // One step: a second set, then the next harder version. Returns the toast, or null when there is none left.
 export function routineStep(p) {

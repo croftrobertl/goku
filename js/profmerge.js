@@ -1,7 +1,7 @@
 // One profile, two phones (2.49, review 83). A profile used to travel as one piece, so logging a food on one phone could
 // undo a setting just changed on another. Now p.pt keeps when each part last changed ({ 'settings.kcalTarget': time }), and
 // two copies are joined part by part. A part that is gone but has a time was removed on purpose.
-const DEEP = new Set(['settings', 'modules', 'about', 'coach', 'kid']); // these are joined key by key; everything else as a whole
+const DEEP = new Set(['settings', 'modules', 'about', 'coach', 'kid', 'healthGone']); // these are joined key by key; everything else as a whole
 const SKIP = new Set(['id', 'pt', 'updatedAt', 'lock']); // the passcode lock belongs to one phone
 const plain = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const canon = v => JSON.stringify(v, (k, x) => plain(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x) ?? '';

@@ -54,20 +54,22 @@ export function moveCard(p, minutes) {
     ${sources([SRC.cdcAdults])}</section>`;
 }
 
+// A full set: 12 reps, or a timed hold that reached its goal (2.49, review 83).
+export const fullSet = st => st?.secs != null ? st.secs > 0 && st.secs >= (st.goal || 0) : (st?.reps || 0) >= 12;
 // Twelve on every move, in each of the last two starter workouts, means a set can be added.
 export function starterReady(p, sessions, moves) {
   const sets = starterSets(p), last = sessions.filter(s => s.data.starter).slice(-2);
-  return last.length === 2 && moves > 0 && last.every(s => s.data.sets.length >= moves * sets && s.data.sets.every(x => (x.stages[0]?.reps || 0) >= 12));
+  return last.length === 2 && moves > 0 && last.every(s => s.data.sets.length >= moves * sets && s.data.sets.every(x => fullSet(x.stages[0])));
 }
 export function starterCard(p, circuit, sessions, weekCount) {
-  const sets = starterSets(p), ready = starterReady(p, sessions, circuit.length);
+  const sets = starterSets(p), ready = starterReady(p, sessions, circuit.length), holds = circuit.some(e => e.hold), many = setsToday(p, sets);
   return `<section class="card chamber"><p class="lbl">Today's workout</p><h1>Starter workout</h1>
-    <p class="sub">${setsToday(p, sets)} set${setsToday(p, sets) === 1 ? '' : 's'} of 8 to 12 reps · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · no timer</p>
+    <p class="sub">${many} set${many === 1 ? '' : 's'} of 8 to 12 reps · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · ${holds ? 'holds are timed' : 'no timer'}</p>
     <p class="sub" style="text-align:center">Warm up first: walk or march for 5 minutes.</p>
     <p class="sub" style="text-align:center">${circuit.map(e => esc(e.data.name + (e.data.stages.length > 1 && e.data.stages.at(-1).label ? ` (${e.data.stages.at(-1).label})` : ''))).join(' · ')}</p>
     <p class="sub" style="text-align:center">This week: <b class="num">${weekCount}</b> of 2 workouts${weekCount >= 2 ? ' · goal met' : ''}</p>
     ${circuit.length ? '<button class="cta" id="startStarter" style="margin-top:12px">Start workout</button>' : ''}
-    ${ready ? `<div class="ghost">You reached 12 on every move twice in a row. ${sets < 3 ? `Ready for ${sets + 1} sets?` : 'Ready for timed circuits at Easy?'}
+    ${ready ? `<div class="ghost">${holds ? 'You reached the goal' : 'You reached 12'} on every move twice in a row. ${sets < 3 ? `Ready for ${sets + 1} sets?` : 'Ready for timed circuits at Easy?'}
       <button class="cta2" id="moreSets" style="width:100%;margin-top:8px">${sets < 3 ? `Yes, ${sets + 1} sets` : 'Yes, try circuits'}</button></div>` : ''}
     ${sources([SRC.cdcCounts])}</section>`;
 }

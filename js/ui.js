@@ -64,6 +64,20 @@ if (typeof document !== 'undefined') document.addEventListener('scroll', e => {
   const t = e.target; if (t instanceof Element && t.matches('.overlay .inner > .scroll')) t.classList.toggle('scrolled', t.scrollTop > 2);
 }, { capture: true, passive: true });
 
+// Tab goes round inside the top sheet (2.49, review 83): from the sheet itself, from its last control, or after a redraw dropped the focus.
+function keepTab(e, el) {
+  const f = [...el.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex="0"]')].filter(n => !n.disabled && n.tabIndex >= 0 && n.getClientRects().length && (n.checkVisibility?.({ visibilityProperty: true }) ?? true));
+  const at = f.indexOf(document.activeElement); if (!f.length) return e.preventDefault();
+  if (e.shiftKey ? at <= 0 : at < 0 || at === f.length - 1) {
+    if (at < 0 && !e.shiftKey && document.activeElement !== el && el.contains(document.activeElement)) return; // something else in the sheet has it, like a scrolling list
+    e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus();
+  }
+}
+if (typeof document !== 'undefined') document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || e.defaultPrevented) return;
+  const top = [...document.querySelectorAll('.overlay')].pop(); if (top && !top.contains(document.activeElement)) keepTab(e, top);
+});
+
 export function overlay(content, { label = 'Dialog', id } = {}) {
   const before = document.activeElement;
   const el = document.createElement('div');
@@ -90,10 +104,7 @@ export function overlay(content, { label = 'Dialog', id } = {}) {
       return;
     }
     if (e.key !== 'Tab') return;
-    const f = [...el.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter(n => n.offsetParent !== null);
-    if (!f.length) return;
-    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
-    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    keepTab(e, el);
   });
   const close = () => { el.remove(); swallowTaps(); if (before?.isConnected) before.focus({ preventScroll: true }); };
   // 2.42 (review 65): every plain Close works, so a new sheet can't forget it (Coach notes, a Body Map area and the
@@ -285,12 +296,13 @@ export function dayPicker(day, todayKey, label = 'Day') {
 const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'nor', 'of', 'on', 'or', 'per', 'the', 'to', 'vs', 'via', 'with', 'from', 'into']);
 const UNIT = new Set(['g', 'kg', 'lb', 'lbs', 'oz', 'ml', 'cal', 'kcal', 'mg', 'mcg', 'min', 's', 'h', 'in', 'cm', 'km', 'mi']);
 const ALWAYS_LOWER = new Set(['g', 'kg', 'lb', 'lbs', 'oz', 'ml', 'cal', 'kcal', 'mg', 'mcg', 'cm', 'km']); // even first, as in "lb · in · oz"
-export const titleCase = str => { let i = -1; return String(str).split(/(\s+)/).map(word => {
+// The last word of a title is always capitalized, as in "Where Today's Calories Came From" (2.49, review 83). "in" is left alone, since it can mean inches.
+export const titleCase = (str, end = true) => { let i = -1; const words = String(str).split(/(\s+)/), last = end ? words.findLastIndex(x => x.trim()) : -1; return words.map((word, at) => {
   if (!word || /^\s+$/.test(word)) return word;
   i++;
   if (/[A-Z]/.test(word) || /\d/.test(word)) return word;
   const bare = word.toLowerCase().replace(/[^a-z']/g, '');
-  if (ALWAYS_LOWER.has(bare) || (i > 0 && (SMALL.has(bare) || UNIT.has(bare)))) return word;
+  if (ALWAYS_LOWER.has(bare) || (i > 0 && (UNIT.has(bare) || (SMALL.has(bare) && at !== last)))) return word;
   return word.split('-').map(part => part.replace(/^([("'“‘]*)([a-z])/, (_, pre, c) => pre + c.toUpperCase())).join('-');
 }).join(''); };
 
@@ -300,10 +312,11 @@ const TC = 'h1, h2, h3, .lbl, .link, summary:not(.hrow > summary), .hrow > summa
 const tcText = el => {
   if (el.closest('[data-raw], input, textarea, .itemrow, .list')) return;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('[data-raw]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-  let first = true;
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const v = n.nodeValue; if (!v.trim()) continue;
-    const t = first ? titleCase(v) : titleCase('x ' + v).slice(2);
+  let first = true; const nodes = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue.trim()) nodes.push(n);
+  for (const n of nodes) {
+    const v = n.nodeValue, end = n === nodes.at(-1) && !el.querySelector('[data-raw]');
+    const t = first ? titleCase(v, end) : titleCase('x ' + v, end).slice(2);
     if (t !== v) n.nodeValue = t;
     first = false;
   }

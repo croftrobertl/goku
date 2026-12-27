@@ -350,11 +350,11 @@ function avatarSheet(p) {
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') { close(); window.goku.render(); return; }
-    if (b.dataset.avatar) { pickAvatar(p, b.dataset.avatar); await saveProfile(p); draw(); }
+    if (b.dataset.avatar) { pickAvatar(p, b.dataset.avatar); await saveProfile(p); await draw(); el.querySelector(`[data-avatar="${b.dataset.avatar}"]`)?.focus({ preventScroll: true }); }
   });
   el.addEventListener('change', async e => {
     if (!e.target.matches('[data-avatar-photo]')) return;
-    try { p.avatar = await photoToAvatar(e.target.files[0]); e.target.value = ''; await saveProfile(p); draw(); }
+    try { p.avatar = await photoToAvatar(e.target.files[0]); e.target.value = ''; await saveProfile(p); await draw(); el.querySelector('[data-avatar-photo]')?.focus({ preventScroll: true }); }
     catch (err) { toast(err.message || "That photo couldn't be read."); }
   });
   draw();
@@ -462,8 +462,8 @@ export async function goalsCard(p) {
   const pic = n => `<img class="ic" src="${art(`ic/${n}.png`)}" alt="" aria-hidden="true" width="26" height="26">`;
   const IC = { bolt: pic('workout'), run: pic('sport'), drumstick: pic('protein'), flame: pic('calories'), scale: pic('weigh'), moon: pic('rest') };
   const rows = [];
-  const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li class="goal"><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
-    ${pct != null ? `<span class="gbar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span>` : ''}</span><button class="cta2 rowedit" data-goal="${k}" ${extra} aria-label="${set ? 'Edit' : 'Set'} ${name}">${set ? 'Edit' : 'Set'}</button></li>`);
+  const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li><button class="itemrow goal" data-goal="${k}" ${extra}><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
+    ${pct != null ? `<span class="gbar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span>` : ''}</span><span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`); // the whole row opens it (2.49, review 83)
   if (eng && planId(p) !== 'food') { const d = +p.about?.days || 0; row('days', IC.bolt, 'Workouts', d ? `${d} a week · ${sessions.length} so far this week` : 'Not set', d ? sessions.length / d : null, !!d, 'data-setup="days"'); }
   if (eng && planId(p) === 'move') { const m = Math.round(sessions.reduce((a, s) => a + Math.max(1, activeSecs(s.data) / 60), 0) + acts.reduce((a, x) => a + (x.data.minutes || 0), 0)), g = moveGoal(p);
     row('move', IC.run, 'Move minutes', `${g} a week · ${m} so far this week`, m / g, true); }
@@ -571,8 +571,7 @@ async function settingsFull() {
     </section>
     <section class="card"><p class="lbl">About you</p>
       <p class="sub">Your coach uses these to tailor your plan and fuel ranges. Tap any to change it.</p>
-      <ul class="list">${aboutRows(p).map(([id, label, value]) => `<li><span>${esc(label)}<br><span class="chain">${esc(value || 'Not answered')}</span></span>
-        <button class="cta2" data-about="${id}" aria-label="Change ${esc(label)}">Change</button></li>`).join('')}</ul>
+      <ul class="list">${aboutRows(p).map(([id, label, value]) => `<li><button class="itemrow" data-about="${id}"><span>${esc(label)}<br><span class="chain">${esc(value || 'Not answered')}</span></span><span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`).join('')}</ul>
       <button class="cta2" id="aboutAll" style="width:100%;margin-top:8px">Go through all questions</button>
     </section>
     </div><div>

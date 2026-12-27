@@ -4,7 +4,7 @@
 import { w, W } from './skins.js';
 import { esc, GLY } from './ui.js';
 import { addDays, weekStart, prettyDay } from './time.js';
-import { streak, trainedOn } from './insights.js';
+import { streak, trainedOn, scoreOf, scoreKey } from './insights.js';
 import { restAllowance } from './homecards.js';
 
 let shown = null; // 'YYYY-MM' of the month on screen
@@ -17,9 +17,9 @@ function recordDays(all) {
   const best = {}, out = new Set();
   for (const s of all.filter(e => e.type === 'session' && e.data.sets).sort((a, b) => a.day.localeCompare(b.day) || a.ts - b.ts))
     for (const set of s.data.sets) for (const st of set.stages || []) {
-      const k = set.exId + '|' + st.label;
-      if (best[k] != null && st.reps > best[k]) out.add(s.day);
-      if (best[k] == null || st.reps > best[k]) best[k] = st.reps;
+      const k = scoreKey(set.exId, st), n = scoreOf(st);
+      if (best[k] != null && n > best[k]) out.add(s.day);
+      if (best[k] == null || n > best[k]) best[k] = n;
     }
   return out;
 }

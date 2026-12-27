@@ -36,7 +36,7 @@ const TIP = {
 };
 // 2.37 (review 56): moves for the gear Lennon has, each only while it's on his equipment list.
 const GEAR_STEPS = [
-  ['dome', { key: 'dome', id: 'dome-balance', name: 'dome balance', title: 'Dome Balance', hold: HOLD }],
+  ['dome', { key: 'dome', id: 'dome-balance', name: 'dome balance', title: 'Dome Balance', hold: HOLD, say: 'Balance on the dome' }],
   ['ankle', { key: 'legs', id: 'aw-side-leg-lift', name: 'leg lifts', title: 'Leg Lifts', reps: REPS * 2, per: REPS }],
   ['wheel', { key: 'wheel', id: 'ab-wheel', name: 'ab wheel rolls', title: 'Ab Wheel Rolls', reps: 6 }],
   ['pbars', { key: 'bars', id: 'bar-support', name: 'bar hold', verb: 'Do a', title: 'Bar Hold', hold: 10 }], // 2.48
@@ -65,7 +65,7 @@ function steps(p) {
   ];
   return k.rounds === 2 ? [...one, ...one] : one;
 }
-const line = s => s.walk ? `Do a ${s.hold / 60}-minute ${s.name}. ${TIP[s.key]}` : s.hold ? `${s.verb || 'Hold'} ${s.name} for ${s.hold} seconds. ${TIP[s.key]}`
+const line = s => s.walk ? `Do a ${s.hold / 60}-minute ${s.name}. ${TIP[s.key]}` : s.hold ? `${s.say || `${s.verb || 'Hold'} ${s.name}`} for ${s.hold} seconds. ${TIP[s.key]}`
   : s.per ? `Do ${s.per} ${s.name} with each leg. ${TIP[s.key]}` : `Do ${s.reps} ${s.name}. ${TIP[s.key]}`;
 // About 2 minutes a move (five moves took about 10 minutes, review 44).
 export const roundMinutes = p => 2 * steps({ ...p, kid: { ...p.kid, rounds: 1 } }).length;
@@ -77,7 +77,8 @@ function say(p, text) {
 
 const ball = (n, lit, px) => `<img src="${art(`balls/${lit ? 'lit' : 'dim'}-${n}.png`)}" alt="" width="${px}" height="${px}">`;
 const row7 = n => `<div class="kballs" role="img" aria-label="${n} of 7 Dragon Balls">${[1, 2, 3, 4, 5, 6, 7].map(i => ball(i, i <= n, 40)).join('')}</div>`;
-const stars = (got, of) => `<p class="kstars" role="img" aria-label="${got} of ${of} stars">${'★'.repeat(got)}<span class="off">${'★'.repeat(of - got)}</span></p>`;
+const stars = (got, of) => `<p class="kstars" role="img" aria-label="${got} of ${of} stars">${Array.from({ length: Math.ceil(of / (of > 7 ? 5 : 7)) }, (_, r) => { const w = of > 7 ? 5 : 7, n = Math.min(w, of - r * w), on = Math.max(0, Math.min(n, got - r * w));
+  return `<span class="strow">${'★'.repeat(on)}<span class="off">${'★'.repeat(n - on)}</span></span>`; }).join('')}</p>`; // 2.49 (review 83): rows of five, so ten stars fit
 const SAFE = '<p class="ksafe sub">A grown-up should be nearby. If anything hurts, stop and tell them.</p>';
 
 // Home (review 45: Goku and one big button).
@@ -116,10 +117,10 @@ async function kidStretch(p) {
   function draw() {
     const [id, title, n, tip] = STRETCH[i], a = artOf(id);
     inner.innerHTML = over ? `<div class="kid"><img class="kpose" src="${art('pose/cheer.png')}" alt="" width="190" height="190"><h1>You did all five stretches!</h1><p class="sub">Your body feels loose and calm now.</p><button class="cta kgo" id="kYay">Yay!</button></div>`
-      : `<div class="kid"><p class="kwhere">Stretch ${i + 1} of ${STRETCH.length}</p><h1>${esc(title)}</h1>${a ? `<div class="kfig"><img src="${a.end}" alt=""></div>` : ''}<p class="ktip">${esc(tip)}</p>
-      <button class="kring" id="kTap" aria-label="${timer ? `${left} seconds left` : 'Start the stretch'}">${timer ? left : '▶'}</button>
+      : `<div class="kid ksplit"><div><p class="kwhere">Stretch ${i + 1} of ${STRETCH.length}</p><h1>${esc(title)}</h1>${a ? `<div class="kfig"><img src="${a.end}" alt=""></div>` : ''}<p class="ktip">${esc(tip)}</p></div>
+      <div><button class="kring" id="kTap" aria-label="${timer ? `${left} seconds left` : 'Start the stretch'}">${timer ? left : '▶'}</button>
       <p class="sub">${timer ? 'Keep breathing until the circle reaches 0.' : `Get into position, then tap the circle. Stretch for ${n} seconds.`}</p>
-      <p><button class="link" id="kSay">🔊 Hear it again</button></p>${SAFE}<p><button class="link" id="kStop" data-close>Stop for today</button></p></div>`;
+      <p><button class="link" id="kSay">🔊 Hear it again</button></p>${SAFE}<p><button class="link" id="kStop" data-close>Stop for today</button></p></div></div>`;
     inner.querySelector('#kTap')?.addEventListener('click', go);
     inner.querySelector('#kSay')?.addEventListener('click', () => say(p, line()));
     inner.querySelector('#kStop')?.addEventListener('click', done); inner.querySelector('#kYay')?.addEventListener('click', done);
@@ -151,7 +152,7 @@ function ballLine(p) {
 function moveCards(p) {
   const done = (p.kid.days || []).includes(today(p));
   const one = steps({ ...p, kid: { ...p.kid, rounds: 1 } }), got = starsToday(p), all = steps(p).length;
-  return `<p class="kcount">${done && !got ? `All ${one.length} moves done today!` : `Today's moves: ${got} of ${all} done.`}</p><div class="kcards" role="list" aria-label="${done && !got ? "Today's moves, all done" : "Today's moves"}">${one.map((s, n) => { const a = s.id && artOf(s.id);
+  return `<p class="kcount">${done && !got ? `All ${one.length} moves done today!` : `Today's moves: ${got} of ${all} done.`}</p><div class="kcards${one.length % 3 === 1 ? ' four' : ''}" role="list" aria-label="${done && !got ? "Today's moves, all done" : "Today's moves"}">${one.map((s, n) => { const a = s.id && artOf(s.id);
     return `<div class="kcard${(done && !got) || n < got ? ' done' : ''}" role="listitem">${a ? `<img src="${a.end}" alt="" loading="lazy">` : ''}<b>${esc(s.title)}</b><span class="kcs" aria-hidden="true">★</span></div>`; }).join('')}</div>`;
 }
 
@@ -188,14 +189,14 @@ async function kidRun(p) {
   el.addEventListener('shut', () => { stop(); keepAwake(false); }); // someone switched profiles
   function draw() {
     const s = list[i], a = s && s.id && artOf(s.id);
-    if (phase === 'move') inner.innerHTML = `<div class="kid">
+    if (phase === 'move') inner.innerHTML = `<div class="kid ksplit"><div>
       <p class="kwhere">Move ${i + 1} of ${list.length}</p><h1>${esc(s.title)}</h1>
       ${a ? `<div class="kfig"><img src="${a.end}" alt=""></div>` : ''}
-      <p class="ktip">${esc(TIP[s.key])}</p>
-      <button class="kring" id="kTap" aria-label="${s.hold ? (timer ? `${left} seconds left` : 'Start the hold') : `Count one. ${count} of ${s.reps} so far`}">${s.hold ? (timer ? left : '▶') : count}</button>
+      <p class="ktip">${esc(TIP[s.key])}</p></div>
+      <div><button class="kring" id="kTap" aria-label="${s.hold ? (timer ? `${left} seconds left` : 'Start the hold') : `Count one. ${count} of ${s.reps} so far`}">${s.hold ? (timer ? left : '▶') : count}</button>
       <p class="sub">${s.walk ? (timer ? 'Keep walking until the circle reaches 0.' : `Put on the vest, then tap the circle. Walk for ${s.hold / 60} minutes.`) : s.hold ? (timer ? 'Hold it until the circle reaches 0.' : `Get into position, then tap the circle. Hold for ${s.hold} seconds.`) : `Tap the circle after each one. You get a star at ${s.reps}.`}</p>
       <p><button class="link" id="kSay">🔊 Hear it again</button></p>${SAFE}
-      <p><button class="link" id="kStop">Stop for today</button></p></div>`;
+      <p><button class="link" id="kStop">Stop for today</button></p></div></div>`;
     else if (phase === 'star') inner.innerHTML = `<div class="kid">
       <p class="kwhere">Move ${i + 1} of ${list.length}</p><p class="kbigstar" aria-hidden="true">★</p><h1>You earned a star!</h1>
       <p class="sub">You finished the ${esc(s.key === 'plank' ? 'plank' : s.name)}.</p>${stars(got, list.length)}

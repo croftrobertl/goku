@@ -7,7 +7,7 @@ import { esc, toast } from './ui.js';
 import { choices } from './coach.js';
 import { prizesOf, prizeName, inSentence } from './rewards.js';
 import { weekStart, prettyDay } from './time.js';
-import { streak } from './insights.js';
+import { streak, scoreOf, scoreKey } from './insights.js';
 import { restAllowance } from './homecards.js';
 
 // [stars, title, how to earn]
@@ -35,8 +35,8 @@ function firstRecord(sessions) {
   for (const s of sessions) {
     const mine = {};
     for (const set of s.data.sets || []) for (const st of set.stages || []) {
-      const k = set.exId + '|' + st.label;
-      mine[k] = Math.max(mine[k] ?? 0, st.reps);
+      const k = scoreKey(set.exId, st);
+      mine[k] = Math.max(mine[k] ?? 0, scoreOf(st));
     }
     if (Object.entries(mine).some(([k, r]) => k in best && best[k] > 0 && r > best[k])) return s.day; // a version skipped last time has no score to beat (2.49)
     for (const [k, r] of Object.entries(mine)) best[k] = Math.max(best[k] ?? 0, r);

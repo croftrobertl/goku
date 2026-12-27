@@ -10,6 +10,7 @@ export const SYNONYMS = {
   doughnut: ['doughnut', 'donut'], donut: ['doughnut', 'donut'], chickpeas: ['chickpeas', 'garbanzo'], garbanzo: ['chickpeas', 'garbanzo'],
   shake: ['shake', 'smoothie'], ramen: ['ramen', 'noodles'], tuna: ['tuna'], eggs: ['egg'], spuds: ['potato'], spud: ['potato'],
   sub: ['submarine sandwich', 'sub'], hoagie: ['submarine sandwich'], froyo: ['frozen yogurt'], icecream: ['ice cream'], pbandj: ['peanut butter', 'jelly'],
+  mms: ['m&m'], // 2.49: typed as M&Ms, M and Ms or mms
   liquidiv: ['liquid i.v.', 'liquid iv'], // the brand writes its name with dots
   // exercises
   pushup: ['push-up', 'push up'], pushups: ['push-up'], pullup: ['pull-up'], pullups: ['pull-up'], chinup: ['chin-up'], situp: ['crunch', 'sit-up'],

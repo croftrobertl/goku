@@ -293,7 +293,7 @@ export function onboard({ cancellable = false } = {}) {
       const st = cur(), qs = st.qs || null;
       if (b.dataset.open && !b.closest('.q')) { flipChoice(b.dataset.open); return keepFocus(el, draw); }
       if (qs && b.closest('.q')) { if (screenClick(qs, d, b, el)) keepFocus(el, draw); return; }
-      if (b.dataset.avatar) { pickAvatar(d, b.dataset.avatar); draw(); return; }
+      if (b.dataset.avatar) { pickAvatar(d, b.dataset.avatar); draw(); el.querySelector(`[data-avatar="${b.dataset.avatar}"]`)?.focus({ preventScroll: true }); return; }
       // A name already on this phone opens that profile instead of setting up a second one (review 32).
       // Somebody Else always starts a new setup, since it isn't one person (2.42, review 65).
       if (b.dataset.who) { const k = b.dataset.who, have = k !== 'else' && S.profiles.find(p => p.who === k);

@@ -1,5 +1,5 @@
 // Compact controls (2.45, review 80): one line or one sliding dot in place of a pile of buttons.
-import { esc } from './ui.js';
+import { esc, overlay, GLY } from './ui.js';
 
 const DOWN = '<svg class="cv" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4.5 7 9.5 12 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TICK = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8.5 6.5 12.5 13.5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -63,6 +63,24 @@ export function popout(anchor, opts, sel, onPick, { label = '', width = 0, right
   place();
   document.addEventListener('click', away, true); document.addEventListener('scroll', moved, true); addEventListener('resize', place); document.addEventListener('keydown', keys, true);
   if (!typing) { const on = el.querySelector('[aria-checked="true"]') || el.querySelector('button'); on.focus({ preventScroll: true }); el.scrollTop = Math.max(0, on.offsetTop - el.clientHeight / 2); }
+}
+
+// ---------- A short list in a panel by the thumb (2.49, review 83) ----------
+// rows: [{ v, name, sub, right, pic }], built by the screen; every text is escaped here except pic. Resolves to the v that was tapped, or null.
+export function listSheet({ title, sub = '', rows, note = '', empty = '' }) {
+  return new Promise(resolve => {
+    const { el, close } = overlay(`<div class="qasheet lsheet"><div class="qagrab" aria-hidden="true"></div>
+      <div class="row"><h2 data-raw>${esc(title)}</h2><button class="cta2 qax" id="x" data-close aria-label="Close">${GLY.close}</button></div>
+      ${sub ? `<p class="sub">${esc(sub)}</p>` : ''}
+      ${rows.length ? `<ul class="list">${rows.map((r, i) => `<li><button class="itemrow" data-ls="${i}">${r.pic || ''}<span class="lst"><b data-raw>${esc(r.name)}</b>${r.sub ? `<br><span class="chain" data-raw>${esc(r.sub)}</span>` : ''}</span>${r.right != null ? `<b class="num">${esc(r.right)}</b>` : ''}</button></li>`).join('')}</ul>` : `<p>${esc(empty)}</p>`}
+      ${note ? `<p class="note">${esc(note)}</p>` : ''}</div>`, { label: title });
+    el.classList.add('kiov');
+    el.addEventListener('shut', () => resolve(null));
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b && e.target.closest('.qasheet')) return;
+      close(); resolve(b?.dataset.ls !== undefined ? rows[+b.dataset.ls].v : null);
+    });
+  });
 }
 
 // ---------- A slider ----------

@@ -1,15 +1,15 @@
 // "Density Engine" profile: gravity-chamber circuits, rep counter, exercise library.
-import { dropLine, popout } from './compact.js';
+import { dropLine, popout, listSheet } from './compact.js';
 import { w, W, skinOf, art, hasArt } from './skins.js';
 import { profile, saveProfile, entries, saveEntry, deleteEntry, today, on } from './state.js';
 import * as db from './db.js';
-import { discardGuard, esc, toast, ask, overlay, stepper, unlockAudio, beep, soundReady, awake, keepAwake, round, guard, announce, dayPicker } from './ui.js';
+import { discardGuard, titleCase, esc, toast, ask, overlay, stepper, unlockAudio, beep, soundReady, awake, keepAwake, round, guard, announce, dayPicker } from './ui.js';
 import { clock, prettyDay, weekStart, addDays, dayKey, activeSecs } from './time.js';
 import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volume, volumeUnit, volumeSteps } from './units.js';
 import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
-import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory } from './insights.js';
+import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory, scoreOf, scoreKey } from './insights.js';
 import { openNutritionDay, nutritionDays, dayTotals, foodWeekCard } from './nutrition.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge, quickFeelCard } from './homecards.js';
 import { trendCard } from './trend.js';
@@ -17,14 +17,14 @@ import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
 import { homeLayout, bindRows, workSwitch } from './homelayout.js';
-import { pickMove, showMove, howBtn, moveFor, addMove, moveData, inCircuit, isSaved, ownFor } from './movepicker.js';
-import { moveRows, deleteMove } from './moverun.js';
-import { GROUPS as MOVE_GROUPS, MOVES, EQUIP, CARE, moveById, kindOf } from './moves.js';
+import { pickMove, showMove, howBtn, moveFor, equipName, addMove, moveData, inCircuit, isSaved, ownFor } from './movepicker.js';
+import { moveRows, deleteMove, goalFor, secs } from './moverun.js';
+import { GROUPS as MOVE_GROUPS, MOVES, EQUIP, CARE, LEVELS, moveById, kindOf, sidedOf } from './moves.js';
 import { FAMILY_DB, nextDb } from './gear.js';
 import { figureSVG } from './figure.js';
 import { routineOn, routineSets, routineShown, showRoutine, routineCircuit, routineCard, routineStep, amountText, BEND, fillStep } from './routine.js';
 import { movesOn, homeWord, planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, moveCard, starterCard, starterReady, comebackNote, MOVE_TARGET, MOVE_STEP } from './plan.js';
-import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, REGIONS } from './muscles.js';
+import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, workedCard, stretches, REGIONS } from './muscles.js';
 import { calendarCard, bindCalendar, shownMonth, monthWord } from './calendar.js';
 import { duelCard } from './duel.js';
 import { milestones, ballsCard, wishCard, bindWish } from './milestones.js';
@@ -33,6 +33,8 @@ import { compareCard, feelGrid } from './compare.js';
 import { choices } from './coach.js';
 import { stretchHome, jointsCard, stretchClick, coolAfter, playCool } from './stretch.js';
 import { setsToday } from './steady.js';
+import { hurtList } from './setrun.js';
+import { thumb } from './sets.js';
 
 // 2.44 (review 72): Moves first, then Workouts, which holds Today, Stats and History. Lennon's grown-up side, and a profile whose
 // training is off, keep the tabs they had.
@@ -89,13 +91,49 @@ export async function library(p = profile()) { // p is fixed at the start, so a 
   return lib.sort(byOrder);
 }
 
+// 2.49 (review 83): the gear list is checked every time, so taking the dumbbells off the list takes their moves out of the
+// circuits, and putting them back brings the moves back. Someone's own move that Goku doesn't know always stays.
+const gearHere = p => p.about?.equipment ? new Set(['bw', 'wall', ...p.about.equipment]) : null; // unanswered: everything
+const gearOfEx = d => moveFor(d)?.equip || SEED.find(x => x[0] === d.name)?.[4] || null;
+export const isHold = d => moveFor(d)?.mode === 'hold';
+// A move from the built-in list as a circuit entry: their own copy when they have one, else a new one that is saved when the workout starts.
+const asEntry = (p, lib, m) => ownFor(lib, m.id) || { id: `standin-${p.id}-${m.id}`, day: '1970-01-01', standin: true, data: { ...moveData(m), saved: false, circuit: false } };
+// What a circuit can use for a group: no stretch, yoga pose, Pilates move or cardio, and nothing with a safety note.
+const forCircuit = (m, slot) => moveData(m).slot === slot && !CARE[m.id] && !['yoga', 'pilates', 'cardio', 'skills'].includes(kindOf(m)) && !stretches(m.id);
+// The easiest moves for a circuit group that the gear here allows, without the ones marked as hurting.
+export function standIns(p, lib, slot, not = new Set()) {
+  const have = gearHere(p) || new Set(['bw', 'wall']), hurt = new Set(hurtList(p));
+  const list = MOVES.filter(m => forCircuit(m, slot) && have.has(m.equip) && !hurt.has(m.id) && !not.has(m.id)).sort((a, b) => a.level - b.level);
+  if (!list.length) return [];
+  return list.filter(m => m.level === list[0].level).map(m => asEntry(p, lib, m));
+}
+
 export async function todaysCircuit(p = profile()) {
+  const list = await plannedCircuit(p);
+  return starterOn(p) ? withHold(list) : swapIn(p, list, await swapsToday(p), await library(p));
+}
+const withHold = list => list.map(e => ({ ...e, hold: isHold(e.data) }));
+// 2.49 (review 83): one move swapped or left out just for today. It stays on this phone, and the next workout, or the next day, is back to normal.
+const swapKey = p => 'swap:' + p.id;
+async function swapsToday(p) { const s = await db.getMeta(swapKey(p)); return s?.day === today(p) ? s.swaps : {}; }
+const swapIn = (p, list, swaps, lib) => withHold(list.flatMap(e => { const to = swaps[e.id]; if (to === undefined) return [e]; const m = to && moveById(to); return m ? [{ ...asEntry(p, lib, m), was: e }] : to ? [e] : []; }));
+// Up to three moves for the same muscles, with gear that is here and nothing marked as hurting, the closest first.
+function swapChoices(p, e, base, swaps) {
+  const own = moveFor(e.data), main = own ? musclesOf(own.id)?.[0] || [] : [], have = gearHere(p) || new Set(['bw', 'wall']), hurt = new Set(hurtList(p));
+  const used = new Set([...base.map(x => moveFor(x.data)?.id), ...Object.values(swaps)]);
+  const score = m => (musclesOf(m.id)?.[0] || []).filter(r => main.includes(r)).length * 4 - Math.abs(m.level - (own?.level || 1)) * 2 - (own && m.mode !== own.mode ? 1 : 0);
+  return MOVES.filter(m => forCircuit(m, e.data.slot) && have.has(m.equip) && !hurt.has(m.id) && !used.has(m.id) && (!main.length || musclesOf(m.id)?.[0].some(r => main.includes(r))))
+    .sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name)).slice(0, 3);
+}
+async function plannedCircuit(p) {
   const lib = await library(p);
   if (routineOn(p)) return routineCircuit(p, lib, routineShown(await sessionsInOrder()));
   const seed = p.settings.shuffleSeed || 0;
-  const picks = [], pool = lib.filter(inCircuit); // 2.44: a move that is only saved stays out
+  const have = gearHere(p), all = lib.filter(inCircuit), fits = e => { const g = have && gearOfEx(e.data); return !g || have.has(g); }; // 2.44: a move that is only saved stays out
+  const picks = [], pool = all.filter(fits);
   SLOTS.forEach(slot => {
-    const opts = pool.filter(e => e.data.slot === slot);
+    let opts = pool.filter(e => e.data.slot === slot);
+    if (!opts.length && all.some(e => e.data.slot === slot)) opts = standIns(p, lib, slot);
     if (opts.length) picks.push(opts[seed % opts.length]);
   });
   if (on(p, 'soccer')) {
@@ -136,28 +174,48 @@ export const LEVEL = { 10: 'Easy', 20: 'Medium', 50: 'Hard', 100: 'Max' };
 export const lvl = g => LEVEL[g] || LEVEL[50];
 const depthText = d => d === 1 ? 'one stage per set' : d === 2 ? 'each set to failure, one drop' : 'each set to failure, then drops';
 const capText = (rounds, rest, cap) => `${rounds} rounds · ${rest} s rest · <span class="nw">up to ${cap} min</span>`;
-export async function trainByFeel(circuit) {
+export async function trainByFeel(circuit, again = false) { // again: Same As Last Time, with that workout's own moves
   const p = profile(), levels = [10, 20, 50, 100];
-  const sessions = await sessionsInOrder(), last = lastOf(sessions);
+  const sessions = await sessionsInOrder(), last = lastOf(sessions), lib = await library(p);
+  const base = again ? circuit : withHold(await plannedCircuit(p)); let swaps = await swapsToday(p);
+  circuit = swapIn(p, base, swaps, lib);
+  await musclesReady().catch(() => {}); // the muscle maps on rows without a drawing
   let g = p.settings.gravity || 50;
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">Today's workout</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="scroll" id="tf"></div>
     <button class="cta" id="go">Start workout</button>`, { label: "Today's workout" });
+  let changed = false; // Home behind it shows the same moves
   const draw = () => {
     const [full, rest, cap, depth] = GRAVITY[g], rounds = setsToday(profile(), full), ghost = ghostFor(sessions, g);
     // 2.16 (review 10): the level on top with one line about it, then the moves with last time's reps, so you know what you're about to do and what to beat.
-    const moveRow = e => { const st = e.data.stages.slice(0, depth), got = st.map(x => last[e.id + '|' + x.label]?.reps).filter(Boolean);
-      return `<li><span><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>${got.length ? `Last time ${got.join(', ')} · beat ${got[0]}` : esc(st.map(x => x.label).join(' → ')) || 'New for you'}</span></span></li>`; };
+    const moveRow = e => { const st = e.data.stages.slice(0, depth), got = st.map(x => last[e.id + '|' + x.label]).filter(Boolean).map(x => e.hold ? x.secs && secs(x.secs) : x.reps).filter(Boolean);
+      const m = moveFor(e.data), key = (e.was || e).id;
+      return `<li><button class="itemrow" data-swapmv="${esc(key)}" aria-haspopup="dialog">${thumb(m?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>${e.was ? `In place of ${esc(e.was.data.name)}` : got.length ? `Last time ${got.join(', ')} · beat ${got[0]}` : esc(st.map(x => x.label).join(' → ')) || 'New for you'}</span></span></button></li>`; };
+    const outRow = e => `<li><button class="itemrow leftout" data-swapmv="${esc(e.id)}" aria-haspopup="dialog">${thumb(moveFor(e.data)?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>Left out today</span></span></button></li>`;
     el.querySelector('#tf').innerHTML = `<div class="seg grav" role="group" aria-label="Level" style="margin-top:8px">${levels.map(x => `<button data-lv="${x}" aria-pressed="${x === g}">${lvl(x)}</button>`).join('')}</div>
       <p class="sub" style="text-align:center;margin-top:8px" data-raw>${lvl(g)}: ${capText(rounds, rest, cap)} · ${depthText(depth)}</p>
       <section class="card" style="margin-top:10px"><p class="lbl">${p.settings.shuffleSeed ? 'Shuffled circuit' : 'Density circuit'} <span class="sub" data-raw>· ${circuit.length} move${circuit.length === 1 ? '' : 's'}</span></p>
-        <ul class="list">${circuit.map(moveRow).join('')}</ul></section>
+        <ul class="list wmoves">${circuit.map(moveRow).join('')}${base.filter(e => swaps[e.id] === '').map(outRow).join('')}</ul>
+        <p class="sub" style="text-align:center">Tap a move to swap it for today.</p></section>
       <p class="sub" style="text-align:center;margin-top:10px" data-raw>${ghost ? `Ghost to beat: ${sessionTotal(ghost)} reps in ${Math.round(minutes(ghost))} min on ${prettyDay(ghost.day)}.` : `Your first ${lvl(g)} workout sets the reps to beat.`}</p>`;
   };
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'x') return close();
+    if (b.id === 'x') { close(); return changed && window.goku.render(); }
     if (b.dataset.lv) { g = +b.dataset.lv; return draw(); }
+    if (b.dataset.swapmv) {
+      const id = b.dataset.swapmv, e = base.find(x => x.id === id); if (!e) return;
+      const now = swaps[id], cur = now ? moveById(now)?.name || e.data.name : e.data.name, was = e.data.name, sub = m => [m.equip === 'bw' ? 'No equipment' : equipName(m.equip), LEVELS[m.level]].join(' · ');
+      const v = await listSheet({ title: now === '' ? `${titleCase(was)} Is Left Out Today` : `Swap ${titleCase(cur)} for Today`, sub: 'Your next workout goes back to normal.', rows: [
+        ...(now !== undefined ? [{ v: 'back', name: `Put ${titleCase(was)} Back`, sub: 'Do it today after all.' }] : []),
+        ...swapChoices(p, e, base, swaps).map(m => ({ v: 'to:' + m.id, name: m.name, sub: sub(m), pic: thumb(m.id) })),
+        ...(now !== '' && circuit.length > 1 ? [{ v: 'out', name: 'Leave It Out Today', sub: `Do ${circuit.length - 1} move${circuit.length === 2 ? '' : 's'} instead of ${circuit.length}.` }] : [])] });
+      if (!v || !el.isConnected) return;
+      swaps = { ...swaps }; if (v === 'back') delete swaps[id]; else swaps[id] = v === 'out' ? '' : v.slice(3);
+      await db.setMeta(swapKey(p), { day: today(p), swaps });
+      circuit = swapIn(p, base, swaps, lib); draw(); changed = true;
+      return el.querySelector(`[data-swapmv="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }
     if (b.id === 'go') { if (g !== p.settings.gravity) { p.settings.gravity = g; await saveProfile(p); } close(); await startRun(circuit); }
   }));
   draw();
@@ -264,7 +322,7 @@ export async function home() {
       <p class="lbl">Today's workout</p>
       <h1 id="h-today">${p.settings.shuffleSeed ? 'Shuffled circuit' : 'Density circuit'}</h1>
       <p class="sub">${lvl(g)} · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · ${capText(rounds, rest, cap)}</p>
-      <p class="sub">Warm up first: walk or march for 5 minutes.</p>
+      <p class="sub" style="text-align:center">Warm up first: walk or march for 5 minutes.</p>
       ${p.about?.days ? `<p class="sub wkline">This week: <b class="num">${weekCount}</b> of ${esc(p.about.days)} sessions${weekCount >= +p.about.days ? ' · goal met' : ''} ${whyBtn('weekgoal')}</p>` : ''}
       ${circuit.length ? `<button class="cta" id="enterChamber" style="margin-top:12px">${esc(W('enter'))}</button>` : ''}
       ${lastCircuit.length ? '<button class="cta2" id="sameLast" style="width:100%;margin-top:8px">Same As Last Time</button>' : ''}
@@ -349,7 +407,7 @@ export async function home() {
           p.coach = rest; p.plan = { ...p.plan, id: planId(p) === 'move' ? 'move' : 'comeback', workouts: 'circuit' }; p.settings.gravity = 10;
           await saveProfile(p); toast('Timed circuits at Easy from now on'); return window.goku.render(); }
         if (b.id === 'stepUp') { p.settings.gravity = 20; p.plan = { ...p.plan, id: 'strength' }; await saveProfile(p); toast('Medium from now on'); return window.goku.render(); }
-        if (b.id === 'sameLast') return trainByFeel(lastCircuit);
+        if (b.id === 'sameLast') return trainByFeel(withHold(lastCircuit), true);
         if (b.id === 'addLoad') { // 2.44: straight to one of today's moves
           const e = await ask('Add load to which move?', '', circuit.map(x => ({ label: x.data.name, value: x })));
           return e ? editExercise(libNow.find(x => x.id === e.id) || e) : undefined; }
@@ -385,7 +443,7 @@ function lastOf(sessions) {
     const seen = {};
     for (const set of s.data.sets || []) for (const st of set.stages || []) {
       const k = set.exId + '|' + st.label;
-      if (st.reps > 0 && (!seen[k] || st.reps > seen[k].reps)) seen[k] = { reps: st.reps, load: st.load || null };
+      if (st.reps > 0 && (!seen[k] || scoreOf(st) > scoreOf(seen[k]))) seen[k] = { reps: st.reps, load: st.load || null, ...(st.secs != null ? { secs: st.secs } : {}) };
     }
     Object.assign(out, seen);
   }
@@ -402,6 +460,7 @@ async function startRun(circuit, { starter = false } = {}) {
     const g = starter ? 10 : p.settings.gravity || 50;
     const routine = starter && routineOn(p) ? routineShown(await sessionsInOrder()) : null;
     const [full, rest, cap, depth] = starter ? [routine ? routineSets(p) : starterSets(p), 0, 0, 1] : GRAVITY[g], rounds = setsToday(p, full);
+    for (const e of circuit) if (e.standin) await saveEntry('exercise', e.data, { id: e.id, day: e.day, p }); // a stand-in joins their moves, outside the circuits
     const past = await sessionsInOrder(), ghost = starter ? null : ghostFor(past, g);
     const run = {
       ...(starter ? { starter: true } : {}), ...(routine ? { routine } : {}), ...(rounds < full || (full === 1 && p.settings.joints?.less) ? { fewer: true } : {}),
@@ -444,11 +503,13 @@ async function saveRun(run, endedAt) {
     saved = await saveEntry('session', { gravity: run.gravity, startedAt: run.startedAt, endedAt, sets: run.sets, repTimes: run.repTimes, ...(run.starter ? { starter: true } : {}), ...(run.routine ? { routine: run.routine } : {}) },
       { ts: run.startedAt, day: dayKey(run.startedAt, profile().dayEndsAt, profile().tz) });
   }
+  if (run.sets.length) await db.setMeta(swapKey(profile()), null); // today's swaps were for this workout
   if (run.routine) showRoutine(null); // Home offers the other workout next
   await db.setMeta(runKey(), null);
   if (!run.sets.length) { toast('Nothing logged, so nothing saved'); return window.goku.render(); }
   window.goku.render();
   const exById = new Map((await entries('exercise')).map(e => [e.id, e.data]));
+  await musclesReady().catch(() => {}); // for the body map; without it the list still shows
   const c = await workoutSummary(run, exById, Math.max(1, round(activeSecs({ startedAt: run.startedAt, endedAt, repTimes: run.repTimes }) / 60)), before, coolAfter(profile(), saved, id => moveFor(exById.get(id) || {})?.id || null));
   if (c) return playCool(c);
   moment(art('pose/yougotthis.png'), 'You got this!', 2200);
@@ -461,9 +522,9 @@ async function saveRun(run, endedAt) {
 function workoutSummary(run, exById, mins, before, cool = null) {
   const by = new Map();
   for (const set of run.sets) {
-    const o = by.get(set.name) || { name: set.name, sets: 0, reps: 0, best: false, hold: moveFor(exById.get(set.exId) || set)?.mode === 'hold' };
+    const o = by.get(set.name) || { name: set.name, sets: 0, reps: 0, best: false, top: 0, hold: moveFor(exById.get(set.exId) || set)?.mode === 'hold' };
     o.sets++;
-    for (const x of set.stages) { o.reps += x.reps; const k = set.exId + '|' + x.label; if (before[k]?.reps > 0 && x.reps > before[k].reps) o.best = true; }
+    for (const x of set.stages) { o.reps += x.reps; o.top = Math.max(o.top, x.secs || 0); const k = scoreKey(set.exId, x); if (before[k]?.reps > 0 && scoreOf(x) > before[k].reps) o.best = true; }
     by.set(set.name, o);
   }
   const rows = [...by.values()], nBest = rows.filter(o => o.best).length;
@@ -473,7 +534,7 @@ function workoutSummary(run, exById, mins, before, cool = null) {
   return new Promise(resolve => {
     const { el, close } = overlay(`<h1>Workout Saved</h1>
       <p class="sub">${mins} minute${mins === 1 ? '' : 's'}${did ? ', ' + did : ''}.${nBest ? ` You beat your best on ${nBest} move${nBest === 1 ? '' : 's'}.` : ''}</p>
-      <div class="scroll"><section class="card wsum">${rows.map(o => `<div class="row"><span><b data-raw>${esc(o.name)}</b>${o.best ? ' <span class="newbest">New best</span>' : ''}<br><span class="sub">${o.sets} set${o.sets === 1 ? '' : 's'}</span></span><span class="num"><b>${o.reps}</b> <span class="sub">${unit(o)}</span></span></div>`).join('')}</section></div>
+      <div class="scroll">${workedCard(run.sets.map(s => moveFor(exById.get(s.exId) || s)?.id))}<section class="card wsum">${rows.map(o => `<div class="row"><span><b data-raw>${esc(o.name)}</b>${o.best ? ' <span class="newbest">New best</span>' : ''}<br><span class="sub">${o.sets} set${o.sets === 1 ? '' : 's'}</span></span><span class="num" data-raw><b>${o.top ? secs(o.top) : o.reps}</b> <span class="sub">${o.top ? 'longest hold' : unit(o)}</span></span></div>`).join('')}</section></div>
       ${cool ? `<button class="cta2" id="wcool" style="width:100%;margin-bottom:8px">Cool Down, ${cool.minutes} Minute${cool.minutes === 1 ? '' : 's'}</button>` : ''}<button class="cta" id="done" data-close>Done</button>`, { label: 'Workout saved', id: 'wsum' });
     const end = () => { close(); resolve(); };
     el.querySelector('#done').addEventListener('click', end);
@@ -536,6 +597,7 @@ function openRunner(run) {
   const history = [];
   const remember = () => { history.push(structuredClone({ sets: run.sets, cur: run.cur, round: run.round, ex: run.ex, stage: run.stage, phase: run.phase, restUntil: run.restUntil, reps: run.repTimes.length })); if (history.length > 60) history.shift(); };
   const undo = () => {
+    if (ht) { ht = null; return draw(); } // stops the timer; nothing was logged yet
     const h = history.pop(); if (!h) return;
     Object.assign(run, { sets: h.sets, cur: h.cur, round: h.round, ex: h.ex, stage: h.stage, phase: h.phase, restUntil: h.restUntil });
     run.repTimes.length = h.reps;
@@ -548,6 +610,27 @@ function openRunner(run) {
   };
 
   const curEx = () => run.plan[run.ex];
+  // A hold is timed (2.49, review 83): tap to start, three seconds to get into position, tap to stop. Its seconds are kept with the set.
+  let ht = null, leftApp = false; // ht: { from, ready, beeped } while a hold is being timed; never saved, since the clock can't know when you came down
+  const holdMove = () => { const m = moveFor(curEx()); return m?.mode === 'hold' ? m : null; };
+  const held = () => Math.min(36000, Math.floor((Date.now() - ht.from) / 1000));
+  function stopHold() {
+    if (!ht) return;
+    const n = ht.ready ? 0 : held(); ht = null; if (!n) return;
+    remember(); ensureSet();
+    const st = run.cur.stages[run.stage], first = !st.reps;
+    st.secs = n; st.reps = 1; st.goal = goalFor(holdMove(), st.label) || 0;
+    noteBest(st);
+    if (first) run.repTimes.push(Math.round((Date.now() - run.startedAt) / 100) / 10);
+    save();
+  }
+  // A new record is noted once per set and shown when the set ends (2.8.2), not on every rep past it.
+  // It's measured against the best from before this set began, so a first-ever set never "beats" itself.
+  function noteBest(st) {
+    const key = scoreKey(run.cur.exId, st), prev = run.best?.[key] || 0, n = scoreOf(st), base = (run.cur.base ||= {})[key] ??= prev;
+    if (base && n > base) run.cur.rec = Math.max(run.cur.rec || 0, n);
+    if (run.best && n > prev) run.best[key] = n; // later rounds race the new record
+  }
   function ensureSet() {
     if (!run.cur) run.cur = { exId: curEx().id, name: curEx().name, slot: curEx().slot, round: run.round,
       stages: curEx().stages.map(s => ({ label: s.label, load: s.load, reps: 0 })) };
@@ -598,7 +681,7 @@ function openRunner(run) {
       if ($('#gmark').style.left !== gw) $('#gmark').style.left = gw;
       attr('#ghost', 'aria-label', me >= g ? `You are ${me - g} reps ahead of your ghost` : `You are ${g - me} reps behind your ghost`);
     } else { $('#grace').hidden = true; $('#gbar').hidden = true; put('#gnote', `No ${lvl(run.gravity)} ghost yet. This workout sets the pace for next time.`); }
-    $('#undo').disabled = !history.length;
+    $('#undo').disabled = !history.length && !ht;
 
     if (run.phase === 'rest') {
       const left = run.restUntil - Date.now();
@@ -612,7 +695,7 @@ function openRunner(run) {
         const off = String(Math.round((1 - Math.max(0, Math.min(1, left / full))) * 1000) / 10);
         if ($('#rfill').style.strokeDashoffset !== off) $('#rfill').style.strokeDashoffset = off;
         put('#rclock', String(clock(left))); put('#rrec', run.recNote ? run.recNote + '.' : ''); put('#rname', ex.name);
-        put('#rbeat', prev ? `Last time: ${prev.reps} rep${prev.reps === 1 ? '' : 's'}${prev.load ? ` at ${weight(prev.load, p)} ${weightUnit(p)}` : ''}. Beat it with ${prev.reps + 1}.` : st0?.label || '');
+        put('#rbeat', prev && holdMove() ? (prev.secs ? `Last time: ${secs(prev.secs)}.` : st0.label || '') : prev ? `Last time: ${prev.reps} rep${prev.reps === 1 ? '' : 's'}${prev.load ? ` at ${weight(prev.load, p)} ${weightUnit(p)}` : ''}. Beat it with ${prev.reps + 1}.` : st0?.label || '');
         if (!a !== $('#rpic').hidden) $('#rpic').hidden = !a;
         if (a) attr('#rpic', 'src', a.end); }
       attr('#tap', 'aria-label', `Resting, ${Math.ceil(left / 1000)} seconds left`);
@@ -634,15 +717,22 @@ function openRunner(run) {
     ensureSet();
     const st = run.cur.stages[run.stage];
     $('#tap').classList.remove('resting'); $('#restbox').hidden = true; $('#add15').hidden = true;
-    attr('#reps', 'aria-live', 'polite');
+    const hm = holdMove(); if (!hm) ht = null;
+    attr('#reps', 'aria-live', ht ? 'off' : 'polite');
     put('#stage', String(run.cur.stages.length > 1 ? `Stage ${run.stage + 1} of ${run.cur.stages.length} · ${st.label}` : run.routine ? amountText(curEx(), st.load, p) : st.label));
-    put('#reps', String(st.reps));
+    if (ht?.ready && held() >= 3) { ht = { from: Date.now() }; beep(988, 160, 1); announce('Go'); }
+    const goal = hm ? goalFor(hm, st.label) : 0;
+    if (ht && !ht.ready && goal && !ht.beeped && held() >= goal) { ht.beeped = true; beep(1320, 160, 2); announce('Goal reached'); }
+    put('#reps', !hm ? String(st.reps) : ht ? (ht.ready ? String(Math.max(1, 3 - held())) : secs(held())) : secs(st.secs || 0));
     put('#ex', String(curEx().name));
     $('#wrow').hidden = false;
     put('#wval', String(st.load ? `${weight(st.load, p)} ${weightUnit(p)}` : 'Bodyweight'));
     $('#wDown').disabled = !st.load;
     const prev = run.last?.[curEx().id + '|' + st.label];
-    if (run.routine && !st.reps && !curEx().each) put('#last', '8 to 12 reps. ' + BEND);
+    if (hm) { const aim = goal ? ` Goal: ${secs(goal)}${sidedOf(hm) ? ' on each side' : ''}.` : '';
+      put('#last', ht ? (ht.ready ? 'Get into position.' : `${aim.trim()} Tap when you stop.`.trim()) : leftApp ? 'The timer stopped when you left the app. Tap to start again.'
+        : st.secs ? (sidedOf(hm) ? 'Hold the other side too, then tap Set Done.' : 'Tap Set Done, or tap here to time it again.') : `Tap to start the timer.${aim}${prev?.secs ? ` Last time: ${secs(prev.secs)}.` : ''}`); }
+    else if (run.routine && !st.reps && !curEx().each) put('#last', '8 to 12 reps. ' + BEND);
     else if (run.routine && !st.reps) put('#last', 'Count one side, 8 to 12 reps. ' + BEND);
     else if (curEx().each) put('#last', st.reps >= 12 ? 'That\'s 12. Same on the other side, then Set Done.' : st.reps >= 8 ? 'In the 8 to 12 range. Do the same on the other side.' : 'Count one side, 8 to 12 reps. Then do the other side.');
     else if (run.starter) put('#last', st.reps >= 12 ? 'That\'s 12. Set done when you are.' : st.reps >= 8 ? 'In the 8 to 12 range. Stop when another rep would be hard.' : '8 to 12 reps. Stop when another rep would be hard.');
@@ -650,13 +740,13 @@ function openRunner(run) {
     put('#plates', String(st.load && isBarbell(curEx()) ? plateText(st.load, p) : ''));
     const how = moveFor(curEx()); // the catalog drawing and steps, when this exercise has them
     $('#howEx').hidden = !how; if (how) attr('#howEx', 'aria-label', `How to do ${curEx().name}`);
-    attr('#tap', 'aria-label', `Add one rep. ${st.reps} so far`);
+    attr('#tap', 'aria-label', hm ? (ht ? 'Stop the timer' : 'Start the timer') : `Add one rep. ${st.reps} so far`);
     put('#next', String(run.stage < run.cur.stages.length - 1 ? 'Drop to ' + run.cur.stages[run.stage + 1].label : 'Set Done'));
   }
 
   function endSet() {
-    const rec = run.cur.rec; delete run.cur.rec; delete run.cur.base;
-    run.recNote = rec ? `New record: ${rec} reps` : '';
+    const timed = !!holdMove(), rec = run.cur.rec; delete run.cur.rec; delete run.cur.base;
+    run.recNote = rec ? `New record: ${timed ? secs(rec) : `${rec} reps`}` : ''; leftApp = false;
     if (rec) { beep(1320, 120, 1); announce(run.recNote); }
     const restS = curEx().rest || run.rest; // an exercise can set its own rest (2.8.2)
     run.sets.push(run.cur); run.cur = null; run.stage = 0;
@@ -671,6 +761,7 @@ function openRunner(run) {
   let closed = false;
   async function finish(discard = false) {
     if (closed) return;
+    ht = null;
     closed = true;
     clearInterval(tick);
     document.removeEventListener('visibilitychange', onVisible);
@@ -695,14 +786,15 @@ function openRunner(run) {
     }
     if (b.id === 'tap') {
       if (run.phase === 'rest') return; // a stray rep-tap never skips rest
+      if (holdMove()) {
+        leftApp = false;
+        if (ht) stopHold(); else ht = { from: Date.now(), ready: true };
+        b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 120);
+        return draw();
+      }
       remember(); ensureSet();
       run.cur.stages[run.stage].reps++;
-      const key = run.cur.exId + '|' + run.cur.stages[run.stage].label, prev = run.best?.[key] || 0;
-      // A new record is noted once per set and shown when the set ends (2.8.2), not on every rep past it.
-      // It's measured against the best from before this set began, so a first-ever set never "beats" itself.
-      const base = (run.cur.base ||= {})[key] ??= prev, reps = run.cur.stages[run.stage].reps;
-      if (base && reps > base) run.cur.rec = Math.max(run.cur.rec || 0, reps);
-      if (run.best && run.cur.stages[run.stage].reps > prev) run.best[key] = run.cur.stages[run.stage].reps; // later rounds race the new record
+      noteBest(run.cur.stages[run.stage]);
       run.repTimes.push(Math.round((Date.now() - run.startedAt) / 100) / 10);
       b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 120);
       draw(); save();
@@ -723,7 +815,8 @@ function openRunner(run) {
     else if (b.id === 'next') {
       if (Date.now() - lastNext < 600) return; // double-tap protection
       lastNext = Date.now();
-      remember();
+      stopHold();
+      remember(); leftApp = false;
       if (run.phase === 'rest') { run.phase = 'set'; run.recNote = ''; cancelCue?.(); cancelCue = null; save(); draw(); return; }
       if (run.stage < run.cur.stages.length - 1) { run.stage++; save(); draw(); } else endSet();
     } else if (b.id === 'end') {
@@ -735,7 +828,7 @@ function openRunner(run) {
   let asking = false;
   async function askFinish() {
     if (asking) return; // the hold timer and the click can both fire: one dialog (2.8.2)
-    asking = true;
+    asking = true; stopHold(); draw();
     try { await askFinishOnce(); } finally { asking = false; }
   }
   async function askFinishOnce() {
@@ -754,15 +847,18 @@ function openRunner(run) {
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => endBtn.addEventListener(ev, () => { if (chargeT) stopCharge(false); }));
   const tick = setInterval(draw, 250);
-  const onVisible = () => { if (document.visibilityState === 'visible') bookRestCue(); };
+  // Leaving the app ends a timed hold without saving a time; cardio keeps counting (2.49, review 83).
+  const onVisible = () => { if (document.visibilityState === 'visible') return bookRestCue(); if (ht && kindOf(holdMove()) !== 'cardio') { ht = null; leftApp = true; draw(); } };
   document.addEventListener('visibilitychange', onVisible);
   bookRestCue();
   draw();
 }
 
 // One exercise's bests and weight history, for its page in Moves.
+// Each version's best: seconds for a timed hold, else reps.
+const bestsOf = (best, ex) => ex.data.stages.map(s => { const t = best[`${ex.id}|${s.label}|s`]?.reps; return [s.label, t ? secs(t) : recordFor(best, ex.id, s.label)]; }).filter(([, r]) => r);
 export async function historyFor(ex) {
-  const sessions = await sessionsInOrder(), best = records(sessions), pr = ex.data.stages.map(s => [s.label, recordFor(best, ex.id, s.label)]).filter(([, r]) => r);
+  const sessions = await sessionsInOrder(), best = records(sessions), pr = bestsOf(best, ex);
   return (pr.length ? `<p class="sub mynums" data-raw>Best in workouts: ${pr.map(([l, r]) => `${esc(l)} ${r}`).join(' · ')}</p>` : '') + liftCard(profile(), liftHistory(sessions, ex.id));
 }
 
@@ -777,7 +873,7 @@ export async function libraryView() {
   for (const g of MOVE_GROUPS) groups[g[0]] = [];
   for (const e of lib) (groups[groupOf(e.data)] ||= []).push(e);
   const groupLabel = g => MOVE_GROUPS.find(x => x[0] === g)?.[1] || g.slice(0, 1).toUpperCase() + g.slice(1);
-  const pr = e => e.data.stages.map(st => [st.label, recordFor(best, e.id, st.label)]).filter(([, r]) => r);
+  const pr = e => bestsOf(best, e);
   return {
     cta: ['Add exercise', () => pickMove({ onCustom: () => editExercise(), have: lib.map(e => moveFor(e.data)?.id).filter(Boolean) })],
     html: `<h1>Library</h1><p class="sub">Circuits pick one exercise per group. Tap one to see how it's done or to edit it.</p>
@@ -998,7 +1094,7 @@ function editSession(s) {
     el.querySelector('#f').innerHTML = `<div class="row" style="margin:8px 0"><span class="lbl" style="margin:0">Date</span>${dayPicker(day, today(), 'Session date')}</div>
       ${d.sets.map((set, i) => `<section class="card"><div class="row"><h2><span data-raw>${esc(set.name)}</span> · round ${esc(set.round)}</h2>
         <button class="cta2" data-rmset="${i}" aria-label="Delete this set">Delete</button></div>
-        ${set.stages.map((st, j) => `<div class="row" style="margin-top:6px"><span>${esc(st.label)}</span>${stepper(i + ':' + j, st.reps, 'reps for ' + st.label)}</div>
+        ${set.stages.map((st, j) => `<div class="row" style="margin-top:6px"><span>${esc(st.label)}</span>${st.secs != null ? stepper(i + ':' + j, st.secs, 'seconds for ' + st.label, ' s') : stepper(i + ':' + j, st.reps, 'reps for ' + st.label)}</div>
         <div class="row" style="margin-top:4px"><span class="sub">weight</span><span class="row" style="gap:6px"><input data-wl="${i}:${j}" value="${st.load ? esc(weight(st.load, p)) : ''}" inputmode="decimal" placeholder="none" aria-label="Weight for ${esc(st.label)} in ${weightUnit(p) === 'kg' ? 'kilograms' : 'pounds'}" style="width:80px"><span class="sub">${weightUnit(p)}</span></span></div>`).join('')}</section>`).join('')
         || '<p class="sub">No sets left. Save to keep an empty session, or delete it.</p>'}
       ${d.sets.length ? `<button class="addrow" id="addRound">+ Add a round${names().length === 1 ? ' of ' + esc(names()[0]) : ''}</button>` : ''}
@@ -1007,12 +1103,13 @@ function editSession(s) {
   // Adding (2.8.1): another round of an exercise already in the session, or a new exercise from the picker.
   // Their own copy of a move, under whatever name it has (a starter "DB goblet squat" is the catalog's Goblet squat).
   const haveMove = (lib, m) => lib.find(x => x.data.moveId === m.id || x.data.name === m.name) || (movesOn(p) ? ownFor(lib, m.id) : null);
+  const timed0 = (m, st) => m.mode === 'hold' ? { secs: 0, goal: goalFor(m, st.label) || 0 } : {}; // a hold is logged in seconds (2.49)
   const pending = new Map(); // set index → move to add to the Library on Save
   const names = () => [...new Set(d.sets.map(x => x.name))];
   const addRound = name => {
     const last = d.sets.filter(x => x.name === name).at(-1);
     d.sets.push({ ...structuredClone(last), round: Math.max(...d.sets.filter(x => x.name === name).map(x => x.round)) + 1,
-      stages: last.stages.map(st => ({ label: st.label, reps: 0, load: st.load ?? null })) });
+      stages: last.stages.map(st => ({ label: st.label, reps: 0, load: st.load ?? null, ...(st.secs != null ? { secs: 0, goal: st.goal || 0 } : {}) })) });
     draw();
   };
   el.addEventListener('input', e => {
@@ -1037,14 +1134,15 @@ function editSession(s) {
     if (b.id === 'addEx') return pickMove({ onPick: async m => {
       const lib = await library();
       const ex = haveMove(lib, m);
-      if (ex) d.sets.push({ exId: ex.id, name: ex.data.name, slot: ex.data.slot, round: 1, stages: ex.data.stages.map(st => ({ label: st.label, reps: 0, load: st.load ?? null })) });
-      else { const nd = moveData(m); pending.set(d.sets.length, m); d.sets.push({ exId: null, name: nd.name, slot: nd.slot, round: 1, stages: nd.stages.map(st => ({ label: st.label, reps: 0, load: null })) }); }
+      if (ex) d.sets.push({ exId: ex.id, name: ex.data.name, slot: ex.data.slot, round: 1, stages: ex.data.stages.map(st => ({ label: st.label, reps: 0, load: st.load ?? null, ...timed0(m, st) })) });
+      else { const nd = moveData(m); pending.set(d.sets.length, m); d.sets.push({ exId: null, name: nd.name, slot: nd.slot, round: 1, stages: nd.stages.map(st => ({ label: st.label, reps: 0, load: null, ...timed0(m, st) })) }); }
       draw();
     } });
     if (b.dataset.d) {
       const [i, j] = b.closest('[data-step]').dataset.step.split(':').map(Number);
-      d.sets[i].stages[j].reps = Math.max(0, d.sets[i].stages[j].reps + +b.dataset.d);
-      b.closest('[data-step]').querySelector('.num').textContent = d.sets[i].stages[j].reps;
+      const st = d.sets[i].stages[j], num = b.closest('[data-step]').querySelector('.num');
+      if (st.secs != null) { st.secs = Math.max(0, st.secs + 5 * b.dataset.d); st.reps = st.secs ? 1 : 0; num.textContent = st.secs + ' s'; }
+      else num.textContent = st.reps = Math.max(0, st.reps + +b.dataset.d);
       return;
     }
     if (b.id === 'save') {
