@@ -18,7 +18,7 @@ function recordDays(all) {
   for (const s of all.filter(e => e.type === 'session' && e.data.sets).sort((a, b) => a.day.localeCompare(b.day) || a.ts - b.ts))
     for (const set of s.data.sets) for (const st of set.stages || []) {
       const k = scoreKey(set.exId, st), n = scoreOf(st);
-      if (best[k] != null && n > best[k]) out.add(s.day);
+      if (best[k] > 0 && n > best[k]) out.add(s.day); // a skipped version has no score to beat (2.49)
       if (best[k] == null || n > best[k]) best[k] = n;
     }
   return out;
