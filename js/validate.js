@@ -82,7 +82,7 @@ function cleanStretch(s) {
   const lens = obj(s.setLen).slice(0, 60).filter(([k, v]) => MOVE_ID.test(k) && Number.isInteger(v) && v >= 1 && v <= 60); // 2.46: the length picked for a ready-made set, in minutes
   if (lens.length) o.setLen = Object.fromEntries(lens);
   if (hurt.length) o.hurt = hurt;
-  for (const k of ['steady', 'setVoice', 'stretchCheck', 'routineSix']) if (s[k] === true) o[k] = true;
+  for (const k of ['steady', 'setVoice', 'stretchCheck', 'routineSix', 'barMoves']) if (s[k] === true) o[k] = true;
   if (s.coolDown === false) o.coolDown = false;
   if (DAY.test(s.coolSkip || '')) o.coolSkip = s.coolSkip;
   if (int(s.stretchGoal, 0, 7)) o.stretchGoal = int(s.stretchGoal, 1, 7);

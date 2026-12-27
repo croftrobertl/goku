@@ -198,7 +198,7 @@ export function restoreFirst() {
 const recheckRoutine = p => p.settings.routine === true && (delete p.settings.routineLib, delete p.settings.routineChest, delete p.settings.routineSix, true);
 // Replace (2.49, review 83): a backup only holds these once they were chosen, so one it lacks was not set that day and goes.
 // Marks that a one-time setup already ran (lookSet, familyGear and the like) stay, and so does this phone's choice about duels.
-const CHOSEN = ['movesGear', 'stretchSet', 'stretchSecs', 'mySets', 'setSwaps', 'setLen', 'hurt', 'steady', 'setVoice', 'stretchCheck', 'coolDown', 'coolSkip', 'stretchGoal', 'stretchChecks', 'joints', 'lastAmt', 'bar', 'plates', 'platesUnit', 'routine'];
+const CHOSEN = ['movesGear', 'stretchSet', 'stretchSecs', 'mySets', 'setSwaps', 'setLen', 'hurt', 'steady', 'setVoice', 'stretchCheck', 'coolDown', 'coolSkip', 'stretchGoal', 'stretchChecks', 'joints', 'lastAmt', 'bar', 'plates', 'platesUnit', 'routine', 'barMoves'];
 // Merge (2.49, review 83): the lists a person made come back when they are missing here. What is here stays as it is.
 function fillMissing(cur, rest) {
   let did = false;

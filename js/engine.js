@@ -88,7 +88,23 @@ export async function library(p = profile()) { // p is fixed at the start, so a 
     await db.setMeta('seeded:' + p.id, true);
     lib = await entries('exercise', p);
   }
-  return lib.sort(byOrder);
+  return (await addBarMoves(p, lib)).sort(byOrder);
+}
+// 2.50: the push-up bars join Rob's circuits, once: one push move and one core move. A copy he already had is switched on and keeps
+// its weights; what he takes out later stays out. Fixed ids, so two phones add the same ones.
+export const BAR_MOVES = ['bar-pushup', 'bar-climber'];
+async function addBarMoves(p, lib) {
+  if (p.who !== 'rob' || p.kind !== 'engine' || p.settings.barMoves) return lib;
+  const out = [...lib];
+  for (const id of BAR_MOVES) {
+    const have = ownFor(lib, id), old = have || { id: `bars-${p.id}-${id}`, day: '1970-01-01', data: { ...moveData(moveById(id)), saved: false } };
+    if (have && inCircuit(have)) continue;
+    const e = await saveEntry('exercise', { ...old.data, circuit: true }, { id: old.id, day: old.day, ts: old.ts, p });
+    if (have) out[out.indexOf(have)] = e; else if (!out.some(x => x.id === e.id)) out.push(e);
+  }
+  p.settings.barMoves = true;
+  await saveProfile(p);
+  return out;
 }
 
 // 2.49 (review 83): the gear list is checked every time, so taking the dumbbells off the list takes their moves out of the
