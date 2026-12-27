@@ -456,7 +456,7 @@ export async function goalsCard(p) {
   const { entries } = await import('./state.js'), { addDays, weekStart } = await import('./time.js');
   const t = today(), wk = weekStart(t), eng = p.kind === 'engine', bodyOn = eng || p.settings.bodyGoals === true;
   const { planId, moveGoal } = await import('./plan.js');
-  const food = (await entries('food', p)).find(e => e.day === t)?.data.items || [], sum = k => Math.round(food.reduce((a, i) => a + (i.n?.[k] || 0), 0));
+  const ate = await (await import('./nutrition.js')).dayTotals(p, t), sum = k => ate[k]; // the same totals Nutrition shows (2.49)
   const sessions = eng ? (await entries('session', p)).filter(s => s.day >= wk) : [], acts = (await entries('activity', p)).filter(a => a.day >= wk);
   const guts = (await entries('gut', p)).filter(g => g.day >= addDays(t, -7) && g.data.sleepH != null);
   const pic = n => `<img class="ic" src="${art(`ic/${n}.png`)}" alt="" aria-hidden="true" width="26" height="26">`;
