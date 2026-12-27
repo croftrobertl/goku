@@ -5,7 +5,7 @@ const CACHE = 'goku-app-' + CACHE_VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/compact.js', './js/foodclient.js', './js/foodworker.js', './js/notes.js', './js/auras.js', './js/db.js', './js/time.js', './js/crypto.js', './js/sync.js', './js/synccrypto.js', './js/syncui.js', './js/ui.js', './js/state.js', './js/validate.js',
-  './js/lock.js', './js/daymerge.js', './js/library.js', './js/poses.js', './js/setrun.js', './js/sets.js', './js/tight.js', './js/breath.js', './js/steady.js', './js/stretch.js', './js/onboarding.js', './js/engine.js', './js/perf.js', './js/settings.js', './js/devcheck.js', './js/themes.js', './js/units.js', './js/avatar.js', './js/coach.js', './js/fuel.js', './js/activity.js', './js/insights.js', './js/homecards.js', './js/perf-score.js', './js/why.js', './js/trend.js', './js/weight.js', './js/plan.js', './js/routine.js', './js/kid.js', './js/rewards.js', './js/demo.js', './js/compare.js', './js/skills.js', './js/milestones.js', './js/homelayout.js', './js/duel.js', './js/figure.js', './js/moves.js', './js/gear.js', './js/movepicker.js', './js/movesview.js', './js/moverun.js', './js/videos.js', './js/foods.js', './js/foodplus.js', './js/fuzzy.js', './js/scouter.js', './js/saga.js', './js/calendar.js', './js/muscles.js', './js/steppics.js', './js/supplements.js', './data/interactions.json', './data/everyday.json', './data/restaurants.json', './js/nutrition.js', './js/scan.js', './js/health.js', './js/skins.js', './js/version.js',
+  './js/lock.js', './js/daymerge.js', './js/profmerge.js', './js/library.js', './js/poses.js', './js/setrun.js', './js/sets.js', './js/tight.js', './js/breath.js', './js/steady.js', './js/stretch.js', './js/onboarding.js', './js/engine.js', './js/perf.js', './js/settings.js', './js/devcheck.js', './js/themes.js', './js/units.js', './js/avatar.js', './js/coach.js', './js/fuel.js', './js/activity.js', './js/insights.js', './js/homecards.js', './js/perf-score.js', './js/why.js', './js/trend.js', './js/weight.js', './js/plan.js', './js/routine.js', './js/kid.js', './js/rewards.js', './js/demo.js', './js/compare.js', './js/skills.js', './js/milestones.js', './js/homelayout.js', './js/duel.js', './js/figure.js', './js/moves.js', './js/gear.js', './js/movepicker.js', './js/movesview.js', './js/moverun.js', './js/videos.js', './js/foods.js', './js/foodplus.js', './js/fuzzy.js', './js/scouter.js', './js/saga.js', './js/calendar.js', './js/muscles.js', './js/steppics.js', './js/supplements.js', './data/interactions.json', './data/everyday.json', './data/restaurants.json', './js/nutrition.js', './js/scan.js', './js/health.js', './js/skins.js', './js/version.js',
   './img/ic/home.png', './img/ic/library.png', './img/ic/week.png', './img/ic/food.png', './img/ic/protein.png', './img/ic/history.png', './img/ic/settings.png', './img/ic/skills.png', './img/ic/you.png', './img/ic/water.png', './img/ic/supplements.png', './img/ic/workout.png', './img/ic/sport.png', './img/ic/rest.png', './img/ic/checkin.png', './img/ic/weigh.png', './img/ic/calories.png',
   './fonts/cinzel.woff2', './fonts/lora.woff2',
   './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/favicon-48.png', './icons/favicon-192.png',
@@ -37,6 +37,16 @@ const ART_FILES = ['./img/muscles.svg', ...['goku', 'gokusleep', 'vegeta', 'goha
   ...['tripod-up', 'headstand-scissor', 'headstand-diamond', 'walking-lunge'].map(n => `./img/moves/gpt/video/${n}.png`),
   ...[/*poses*/'neck-side-stretch', 'neck-diagonal-stretch', 'neck-turns', 'chin-tuck', 'cross-body-shoulder', 'floor-overhead-reach', 'hands-clasped-back', 'one-arm-wall-chest', 'overhead-triceps-stretch', 'seated-biceps-slide', 'palm-up-wrist', 'palm-down-wrist', 'palms-together-wrist', 'forearm-turns', 'standing-side-bend', 'knee-to-chest', 'lying-knee-rocks', 'chair-twist', 'counter-lean-back', 'bench-lat-stretch', 'chair-upper-back-arch', 'chair-round-reach', 'straddle-side-bend', 'standing-back-bend', 'ninety-ninety', 'couch-stretch', 'chair-figure-four', 'bed-edge-hip', 'knee-across-body', 'frog-stretch', 'outer-hip-lean', 'lunge-heel-pull', 'towel-hamstring', 'chair-hamstring', 'heel-up-hamstring', 'half-split', 'splits-over-pillows', 'side-lying-quad', 'side-shift-inner-thigh', 'kneeling-inner-thigh-rock', 'chair-inner-thigh', 'wall-straddle', 'strap-across-body', 'straddle-leg-reach', 'bent-knee-calf', 'towel-calf', 'step-heel-drop', 'toes-up-wall', 'toe-pull-back', 'foot-ball-roll', 'ankle-alphabet', 'seated-shin', 'kneeling-shin', 'march-in-place', 'heel-digs', 'shoulder-rolls', 'hip-circles', 'torso-twists', 'side-leg-swings', 'gate-openers', 'walking-knee-hugs', 'walking-quad-pulls', 'toy-soldiers', 'inchworm', 'lunge-twist-reach', 'squat-to-stand', 'spider-lunges', 'half-kneel-ankle-rock', 'mountain-pose', 'upward-salute', 'ragdoll', 'yoga-forward-fold', 'halfway-lift', 'chair-pose', 'low-lunge', 'high-lunge', 'warrior-1', 'warrior-2', 'reverse-warrior', 'triangle-pose', 'side-angle', 'pyramid-pose', 'goddess-pose', 'yoga-squat', 'gate-pose', 'revolved-triangle', 'tree-pose', 'chair-tree', 'eagle-pose', 'warrior-3', 'half-moon', 'dancer-pose', 'hand-to-toe-balance', 'standing-split', 'easy-pose', 'staff-pose', 'hero-pose', 'cow-face-pose', 'head-to-knee', 'seated-side-bend-leg', 'seated-twist-easy', 'half-fish-twist', 'heron-pose', 'chair-cat-cow', 'chair-side-bend', 'chair-forward-rest', 'chair-warrior-2', 'sphinx-pose', 'upward-dog', 'locust-pose', 'bow-pose', 'camel-pose', 'puppy-pose', 'supported-fish', 'wheel', 'boat-pose', 'low-pushup', 'reverse-plank-yoga', 'side-crow', 'eight-angle', 'firefly-pose', 'three-legged-dog', 'chair-down-dog', 'wide-legged-fold', 'final-rest', 'side-lying-rest', 'crocodile-pose', 'happy-baby', 'knees-to-chest', 'reclined-twist', 'reclined-butterfly', 'supported-bridge', 'legs-on-chair', 'belly-breathing', 'equal-breathing', 'alternate-nostril', 'humming-breath', 'pil-breathing', 'pil-neutral-spine', 'pil-pelvic-tilt', 'pil-pelvic-curl', 'pil-heel-slide', 'pil-knee-fold', 'pil-toe-tap', 'pil-knee-fallout', 'pil-knee-sway', 'pil-chest-lift', 'pil-hundred-prep', 'pil-hundred', 'pil-half-roll-back', 'pil-roll-up', 'pil-leg-circle', 'pil-rolling-ball', 'pil-single-leg-stretch', 'pil-double-leg-stretch', 'pil-scissors', 'pil-double-straight-leg', 'pil-criss-cross', 'pil-corkscrew', 'pil-neck-pull', 'pil-teaser-prep', 'pil-teaser', 'pil-hip-circle', 'pil-seal', 'pil-spine-stretch', 'pil-saw', 'pil-spine-twist', 'pil-dart', 'pil-swan-prep', 'pil-swimming', 'pil-single-leg-kick', 'pil-double-leg-kick', 'pil-shoulder-bridge', 'pil-side-kick', 'pil-side-up-down', 'pil-side-circles', 'pil-inner-thigh-lift', 'pil-mermaid', 'pil-side-bend-prep', 'pil-side-bend', 'pil-leg-pull-front', 'pil-back-support', 'pil-leg-pull-back', 'pil-kneeling-side-kick', 'pil-push-up', 'pil-wall-roll-down', 'pil-wall-bridge', 'pil-footwork', 'pil-toy-soldier', 'pil-dumb-waiter', 'pil-bow-and-arrow', 'pil-standing-leg-circle', 'shoulder-turn', 'face-down-arm-lift', 'face-down-arm-turn', 'ceiling-reach', 'seated-arm-raise', 'cat-cow', 'cobra', 'down-dog', 'hip-flexor', 'pigeon', 'ham-stretch', 'quad-stretch', 'calf-stretch', 'butterfly', 'figure-four', 'open-book', 'leg-swings', 'doorway-stretch', 'clamshell', 'arm-circles', 'single-leg-balance'].map(n => `./img/moves/pose/${n}.png`)]; // the harder versions on two headstand pages
 
+// Drawings not on the phone yet. One that fails is tried again the next time the app opens with a connection (2.49, review 83).
+async function getArt(art) {
+  const have = new Set((await art.keys().catch(() => [])).map(r => new URL(r.url).pathname));
+  const need = ART_FILES.filter(f => !have.has(new URL(f, self.location.href).pathname));
+  let full = false;
+  const one = async f => { if (full) return; try { const res = await fetch(new Request(f + '?v=' + ART_VERSION, { cache: 'reload' })); if (res.ok) await art.put(f, res); } catch (e) { if (e?.name === 'QuotaExceededError') full = true; } };
+  await Promise.all(Array.from({ length: 8 }, async () => { while (need.length && !full) await one(need.shift()); }));
+}
+let filling = null;
+
 // Each file is fetched with ?v=<version> so GitHub's CDN can't hand back a stale copy
 // from before the release, then stored under its plain address.
 self.addEventListener('install', e => {
@@ -54,11 +64,7 @@ self.addEventListener('install', e => {
       if (res.ok) await data.put(f, res);
     }).map(x => x.catch(() => {}))); // 2.15: a big file that fails on a weak connection no longer fails the whole install; it is kept on first use instead
     const art = await caches.open(ART);
-    await Promise.all(ART_FILES.map(async f => {
-      if (await art.match(f)) return;
-      const res = await fetch(new Request(f + '?v=' + ART_VERSION, { cache: 'reload' }));
-      if (res.ok) await art.put(f, res); // a drawing that fails to download never blocks the update
-    }));
+    await getArt(art); // a drawing that fails to download, or doesn't fit, never blocks the update (2.49)
   })());
 });
 
@@ -69,7 +75,10 @@ self.addEventListener('activate', e => {
   })());
 });
 
-self.addEventListener('message', e => { if (e.data === 'SKIP_WAITING') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data === 'FILL_ART') e.waitUntil(filling ||= caches.open(ART).then(getArt).catch(() => {}).finally(() => { filling = null; }));
+});
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -81,7 +90,7 @@ self.addEventListener('fetch', e => {
       const upc = await caches.open(UPC), hit = await upc.match(req, { ignoreSearch: true });
       if (hit) return hit;
       const res = await fetch(new Request(req.url.split('?')[0] + '?v=' + UPC_VERSION, { cache: 'reload' }));
-      if (res.ok) await upc.put(req.url.split('?')[0], res.clone());
+      if (res.ok) await upc.put(req.url.split('?')[0], res.clone()).catch(() => {}); // a full phone still gets its answer (2.49)
       return res;
     }
     const hit = (await cache.match(req, { ignoreSearch: true })) || (await (await caches.open(DATA)).match(req, { ignoreSearch: true }))
@@ -91,7 +100,7 @@ self.addEventListener('fetch', e => {
     const path = './' + new URL(req.url).pathname.split('/').slice(-2).join('/'), keep = DATA_FILES.includes(path) ? [DATA, DATA_VERSION] : new URL(req.url).pathname.includes('/img/') ? [ART, ART_VERSION] : null;
     if (!keep) return fetch(req);
     const res = await fetch(new Request(req.url.split('?')[0] + '?v=' + keep[1], { cache: 'reload' }));
-    if (res.ok) await (await caches.open(keep[0])).put(req.url.split('?')[0], res.clone());
+    if (res.ok) await (await caches.open(keep[0])).put(req.url.split('?')[0], res.clone()).catch(() => {});
     return res;
   })());
 });

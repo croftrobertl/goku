@@ -390,6 +390,8 @@ async function registerSW() {
       w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ready(); });
     });
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloadOnChange) { reloadOnChange = false; location.reload(); } });
+    // 2.49 (review 83): drawings that couldn't download earlier are fetched quietly now.
+    if (navigator.onLine !== false) setTimeout(() => reg.active?.postMessage('FILL_ART'), 8000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !goku.busy) reg.update().catch(() => {}); });
   } catch { /* offline first load or file:// — the app still runs */ }
 }

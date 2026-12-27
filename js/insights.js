@@ -86,7 +86,7 @@ export function liftHistory(sessions, exId) {
 // Beating the ghost (more total reps than the session before) twice running at one gravity.
 const total = s => s.data.sets.reduce((a, set) => a + set.stages.reduce((b, x) => b + x.reps, 0), 0);
 export function progression(sessions, g) {
-  const at = sessions.filter(s => s.data.gravity === g);
+  const at = sessions.filter(s => s.data.gravity === g && !s.data.starter); // Starter Workouts have no ghost to beat (2.49)
   if (at.length < 3) return null;
   const [a, b, c] = at.slice(-3).map(total);
   return b > a && c > b ? { latest: at[at.length - 1], reps: [a, b, c] } : null;

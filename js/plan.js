@@ -73,7 +73,9 @@ export function starterCard(p, circuit, sessions, weekCount) {
 }
 // Comeback: four or more Easy circuits in the last 14 days earns the offer to step up.
 export const comebackReady = (p, sessions, today) => planId(p) === 'comeback' && (p.settings.gravity || 50) === 10
-  && sessions.filter(s => !s.data.starter && s.data.gravity === 10 && s.day >= addDays(today, -13)).length >= 4;
+ && easySpread(sessions, today);
+// 2.49 (review 83): "two solid weeks" means Easy circuits on at least four days, spread over 10 days or more.
+const easySpread = (sessions, today) => { const d = [...new Set(sessions.filter(s => !s.data.starter && s.data.gravity === 10 && s.day >= addDays(today, -13)).map(s => s.day))].sort(); return d.length >= 4 && d.at(-1) >= addDays(d[0], 9); };
 export const comebackNote = (p, sessions, today) => planId(p) !== 'comeback' ? '' : comebackReady(p, sessions, today)
   ? '<div class="ghost">Two solid weeks at Easy. Step up to Medium?<button class="cta2" id="stepUp" style="width:100%;margin-top:8px">Yes, step up</button></div>'
   : '<p class="sub" style="margin-top:8px">Comeback: starting at Easy. After two solid weeks, Goku offers the next level.</p>';

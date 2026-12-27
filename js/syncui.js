@@ -205,7 +205,7 @@ async function historyFlow(p) {
     } catch (err) { return fail(err.message); }
     const days = back.entries.map(x => x.day).filter(d => d > '1970-01-01').sort(), n = back.entries.length;
     const choice = await ask(`Restore ${label}?`, `<b>${esc(back.prof.name)}</b><br>${n.toLocaleString('en-US')} entr${n === 1 ? 'y' : 'ies'}${days.length ? ` · ${esc(span(days[0], days.at(-1)))}` : ''}<br><br>
-      <b>Merge</b> keeps everything here and brings back anything that's missing.<br>
+      <b>Merge</b> keeps everything here and brings back what's missing: days, foods, and the sets and lists you made.<br>
       <b>Replace</b> makes this profile exactly what it was that day, on every phone that syncs it.<br><br>
       Goku saves a copy of right now first, so you can undo this.`, [{ label: 'Merge', value: 'merge' }, { label: 'Replace', value: 'replace' }], { nobal: true });
     if (!choice) { back2(); return; }

@@ -38,7 +38,7 @@ function firstRecord(sessions) {
       const k = set.exId + '|' + st.label;
       mine[k] = Math.max(mine[k] ?? 0, st.reps);
     }
-    if (Object.entries(mine).some(([k, r]) => k in best && r > best[k])) return s.day;
+    if (Object.entries(mine).some(([k, r]) => k in best && best[k] > 0 && r > best[k])) return s.day; // a version skipped last time has no score to beat (2.49)
     for (const [k, r] of Object.entries(mine)) best[k] = Math.max(best[k] ?? 0, r);
   }
   return null;

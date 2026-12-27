@@ -75,7 +75,7 @@ function mergedHours(spans) {
 }
 
 export function parseHealth(text, p) {
-  const sleep = {}, spans = {}, workouts = [], seen = {};
+  const sleep = {}, spans = {}, asleep = [], workouts = [], seen = {};
   let bad = 0;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim(); if (!line || line.startsWith('#')) continue;
@@ -85,7 +85,7 @@ export function parseHealth(text, p) {
     if (type === 'sleep') {
       if (DAYRX.test(f[1]) && isFinite(+f[2])) { sleep[f[1]] = Math.max(sleep[f[1]] || 0, +f[2]); continue; }
       const a = when(f[1]), b = when(f[2]);
-      if (a && b && b > a && b - a < 16 * 3600000) { (spans[dayKey(b, 0, p.tz)] ||= []).push([a, b]); continue; } // a night counts toward the morning you woke
+      if (a && b && b > a && b - a < 16 * 3600000) { asleep.push([a, b]); continue; }
     } else if (type === 'workout') {
       if (DAYRX.test(f[1]) && isFinite(+f[3])) {
         const w = { day: f[1], kind: kindFor(f[2]), minutes: Math.round(+f[3]) }, k = `${w.day}:${w.kind}:${w.minutes}`;
@@ -96,6 +96,13 @@ export function parseHealth(text, p) {
     }
     bad++;
   }
+  // A night counts toward the morning you woke. A watch splits it into stages, so stages less than 3 hours apart are one
+  // night and are filed together (2.49, review 83): the ones that end before midnight used to land on the day before.
+  asleep.sort((x, y) => x[0] - y[0]);
+  let night = [], end = 0;
+  const file = () => { if (night.length) (spans[dayKey(end, 0, p.tz)] ||= []).push(...night); night = []; end = 0; };
+  for (const s of asleep) { if (night.length && s[0] - end > 3 * 3600000) file(); night.push(s); end = Math.max(end, s[1]); }
+  file();
   for (const [d, list] of Object.entries(spans)) sleep[d] = Math.max(sleep[d] || 0, mergedHours(list));
   const nights = Object.entries(sleep).filter(([, h]) => h > 0 && h <= 16).map(([day, h]) => ({ day, hours: round(h, 2) }));
   return { nights, workouts: workouts.filter(w => w.minutes > 0 && w.minutes <= 1440 && DAYRX.test(w.day)), bad };

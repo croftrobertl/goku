@@ -85,7 +85,7 @@ export const avatarName = p => {
 };
 
 // The picker, shared by setup and Settings. Buttons carry data-avatar="type:id".
-export function avatarPicker(p) {
+export function avatarPicker(p, synced = false) {
   const cur = p.avatar || { type: 'initial' };
   const on = (t, id) => cur.type === t && (id === undefined || cur.id === id);
   const self = { ...p, avatar: null };
@@ -113,8 +113,8 @@ export function avatarPicker(p) {
     <p class="lbl" style="margin-top:12px">Your photo</p>
     <div class="row" style="justify-content:flex-start;gap:12px">
       ${cur.type === 'photo' ? avatarHTML(p, 44) : ''}
-      <label class="cta2 filebtn">${cur.type === 'photo' ? 'Change photo' : 'Choose a photo'}<input type="file" accept="image/*" data-avatar-photo hidden></label></div>
-    <p class="note">A photo stays on this phone and in your backups only.</p>`;
+      <label class="cta2 filebtn">${cur.type === 'photo' ? 'Change photo' : 'Choose a photo'}<input type="file" accept="image/*" data-avatar-photo></label></div>
+    <p class="note">${synced ? 'Your photo is locked with your password, then synced to your other phones. Nobody else can see it.' : 'A photo stays on this phone and in your backups only.'}</p>`;
 }
 
 // Applies a picker tap to a profile. Returns true if something changed.

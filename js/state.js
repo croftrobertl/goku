@@ -3,6 +3,7 @@ import { ACTIVITIES } from './activity.js';
 import * as db from './db.js';
 import { dayKey, zoneOf } from './time.js';
 import { joins, stampDay } from './daymerge.js';
+import { changedParts, partOf, setPart, joinProfile } from './profmerge.js';
 
 export const KINDS = {
   engine: { label: 'Strength and conditioning', theme: 'Gravity chamber', accent: '#5ea4ff', initial: 'D' },
@@ -90,6 +91,7 @@ export async function loadProfiles() {
   // Symptom check-ins (1.9) start off for practice-log profiles made before they existed.
   for (const p of S.profiles) if (p.kind === 'perf' && p.modules && !('gut' in p.modules)) { p.modules.gut = false; await db.put('profiles', p); }
   for (const p of S.profiles) if (!p.restLog) { noteRest(p); await db.put('profiles', p); } // 2.40: today's rule covers everything so far
+  S.profiles.forEach(noteAgreed);
   return S.profiles;
 }
 
@@ -97,17 +99,52 @@ export const profile = () => S.profiles.find(p => p.id === S.current) || null;
 
 // 2.36 (review 55): passcode changes and tries stay on this phone and never sync, so they save without counting as an
 // edit. Stamping them as edits made an unlock refuse, then overwrite, a newer change from another phone.
-export async function saveLock(p) {
-  await db.put('profiles', p);
-  const i = S.profiles.findIndex(x => x.id === p.id);
-  if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
+export const saveLock = p => writeProfile(p, false);
+export const saveProfile = p => { noteRest(p); return writeProfile(p, true); };
+
+// 2.49 (review 83): each window remembers the copy it last read or wrote. A save changes only the parts that differ from it,
+// so a second window, or a change that just came from another phone, is never put back to what this window had.
+const agreed = new Map();
+export const noteAgreed = p => { agreed.set(p.id, structuredClone(p)); };
+function keepInList(p) { const i = S.profiles.findIndex(x => x.id === p.id); if (i >= 0) S.profiles[i] = p; else S.profiles.push(p); }
+// What is stored now, brought into p without touching what p changed and hasn't saved. Returns the parts p changed.
+function catchUp(p, disk) {
+  const was = agreed.get(p.id) || disk; if (!was || !disk) return [];
+  const mine = changedParts(was, p), held = new Set(mine);
+  for (const k of changedParts(p, disk)) if (!held.has(k)) { const v = partOf(disk, k); setPart(p, k, v === undefined ? undefined : structuredClone(v)); }
+  if (JSON.stringify(p.lock) === JSON.stringify(was.lock) && disk.lock) p.lock = structuredClone(disk.lock);
+  if (disk.pt) p.pt = { ...disk.pt }; else delete p.pt;
+  p.updatedAt = Math.max(p.updatedAt || 0, disk.updatedAt || 0);
+  return mine;
 }
-export async function saveProfile(p) {
-  noteRest(p);
-  p.updatedAt = Math.max(Date.now(), (p.updatedAt || 0) + 1); // 2.45: always newer than the copy it changes, even when another phone's clock runs ahead
-  await db.put('profiles', p);
-  const i = S.profiles.findIndex(x => x.id === p.id);
-  if (i >= 0) S.profiles[i] = p; else S.profiles.push(p);
+async function writeProfile(p, edit) {
+  let copy;
+  await db.putProfile(p.id, disk => {
+    const mine = catchUp(p, disk), now = Math.max(Date.now(), (p.updatedAt || 0) + 1); // 2.45: always newer than the copy it changes, even when another phone's clock runs ahead
+    if (mine.length) { p.pt ||= {}; for (const k of mine) p.pt[k] = Math.max(now, (p.pt[k] || 0) + 1); }
+    if (edit || mine.length) p.updatedAt = now;
+    return copy = structuredClone(p);
+  });
+  agreed.set(p.id, copy); keepInList(p);
+}
+// Another window may have saved since: its changes come in before this one syncs or is shown again. True when something was new.
+export async function freshProfile(pid) {
+  const p = S.profiles.find(x => x.id === pid), disk = p && await db.get('profiles', pid); if (!disk) return false;
+  const was = JSON.stringify(p); catchUp(p, disk);
+  agreed.set(pid, structuredClone(disk)); // parts changed here and not saved yet still differ from it, so the next save stamps them
+  return JSON.stringify(p) !== was;
+}
+// A copy from the cloud, joined into this phone's. Returns { got, more } (profmerge.js).
+export async function joinCloud(pid, other, theirs) {
+  const p = S.profiles.find(x => x.id === pid); let out = { got: false, more: false }, copy;
+  await db.putProfile(pid, disk => {
+    const mine = catchUp(p, disk);
+    if (mine.length) { const now = Date.now(); p.pt ||= {}; for (const k of mine) p.pt[k] = now; }
+    out = joinProfile(p, other, theirs);
+    p.updatedAt = Math.max(p.updatedAt || 0, other.updatedAt || 0) + (out.more ? 1 : 0);
+    return copy = structuredClone(p);
+  });
+  agreed.set(pid, copy); return out;
 }
 
 // Names start with a capital letter (2.8.2): "rob" is saved as "Rob".

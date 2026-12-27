@@ -146,5 +146,11 @@ export const putEntry = (id, pid, make) => { wrote(); let made; return withDb(db
   g.onsuccess = () => { made = make(r.result, r.result ? 0 : g.result?.value?.[id] || 0); os.put(made); };
 })).then(wrote).then(() => changed('entries', made)); };
 
+// The same for a profile (2.49): make(what is stored now) returns the copy to store.
+export const putProfile = (id, make) => { wrote(); return withDb(db => run(db, 'profiles', 'readwrite', tx => {
+  const os = tx.objectStore('profiles'), r = os.get(id);
+  r.onsuccess = () => os.put(make(r.result));
+})).then(wrote).then(() => changed('profiles')); };
+
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
   Date.now().toString(36) + Math.random().toString(36).slice(2));

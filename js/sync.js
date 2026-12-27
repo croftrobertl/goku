@@ -9,7 +9,7 @@
 // The newest edit wins (by updatedAt). The server can't read anything; see synccrypto.js.
 import * as db from './db.js';
 import * as K from './synccrypto.js';
-import { S, newProfile, today } from './state.js';
+import { S, newProfile, today, noteAgreed, freshProfile, joinCloud } from './state.js';
 import { joins, joinDays, sameDay, changedAfter } from './daymerge.js';
 
 const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
@@ -88,7 +88,7 @@ export async function signIn(user, password, { recovery = null, newPassword = nu
   if (!existing) {
     const fresh = newProfile(prof.profile.kind, prof.profile.name);
     const p = { ...fresh, ...prof.profile, id: pid, lock: fresh.lock, updatedAt: prof.updatedAt };
-    await db.put('profiles', p); S.profiles.push(p);
+    await db.put('profiles', p); S.profiles.push(p); noteAgreed(p);
   }
   await setLink(pid, { user, token, key: K.b64(raw), since: 0, known: {}, profileHash: '', lastAt: 0, error: '' });
   await syncNow(pid);
@@ -127,6 +127,18 @@ async function run(pid) {
   const p = S.profiles.find(x => x.id === pid); if (!p) return;
   const keys = await K.dataKeys(K.unb64(link.key));
   try {
+    await freshProfile(pid);
+    let got = 0;
+    // 2.49 (review 83): a changed profile first hears what the other phones changed, so the copy it sends already holds both.
+    // Only the profile is taken here; everything else waits for the reply below, after this phone's deletions went up.
+    if (await hashOf(shareable(p)) !== link.profileHash) {
+      const own = await K.rid(keys, PROFILE_ID);
+      for (let since = link.since, more = true; more;) {
+        const res = await call('sync', { since, push: [] }, link.token);
+        const at = link.since; got += await apply(pid, keys, link, res.pull.filter(x => x.rid === own)); link.since = at; // the rest is still to come
+        since = Math.max(since, ...res.pull.map(x => x.seq)); more = res.more;
+      }
+    }
     // 1 what changed here since the last agreement
     const local = await db.byIndex('entries', 'profile', pid), byId = new Map(local.map(e => [e.id, e]));
     const out = [], base = new Map(); // base: the version both sides had, for what changed here since
@@ -136,7 +148,7 @@ async function run(pid) {
     const shared = shareable(p), hash = await hashOf(shared);
     if (hash !== link.profileHash) out.push({ id: PROFILE_ID, updatedAt: p.updatedAt || now, profile: shared });
     // 2 send in batches; every reply also brings what other phones changed
-    let i = 0, more = true, got = 0;
+    let i = 0, more = true;
     const sent = new Set(); // what this run sent; the reply echoes it back, and it isn't news (2.38, review 60: it redrew the screen after every own edit)
     while (i < out.length || more) {
       const batch = []; let bytes = 0;
@@ -185,17 +197,13 @@ async function applyOne(pid, keys, link, x, base) {
   {
       const o = await K.open(keys, x.blob).catch(() => null); if (!o || typeof o.id !== 'string') return 0;
       if (o.id === PROFILE_ID) {
-        const p = S.profiles.find(q => q.id === pid);
-        // 2.36 (review 55): the other phone's copy also wins when nothing shared changed here since the last agreement,
-        // whatever the timestamps say. The profile is updated in place, so a screen left open keeps the new copy, and
-        // a pending time zone change the other phone cancelled is cancelled here too.
-        const untouched = p && await hashOf(shareable(p)) === link.profileHash;
-        if (p && o.profile && (untouched || (o.updatedAt || 0) > (p.updatedAt || 0))) {
-          for (const k of ['tzNext']) if (!(k in o.profile)) delete p[k]; // optional fields a phone removes; others are kept so an older app can't drop newer data
-          Object.assign(p, o.profile, { id: pid, updatedAt: Math.max(o.updatedAt || 0, p.updatedAt || 0) });
-          await db.put('profiles', p);
-          link.profileHash = await hashOf(shareable(p)); n++;
-        }
+        const p = S.profiles.find(q => q.id === pid); if (!p || !o.profile) return 0;
+        // 2.49 (review 83): the two copies are joined setting by setting (profmerge.js), so neither phone's change is lost. Where
+        // an older Goku left no times, the other copy wins when nothing changed here since the last agreement (2.36), else the newer one.
+        const untouched = await hashOf(shareable(p)) === link.profileHash;
+        const { got, more } = await joinCloud(pid, { ...o.profile, updatedAt: o.updatedAt || 0 }, untouched || (o.updatedAt || 0) > (p.updatedAt || 0));
+        if (more) { link.profileHash = ''; link.again = true; } else link.profileHash = await hashOf(shareable(p)); // what the other copy lacks goes back up
+        if (got) n++;
         return n;
       }
       const mine = await db.get('entries', o.id);

@@ -196,6 +196,21 @@ export function restoreFirst() {
 // its own newer copy or an old deletion.
 // After any restore the routine looks through the library again and adds the moves it lacks (2.45).
 const recheckRoutine = p => p.settings.routine === true && (delete p.settings.routineLib, delete p.settings.routineChest, delete p.settings.routineSix, true);
+// Replace (2.49, review 83): a backup only holds these once they were chosen, so one it lacks was not set that day and goes.
+// Marks that a one-time setup already ran (lookSet, familyGear and the like) stay, and so does this phone's choice about duels.
+const CHOSEN = ['movesGear', 'stretchSet', 'stretchSecs', 'mySets', 'setSwaps', 'setLen', 'hurt', 'steady', 'setVoice', 'stretchCheck', 'coolDown', 'coolSkip', 'stretchGoal', 'stretchChecks', 'joints', 'lastAmt', 'bar', 'plates', 'platesUnit', 'routine'];
+// Merge (2.49, review 83): the lists a person made come back when they are missing here. What is here stays as it is.
+function fillMissing(cur, rest) {
+  let did = false;
+  const s = cur.settings, b = rest.settings || {};
+  const list = (o, k, from, key, max) => { const mine = o[k] || [], have = new Set(mine.map(key)), add = (from || []).filter(x => !have.has(key(x))).slice(0, Math.max(0, max - mine.length)); if (add.length) { o[k] = [...mine, ...add]; did = true; } };
+  const low = x => String(x).toLowerCase();
+  list(s, 'mySets', b.mySets, x => x.id, 12); list(s, 'stacks', b.stacks, x => low(x.name), 10); list(s, 'meds', b.meds, low, 30); list(s, 'pantry', b.pantry, x => low(x.n), 40);
+  if (cur.prizes || rest.prizes) list(cur, 'prizes', rest.prizes, x => x.id, 30);
+  { const mine = s.lastAmt || [], have = new Set(mine.map(x => x[0])), add = (b.lastAmt || []).filter(x => !have.has(x[0])); if (add.length) { s.lastAmt = [...add, ...mine].slice(-300); did = true; } } // oldest first
+  for (const k of ['setLen', 'setSwaps']) for (const [id, v] of Object.entries(b[k] || {})) if (s[k]?.[id] === undefined) { s[k] = { ...s[k], [id]: v }; did = true; }
+  return did;
+}
 export async function applyBackup(cur, prof, entries, choice) {
   const { lockRemember, ...rest } = prof;
   const mine = await db.byIndex('entries', 'profile', cur.id), here = new Map(mine.map(e => [e.id, e]));
@@ -209,13 +224,13 @@ export async function applyBackup(cur, prof, entries, choice) {
       ...(rest.kid ? { kid: rest.kid } : {}), ...(rest.prizes ? { prizes: rest.prizes } : {}), ...(rest.encore ? { encore: rest.encore } : {}), // 2.33: kid mode and the prize list come back too
       ...(rest.plan && cur.kind === 'engine' ? { plan: rest.plan } : {}), // 2.36 (review 55): and the starting plan
       // Duels stay as chosen on this phone, and an older backup without a Home layout keeps this one.
-      settings: { ...cur.settings, ...Object.fromEntries(Object.entries(rest.settings).filter(([k, v]) => (v !== null || ['kcalTarget', 'proteinTarget'].includes(k)) && k !== 'duel' && !(['homeOrder', 'homeHidden'].includes(k) && !v.length))) } });
+      settings: { ...Object.fromEntries(Object.entries(cur.settings).filter(([k]) => !CHOSEN.includes(k))), ...Object.fromEntries(Object.entries(rest.settings).filter(([k, v]) => (v !== null || ['kcalTarget', 'proteinTarget', 'weekPlan'].includes(k)) && k !== 'duel' && !(['homeOrder', 'homeHidden'].includes(k) && !v.length))) } });
     if (rest.tz) { if (rest.tzNext) cur.tzNext = rest.tzNext; else delete cur.tzNext; }
     recheckRoutine(cur); await saveProfile(cur);
   } else {
     await db.putMany('entries', entries.filter(e => !here.has(e.id) || (e.updatedAt || 0) > (here.get(e.id).updatedAt || 0))
       .map(e => here.has(e.id) ? e : { ...e, updatedAt: now }));
-    if (recheckRoutine(cur)) await saveProfile(cur);
+    const filled = fillMissing(cur, rest); if (recheckRoutine(cur) || filled) await saveProfile(cur);
   }
 }
 
@@ -331,7 +346,7 @@ function aboutRows(p) {
 function avatarSheet(p) {
   const { el, close } = overlay(`<div class="row"><h1>Avatar</h1><button class="cta2" id="x" data-close>Close</button></div>
     <div class="scroll" id="av"></div>`, { label: 'Choose an avatar' });
-  const draw = () => { el.querySelector('#av').innerHTML = avatarPicker(p); };
+  const draw = async () => { const synced = !!(await getLink(p.id).catch(() => null))?.token; el.querySelector('#av').innerHTML = avatarPicker(p, synced); };
   el.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') { close(); window.goku.render(); return; }
