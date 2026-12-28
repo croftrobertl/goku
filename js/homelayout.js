@@ -1,24 +1,26 @@
 // Edit Home: each profile can reorder and hide its Home cards (Settings → Home cards).
 // Cards that only appear when relevant (a recap, a level-up) keep their place in the order.
-import { saveProfile } from './state.js';
+import { saveProfile, on } from './state.js';
 import { esc, overlay, guard } from './ui.js';
 import { W, skinOf } from './skins.js';
 import { movesOn, homeWord } from './plan.js';
 
 // [id, name, can hide?] in the default order.
 export const CARDS = {
-  engine: [['risk', 'Streak at risk', true], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Arc recap', true], ['coach', 'Coach questions', true], ['levelup', 'Level up', true],
-    ['nudge', 'Coach nudge', true], ['qfeel', 'One-tap check-in', true], ['chamber', "Today's workout", false], ['restday', 'Rest day', true], ['joints', 'Next-day joint check', true], ['stretch', 'Stretching', true], ['circuit', 'Circuit', true], ['fuelnow', 'Fuel now', true], ['scouter', 'Scouter', true], ['duel', 'Duel', true], ['streak', 'Streak', true],
-    ['activity', 'Other training', true], ['senzu', 'Body map', true], ['compare', 'This week vs last week', true], ['trend', 'Training trend', true], ['weight', 'Weight trend', true], ['feelgrid', 'Check-ins, last 2 weeks', true], ['stats', 'Last session and food', true], ['foodweek', 'Food this week', true],
-    ['sleep', 'Sleep note', true], ['fuel', 'Fuel ranges', true], ['timing', 'Fuel timing', true], ['saga', 'Saga map', true], ['hardsets', 'Hard sets', true]],
-  perf: [['risk', 'Streak at risk', true], ['ready', 'Scouter and readiness', false], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Arc recap', true], ['coach', 'Coach questions', true],
+  engine: [['risk', 'Streak at risk', true], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Last week', true], ['coach', 'Coach questions', true], ['levelup', 'Level up', true],
+    ['nudge', 'Coach nudge', true], ['qfeel', 'One-tap check-in', true], ['chamber', "Today's workout", false], ['restday', 'Rest day', true], ['joints', 'Next-day joint check', true], ['stretch', 'Stretching', true], ['fuelnow', 'Fuel now', true], ['scouter', 'Scouter', true], ['duel', 'Duel', true], ['streak', 'Streak', true],
+    ['activity', 'Other training', true], ['senzu', 'Body map', true], ['compare', 'This week vs last week', true], ['trend', 'Training trend', true], ['weight', 'Weight trend', true], ['feelgrid', 'Check-ins, last 2 weeks', true],
+    ['sleep', 'Sleep note', true], ['fuel', 'Fuel ranges', true], ['timing', 'Fuel timing', true], ['saga', 'Saga map', true]],
+  perf: [['risk', 'Streak at risk', true], ['ready', 'Scouter and readiness', false], ['balls', 'Dragon Ball news', true], ['wish', "Shenron's wish", true], ['recap', 'Last week', true], ['coach', 'Coach questions', true],
     ['comp', 'Competition countdown', true], ['care', 'Care check', false], ['restday', 'Rest day', true], ['joints', 'Next-day joint check', true], ['stretch', 'Stretching', true], ['fuelnow', 'Fuel now', true], ['week', 'This week', true], ['duel', 'Duel', true], ['streak', 'Streak', true],
-    ['today', 'Today', true], ['skills', 'Skill tree', true], ['compare', 'This week vs last week', true], ['trend', 'Training trend', true], ['feelgrid', 'Check-ins, last 2 weeks', true], ['foodweek', 'Food this week', true], ['fuel', 'Fuel ranges', true],
+    ['today', 'Today', true], ['skills', 'Skill tree', true], ['compare', 'This week vs last week', true], ['trend', 'Training trend', true], ['feelgrid', 'Check-ins, last 2 weeks', true], ['fuel', 'Fuel ranges', true],
     ['timing', 'Fuel timing', true], ['saga', 'Saga map', true], ['longday', 'Long day tip', true]],
 };
 
+// The fuel cards live in Nutrition (2.51, review 86). They stay here only for a profile that has Nutrition turned off.
+const cardsOf = p => CARDS[p.kind].filter(c => !['fuel', 'timing'].includes(c[0]) || !on(p, 'nutrition'));
 const order = p => {
-  const ids = CARDS[p.kind].map(c => c[0]), saved = (p.settings.homeOrder || []).filter(id => ids.includes(id));
+  const ids = cardsOf(p).map(c => c[0]), saved = (p.settings.homeOrder || []).filter(id => ids.includes(id));
   // A card added in a later version slots in after its neighbor in the default order.
   const out = [...saved];
   ids.forEach((id, i) => { if (out.includes(id)) return;
@@ -29,7 +31,7 @@ const hidden = p => new Set((p.settings.homeHidden || []).filter(id => CARDS[p.k
 
 // Home (2.5) starts simple: a Today / Stats switch, with the game cards on their own Saga screen.
 // Within each, the person's order holds. Cards not listed here are Today cards.
-const STATS = ['week', 'recap', 'streak', 'compare', 'senzu', 'trend', 'weight', 'feelgrid', 'hardsets', 'stats', 'foodweek', 'skills', 'timing'];
+const STATS = ['week', 'recap', 'streak', 'compare', 'senzu', 'trend', 'weight', 'feelgrid', 'skills', 'timing'];
 const SAGA = ['saga', 'balls', 'wish', 'duel', 'scouter'];
 const sectionOf = id => SAGA.includes(id) ? 'saga' : STATS.includes(id) ? 'stats' : 'today';
 let view = 'today'; // which Home section is on screen: today, stats, or saga (the Saga screen)
@@ -40,7 +42,9 @@ export const homeView = () => view;
 // in place. Which rows are open survives a redraw, so logging inside one doesn't close it.
 const openRows = new Set();
 const text = html => (html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/)?.[1] || '').replace(/<[^>]+>/g, '').trim();
-const row = (id, html, [label, summary]) => `<details class="hrow" data-row="${id}"${openRows.has(id) ? ' open' : ''}>
+export const openRow = id => openRows.add(id);
+export const isHidden = (p, id) => hidden(p).has(id);
+export const row = (id, html, [label, summary]) => `<details class="hrow" data-row="${id}"${openRows.has(id) ? ' open' : ''}>
   <summary><b>${esc(label)}</b><span>${esc(summary ?? text(html))}</span></summary><div class="hrowbody">${html}</div></details>`;
 export function bindRows(root) {
   root.querySelectorAll('details.hrow').forEach(d => d.addEventListener('toggle', () => { if (d.open) openRows.add(d.dataset.row); else openRows.delete(d.dataset.row); }));
@@ -79,7 +83,7 @@ export function editHome(p, onDone = () => window.goku.render()) {
     <button class="cta2" id="reset" style="width:100%;margin-top:8px">Back to the default order</button>`, { label: `${homeWord(p)} cards` });
   // Card names follow the skin (2.8): "Saga map" is "Tour map" under Encore.
   const SKINNED = { balls: () => `${W('ball')} news`, wish: () => `${W('wisher')}${skinOf(p) === 'dbz' ? "'s" : ''} wish`, chamber: () => "Today's workout",
-    scouter: () => W('scouter'), ready: () => W('readiness'), saga: () => W('sagaMap'), recap: () => `${W('arc')} recap` };
+    scouter: () => W('scouter'), ready: () => W('readiness'), saga: () => W('sagaMap') };
   const name = id => { const c = CARDS[p.kind].find(x => x[0] === id); return SKINNED[id] ? [c[0], SKINNED[id](), c[2]] : c; };
   const draw = () => {
     el.querySelector('#f').innerHTML = `<ul class="list editlist">${ids.map((id, i) => `<li>
@@ -97,7 +101,7 @@ export function editHome(p, onDone = () => window.goku.render()) {
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') { close(); return onDone(); }
-    if (b.id === 'reset') { ids.splice(0, ids.length, ...CARDS[p.kind].map(c => c[0])); await save(); // only the order: cards that were hidden stay hidden (2.45)
+    if (b.id === 'reset') { ids.splice(0, ids.length, ...cardsOf(p).map(c => c[0])); await save(); // only the order: cards that were hidden stay hidden (2.45)
       return draw(); }
     if (b.dataset.mv) {
       const i = +b.dataset.mv, j = i + +b.dataset.by;

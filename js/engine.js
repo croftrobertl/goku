@@ -9,19 +9,18 @@ import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volum
 import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
 import { logActivity, minutesOf, activityRows, editActivityById } from './activity.js';
-import { trainedOn, loggedEntries, records, recordFor, progression, GROUPS, liftHistory, scoreOf, scoreKey } from './insights.js';
-import { openNutritionDay, nutritionDays, dayTotals, foodWeekCard } from './nutrition.js';
+import { trainedOn, loggedEntries, records, recordFor, progression, liftHistory, scoreOf, scoreKey } from './insights.js';
+import { openNutritionDay, nutritionDays } from './nutrition.js';
 import { streakCard, recapCard, recapData, bindShared, riskCard, restCard, kiGauge, quickFeelCard } from './homecards.js';
 import { trendCard } from './trend.js';
 import { weightCard, bindWeight, syncWeigh, weightOn } from './weight.js';
 import { scouterCard } from './scouter.js';
 import { sagaCard, bindSaga, arcsOf } from './saga.js';
-import { homeLayout, bindRows, workSwitch } from './homelayout.js';
+import { homeLayout, bindRows, workSwitch, row, isHidden } from './homelayout.js';
 import { pickMove, showMove, howBtn, moveFor, equipName, addMove, moveData, inCircuit, isSaved, ownFor } from './movepicker.js';
 import { moveRows, deleteMove, goalFor, secs } from './moverun.js';
 import { GROUPS as MOVE_GROUPS, MOVES, EQUIP, CARE, LEVELS, moveById, kindOf, sidedOf } from './moves.js';
 import { FAMILY_DB, nextDb } from './gear.js';
-import { figureSVG } from './figure.js';
 import { routineOn, routineSets, routineShown, showRoutine, routineCircuit, routineCard, routineStep, amountText, BEND, fillStep } from './routine.js';
 import { movesOn, homeWord, planId, onHold, trainOff, starterOn, starterSets, moveGoal, holdCard, moveCard, starterCard, starterReady, comebackNote, MOVE_TARGET, MOVE_STEP } from './plan.js';
 import { artOf, miniMap, musclesReady, bodyWork, bodyMapCard, bindBodyMap, musclesOf, workedCard, stretches, REGIONS } from './muscles.js';
@@ -193,7 +192,7 @@ const capText = (rounds, rest, cap) => `${rounds} rounds · ${rest} s rest · <s
 export async function trainByFeel(circuit, again = false) { // again: Same As Last Time, with that workout's own moves
   const p = profile(), levels = [10, 20, 50, 100];
   const sessions = await sessionsInOrder(), last = lastOf(sessions), lib = await library(p);
-  const base = again ? circuit : withHold(await plannedCircuit(p)); let swaps = await swapsToday(p);
+  let base = again ? circuit : withHold(await plannedCircuit(p)); let swaps = await swapsToday(p);
   circuit = swapIn(p, base, swaps, lib);
   await musclesReady().catch(() => {}); // the muscle maps on rows without a drawing
   let g = p.settings.gravity || 50;
@@ -206,19 +205,23 @@ export async function trainByFeel(circuit, again = false) { // again: Same As La
     // 2.16 (review 10): the level on top with one line about it, then the moves with last time's reps, so you know what you're about to do and what to beat.
     const moveRow = e => { const st = e.data.stages.slice(0, depth), got = st.map(x => last[e.id + '|' + x.label]).filter(Boolean).map(x => e.hold ? x.secs && secs(x.secs) : x.reps).filter(Boolean);
       const m = moveFor(e.data), key = (e.was || e).id;
-      return `<li><button class="itemrow" data-swapmv="${esc(key)}" aria-haspopup="dialog">${thumb(m?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>${e.was ? `In place of ${esc(e.was.data.name)}` : got.length ? `Last time ${got.join(', ')} · beat ${got[0]}` : esc(st.map(x => x.label).join(' → ')) || 'New for you'}</span></span></button></li>`; };
+      return `<li><button class="itemrow" data-swapmv="${esc(key)}" aria-haspopup="dialog">${thumb(m?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>${e.was ? `In place of ${esc(e.was.data.name)}` : got.length ? `Last time ${got.join(', ')} · beat ${got[0]}` : esc(st.map(x => x.label).join(' → ')) || 'New for you'}</span></span></button>${m ? howBtn(m.id, e.data.name) : ''}</li>`; };
     const outRow = e => `<li><button class="itemrow leftout" data-swapmv="${esc(e.id)}" aria-haspopup="dialog">${thumb(moveFor(e.data)?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>Left out today</span></span></button></li>`;
     el.querySelector('#tf').innerHTML = `<div class="seg grav" role="group" aria-label="Level" style="margin-top:8px">${levels.map(x => `<button data-lv="${x}" aria-pressed="${x === g}">${lvl(x)}</button>`).join('')}</div>
       <p class="sub" style="text-align:center;margin-top:8px" data-raw>${lvl(g)}: ${capText(rounds, rest, cap)} · ${depthText(depth)}</p>
       <section class="card" style="margin-top:10px"><p class="lbl">${p.settings.shuffleSeed ? 'Shuffled circuit' : 'Density circuit'} <span class="sub" data-raw>· ${circuit.length} move${circuit.length === 1 ? '' : 's'}</span></p>
         <ul class="list wmoves">${circuit.map(moveRow).join('')}${base.filter(e => swaps[e.id] === '').map(outRow).join('')}</ul>
-        <p class="sub" style="text-align:center">Tap a move to swap it for today.</p></section>
+        <p class="sub" style="text-align:center">Tap a move to swap it for today.</p>
+        ${!again && on(p, 'shuffle') ? '<p class="shufline"><button class="link" id="shuffle">Shuffle the Moves</button></p>' : ''}
+        ${limitsNote(p)}</section>
       <p class="sub" style="text-align:center;margin-top:10px" data-raw>${ghost ? `Ghost to beat: ${sessionTotal(ghost)} reps in ${Math.round(minutes(ghost))} min on ${prettyDay(ghost.day)}.` : `Your first ${lvl(g)} workout sets the reps to beat.`}</p>`;
   };
   el.addEventListener('click', guard(async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'x') { close(); return changed && window.goku.render(); }
     if (b.dataset.lv) { g = +b.dataset.lv; return draw(); }
+    if (b.dataset.how) return showMove(b.dataset.how);
+    if (b.id === 'shuffle') { await shuffleOn(p); base = withHold(await plannedCircuit(p)); swaps = await swapsToday(p); circuit = swapIn(p, base, swaps, lib); changed = true; draw(); announce('New moves'); return el.querySelector('#shuffle')?.focus({ preventScroll: true }); }
     if (b.dataset.swapmv) {
       const id = b.dataset.swapmv, e = base.find(x => x.id === id); if (!e) return;
       const now = swaps[id], cur = now ? moveById(now)?.name || e.data.name : e.data.name, was = e.data.name, sub = m => [m.equip === 'bw' ? 'No equipment' : equipName(m.equip), LEVELS[m.level]].join(' · ');
@@ -237,11 +240,29 @@ export async function trainByFeel(circuit, again = false) { // again: Same As La
   draw();
 }
 
+const limitsNote = p => p.about?.limits ? `<p class="note">Your notes: ${esc(p.about.limits)}. Swap or skip anything that hurts.</p>` : '';
+const shuffleOn = async p => { p.settings.shuffleSeed = (p.settings.shuffleSeed || 0) + 1; await saveProfile(p); };
+// Starter workouts have no levels, so they start straight from the card. This list holds their how-to buttons and Shuffle (2.51, review 86).
+async function movesSheet(circuit) {
+  const p = profile(); await musclesReady().catch(() => {}); let changed = false;
+  const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">Today's Moves</h1><button class="cta2" id="x" data-close>Close</button></div><div class="scroll" id="tm"></div>`, { label: "Today's Moves" });
+  const draw = () => { el.querySelector('#tm').innerHTML = `<section class="card" style="margin-top:10px"><ul class="list wmoves">${circuit.map(e => { const m = moveFor(e.data);
+      return `<li>${thumb(m?.id)}<span class="lst"><b data-raw>${esc(e.data.name)}</b><br><span class="chain" data-raw>${esc(e.data.stages[0]?.label || '')}</span></span>${m ? howBtn(m.id, e.data.name) : ''}</li>`; }).join('')}</ul>
+    ${on(p, 'shuffle') && !routineOn(p) ? '<p class="shufline"><button class="link" id="shuffle">Shuffle the Moves</button></p>' : ''}${limitsNote(p)}</section>`; };
+  el.addEventListener('click', guard(async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'x') { close(); return changed && window.goku.render(); }
+    if (b.dataset.how) return showMove(b.dataset.how);
+    if (b.id === 'shuffle') { await shuffleOn(p); circuit = await todaysCircuit(p); changed = true; draw(); announce('New moves'); el.querySelector('#shuffle')?.focus({ preventScroll: true }); } }));
+  draw();
+}
+
 // Tap a muscle on the body map (2.36, review 55, from the "Bodymap" health dashboard on Dribbble): when it was last
 // trained, the Library moves that work it, then a few more the person's equipment allows.
-function regionSheet(p, r, body, lib) {
+function regionSheet(p, r, body, lib, hard) {
   const d = body.days[r], works = id => !!musclesOf(id)?.[0].includes(r);
   const when = d == null ? 'Not trained in the last 7 days.' : d === 0 ? 'Trained today.' : `Last trained ${d} day${d === 1 ? '' : 's'} ago.`;
+  const h = hard?.[r] || [0, 0], n = (x, w) => `${x} ${w}${x === 1 ? '' : 's'}`;
+  const did = !hard ? '' : h[0] ? ` You did ${n(h[0], 'hard set')} for it this week.${h[1] ? ` It also helped in ${h[1]} more.` : ''}` : h[1] ? ` It helped in ${n(h[1], 'hard set')} this week.` : ' You did no hard sets for it this week.';
   const mine = lib.map(e => [e, moveFor(e.data)]).filter(([, m]) => m && works(m.id));
   const have = new Set(['bw', 'wall', ...(p.about?.equipment || [])]);
   const more = MOVES.filter(m => works(m.id) && have.has(m.equip) && !mine.some(([, x]) => x.id === m.id)).sort((a, b) => a.level - b.level).slice(0, 4);
@@ -249,7 +270,7 @@ function regionSheet(p, r, body, lib) {
   const row = (m, sub) => { const a = artOf(m.id); return `<li><button class="librow" data-move="${esc(m.id)}"><span class="lthumb${a ? ' art' : ''}" aria-hidden="true">${a ? `<img src="${a.end}" alt="">` : miniMap(m.id)}</span>
     <span class="ltext"><b>${esc(m.name)}</b><span class="chain">${esc(sub)}</span></span></button></li>`; };
   const { el, close } = overlay(`<div class="row"><h1 style="text-align:left">${esc(REGIONS[r])}</h1><button class="cta2" data-close>Close</button></div>
-    <p class="sub">${when}${mine.length || more.length ? ' These moves work it.' : ''}</p>
+    <p class="sub" data-hard>${when}${did}${mine.length || more.length ? ' These moves work it.' : ''}</p>
     <div class="scroll">${mine.length ? `<p class="lbl" style="margin-top:10px">${movesOn(p) ? 'Your moves' : 'In your Library'}</p><ul class="list librows">${mine.map(([e, m]) => row(m, e.data.name !== m.name ? e.data.name : inCircuit(e) ? 'In your circuits' : isSaved(e) ? 'Saved' : 'You have done it')).join('')}</ul>` : ''}
     ${more.length ? `<p class="lbl" style="margin-top:14px">More you can do</p><ul class="list librows">${more.map(m => row(m, gear(m.equip))).join('')}</ul>` : ''}
     ${!mine.length && !more.length ? '<p class="sub">No moves for it with your equipment yet.</p>' : ''}</div>`, { label: REGIONS[r] });
@@ -257,10 +278,18 @@ function regionSheet(p, r, body, lib) {
   return close;
 }
 
+// How much and when to eat today, for the Fuel Guide in Nutrition (2.51, review 86). Today's circuits count as trained; before the first one, the planned circuit stands in.
+function fuelCards(p, sessions, acts) {
+  if (!on(p, 'fuel')) return ['', ''];
+  const t = today(p), cap = GRAVITY[p.settings.gravity || 50][2], raw = sessions.filter(s => s.day === t).reduce((a, s) => a + minutes(s), 0), done = Math.round(raw), trained = Math.round(raw + minutesOf(acts));
+  return [fuelCard(p, (done || cap) + minutesOf(acts), { planned: done ? 0 : cap, hard: (done || cap) + hardMinutes(acts) }), timingCard(p, trained || cap, { open: trained > 0 })];
+}
+export async function fuelGuide(p) { const t = today(p); return fuelCards(p, await entries('session', p), (await entries('activity', p)).filter(a => a.day === t)); }
+
 export async function home() {
   const p = profile();
   const g = p.settings.gravity || 50;
-  const [full, rest, cap, depth] = GRAVITY[g], rounds = setsToday(p, full);
+  const [full, rest, cap] = GRAVITY[g], rounds = setsToday(p, full);
   const circuit = await todaysCircuit(p);
   // The circuit cards and body map draw from the muscle drawing. Home no longer waits for it (2.15): if it isn't loaded yet, it loads in the background and Home redraws once.
   if (!document.getElementById('musbody')) musclesReady().then(() => { if (!window.goku.busy && !document.querySelector('.overlay')) window.goku.render(); }).catch(() => {});
@@ -274,14 +303,8 @@ export async function home() {
   const libNow = await library(p), lastIds = last ? [...new Set((last.data.sets || []).map(x => x.exId))] : [];
   const lastCircuit = lastIds.map(id => libNow.find(e => e.id === id)).filter(Boolean);
   const ghost = ghostFor(sessions, g);
-  const eaten = on(p, 'nutrition') ? await dayTotals(p, today()) : null;
-  // Small trend lines in the Stats tiles (2.10, review 7): the last 8 workouts' pace, and the last 7 days' calories.
-  const paces = sessions.slice(-8).map(s => round(sessionTotal(s) / Math.max(minutes(s), 0.1), 1));
-  const week = eaten ? await Promise.all([6, 5, 4, 3, 2, 1, 0].map(n => dayTotals(p, addDays(today(), -n)))) : [];
-  const done = week.slice(0, 6).filter(d => d.n), kcalAvg = done.length ? Math.round(done.reduce((a, d) => a + d.kcal, 0) / done.length) : null;
   const wk = weekStart(today());
-  const sets = {};
-  for (const s of sessions.filter(s => s.day >= wk)) for (const set of s.data.sets) sets[set.slot] = (sets[set.slot] || 0) + 1;
+  // Hard sets this week for each muscle, told on the body map (2.51, review 86). Each set to failure counts once, drops included.
   const weekCount = sessions.filter(s => s.day >= wk).length;
   const ctx = { sessionsThisWeek: sessions.filter(s => s.day >= addDays(today(), -6)).length };
   // Coach notes from the person's own answers.
@@ -300,16 +323,17 @@ export async function home() {
   // Minutes actually trained today: finished circuits plus other training.
   const duel = await duelCard(p, t);
   const arcs = await arcsOf(p);
-  // Today's circuits as actually trained; before the first one, the planned circuit stands in.
-  const sessMin = Math.round(sessions.filter(s => s.day === t).reduce((a, s) => a + minutes(s), 0));
-  const trainedToday = Math.round(sessions.filter(s => s.day === t).reduce((a, s) => a + minutes(s), 0) + minutesOf(todayActs));
   const libAll = await library(p), exMove = Object.fromEntries(libAll.map(e => [e.id, moveFor(e.data)?.id || null]));
   const singles = all.filter(e => e.type === 'move' && e.day >= addDays(t, -6)).map(e => ({ day: e.day, data: { sets: e.data.sets.map(() => ({ exId: 'move:' + e.data.moveId })) } })); // one move on its own (2.44) works muscles too
   const body = bodyWork([...sessions.filter(s => s.day >= addDays(t, -6)), ...singles], allActs.filter(a => a.day >= addDays(t, -6)), id => id?.startsWith('move:') ? id.slice(5) : exMove[id] || null, t, weekStart(t));
+  let hard = null; if (on(p, 'hypertrophy')) { hard = {}; for (const s of sessions) if (s.day >= wk) for (const x of s.data.sets || []) musclesOf(exMove[x.exId])?.forEach((l, i) => l.forEach(r => { (hard[r] ||= [0, 0])[i]++; })); }
   const prog = progression(sessions, g);
   const showProg = prog && p.coach?.progSeen !== prog.latest.id && !(fresh && feel.v === 'hard');
   const nextG = levels[levels.indexOf(g) + 1];
   const coachHTML = coachCard(p, ctx);
+  // On a day Goku advises rest, the workout is one line, Train Anyway (2.51, review 86). The full card is back on the next normal day.
+  const restHTML = restCard(p, all, t), resting = / data-lead[ >]/.test(restHTML) && !isHidden(p, 'restday') && circuit.length > 0, count = `${circuit.length} move${circuit.length === 1 ? '' : 's'}`, sets3 = setsToday(p, routineOn(p) ? routineSets(p) : starterSets(p));
+  const anyway = html => resting ? row('chamber', html, ['Train Anyway', starterOn(p) ? `${count} · ${sets3} set${sets3 === 1 ? '' : 's'}` : `${lvl(g)} · ${count} · ${rounds} rounds`]) : html;
   const weekMin = sessions.filter(s => s.day >= wk).reduce((a, s) => a + minutes(s), 0) + minutesOf(allActs.filter(a => a.day >= wk && a.data.kind !== 'stretch')) + cardioMinutes(all.filter(e => e.type === 'move' && e.day >= wk)); // Move More counts workouts and anything logged
   // This week at a glance (2.16, review 10): Sunday to Saturday. Trained, rest, today, still to come. A tap opens History.
   const trainedDays = trainedOn(all), restDays = new Set(all.filter(e => e.type === 'rest').map(e => e.day));
@@ -334,29 +358,18 @@ export async function home() {
       ['nudge', `${toCircuit ? `<section class="card coachnote"><p class="lbl">Coach</p><p>Last week felt too easy. The Circuit is the next step up from Starter.</p>
       <button class="cta2" id="tryCircuit" style="margin-top:8px">Try the Circuit</button></section>` : nudge && !showProg ? `<section class="card coachnote"><p class="lbl">Coach</p><p>Last week felt ${feel.v === 'easy' ? 'too easy' : 'too hard'}. Try ${lvl(nudge)}${feel.v === 'easy' ? ' to keep progressing' : ' while you recover'}.</p>
       <button class="cta2" data-g="${nudge}" style="margin-top:8px">Switch to ${lvl(nudge)}</button></section>` : ''}`],
-      ['chamber', trainOff(p) ? (onHold(p) ? holdCard() : '') : (planId(p) === 'move' ? moveCard(p, weekMin) : '') + (routineOn(p) ? routineCard(p, circuit, sessions, weekCount, routineShown(sessions)) : starterOn(p) ? starterCard(p, circuit, sessions, weekCount) : `<section class="card chamber" aria-labelledby="h-today">
+      ['chamber', trainOff(p) ? (onHold(p) ? holdCard() : '') : (planId(p) === 'move' ? moveCard(p, weekMin) : '') + anyway(routineOn(p) ? routineCard(p, circuit, sessions, weekCount, routineShown(sessions)) : starterOn(p) ? starterCard(p, circuit, sessions, weekCount) : `<section class="card chamber" aria-labelledby="h-today">
       <p class="lbl">Today's workout</p>
       <h1 id="h-today">${p.settings.shuffleSeed ? 'Shuffled circuit' : 'Density circuit'}</h1>
       <p class="sub">${lvl(g)} · ${circuit.length} move${circuit.length === 1 ? '' : 's'} · ${capText(rounds, rest, cap)}</p>
       <p class="sub" style="text-align:center">Warm up first: walk or march for 5 minutes.</p>
       ${p.about?.days ? `<p class="sub wkline">This week: <b class="num">${weekCount}</b> of ${esc(p.about.days)} sessions${weekCount >= +p.about.days ? ' · goal met' : ''} ${whyBtn('weekgoal')}</p>` : ''}
-      ${circuit.length ? `<button class="cta" id="enterChamber" style="margin-top:12px">${esc(W('enter'))}</button>` : ''}
+      ${circuit.length ? `<button class="cta" id="enterChamber" style="margin-top:12px">${esc(W('enter'))}</button>` : `<p class="sub">${movesOn(p) ? 'Your circuits are empty. Open a move in Moves and turn on “Use in my circuits”.' : 'Your library is empty. Add exercises in the Library tab to build circuits.'}</p>`}
       ${lastCircuit.length ? '<button class="cta2" id="sameLast" style="width:100%;margin-top:8px">Same As Last Time</button>' : ''}
       ${ghost ? `<div class="ghost">Ghost: your last ${lvl(g)} workout (${prettyDay(ghost.day)}) · <b class="num">${sessionTotal(ghost)}</b> reps in ${round(minutes(ghost))} min. Beat it.</div>`
         : `<div class="ghost">Your first ${lvl(g)} workout becomes your ghost. Next ${lvl(g)} workout, you race it live.</div>`}
       ${comebackNote(p, sessions, t)}
     </section>`)],
-      ['circuit', trainOff(p) ? '' : `<section class="card">
-      <div class="row"><h2>Circuit</h2>${on(p, 'shuffle') && !routineOn(p) ? '<button class="cta2" id="shuffle">Shuffle</button>' : ''}</div>
-      ${circuit.length ? `<ol class="fan" aria-label="Today's circuit, ${circuit.length} exercises">${circuit.map((e, i) => { const m = moveFor(e.data);
-        // Fanned cards (2.3): a hand of exercise cards, each with its drawing and a "?" for how-to.
-        return `<li class="fcard" style="--i:${i};--n:${circuit.length}"><span class="fnum num">${i + 1}</span>
-          ${m ? `<span class="ffig${artOf(m.id) ? ' art' : ' mus'}" aria-hidden="true">${artOf(m.id) ? `<img src="${artOf(m.id).end}" alt="" loading="lazy">` : miniMap(m.id) || figureSVG(m.start)}</span>` : '<span class="ffig blank" aria-hidden="true"></span>'}
-          <b>${esc(e.data.name)}</b><span class="chain">${e.data.stages.slice(0, depth).map(s => esc(s.label)).join(' → ')}</span>
-          ${m ? howBtn(m.id, e.data.name) : ''}</li>`; }).join('')}</ol>`
-        : `<div class="empty"><h2>${movesOn(p) ? 'Your circuits are empty' : 'Your library is empty'}</h2><p>${movesOn(p) ? 'Open a move in Moves and turn on “Use in my circuits”.' : 'Add exercises in the Library tab to build circuits.'}</p></div>`}
-      ${p.about?.limits ? `<p class="note">Your notes: ${esc(p.about.limits)}. Swap or skip anything that hurts.</p>` : ''}
-    </section>`],
       ['scouter', scouterCard(p, all, t)],
       ['duel', duel],
       ['streak', `${streakCard(p, all, t)}`],
@@ -367,47 +380,33 @@ export async function home() {
       ['compare', compareCard(p, all, weighs, t)],
       ['weight', weightCard(p, weighs, t)],
       ['feelgrid', on(p, 'nutrition') && on(p, 'gut') ? feelGrid(all.filter(e => e.type === 'gut'), t) : ''],
-      ['stats', `<div class="grid">
-      <section class="card"><p class="lbl">Last session</p>
-        ${last ? `<p class="big num">${round(sessionTotal(last) / minutes(last), 1)}</p><p class="sub">reps per minute</p>` : '<p class="sub" style="margin-top:8px">No sessions yet</p>'}
-        ${paces.length >= 2 ? `${spark(paces, 'Reps per minute, last ' + paces.length + ' workouts')}<p class="sub sparknote">Last ${paces.length} · ${paces.at(-1) === paces[0] ? 'steady' : (paces.at(-1) > paces[0] ? 'up ' : 'down ') + round(Math.abs(paces.at(-1) - paces[0]), 1)}</p>` : ''}</section>
-      ${eaten ? `<section class="card"><p class="lbl">Food today</p>
-        <p class="big num">${eaten.kcal.toLocaleString('en-US')}<span class="sub"> calories</span></p><p class="sub">${eaten.n ? `${eaten.p} g protein` : 'Nothing logged yet'}</p>
-        ${week.filter(d => d.n).length >= 2 ? `${spark(week.map(d => d.n ? d.kcal : null), 'Calories, last 7 days')}<p class="sub sparknote">7 days${kcalAvg ? ` · avg ${kcalAvg.toLocaleString('en-US')}` : ''}</p>` : ''}</section>` : ''}
-    </div>`],
-      ['foodweek', eaten ? await foodWeekCard(p, t) : ''],
       ['sleep', `${lowSleep ? `<section class="card"><p class="lbl">Recovery</p><p>You sleep about ${esc(sleepH)} hours. ${sleepMin === 8 ? 'Teens are advised to get 8–10' : 'Adults are advised to get 7 or more'}, and muscle grows during recovery.</p>
       <p class="note">Sleep: American Academy of Sleep Medicine ${sleepMin === 8 ? 'pediatric consensus, 2016' : 'and Sleep Research Society adult consensus, 2015'}.</p></section>` : ''}`],
-      ['fuel', `${on(p, 'fuel') ? fuelCard(p, (sessMin || cap) + minutesOf(todayActs), { planned: sessMin ? 0 : cap, hard: (sessMin || cap) + hardMinutes(todayActs) }) : ''}`],
-      ['timing', `${on(p, 'fuel') ? timingCard(p, trainedToday || cap, { open: trainedToday > 0 }) : ''}`],
+      ['fuel', on(p, 'nutrition') ? '' : fuelCards(p, sessions, todayActs)[0]],
+      ['timing', on(p, 'nutrition') ? '' : fuelCards(p, sessions, todayActs)[1]],
       ['risk', riskCard(p, all, t)],
-      ['restday', restCard(p, all, t)],
+      ['restday', restHTML],
       ['joints', jointsCard(p, all, t)],
       ['stretch', stretchHome(p, all, t, id => exMove[id] || null)],
       ['qfeel', quickFeelCard(p, all, t)],
       ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { lastEnd: Math.max(0, ...[...sessions.filter(s => s.day === t), ...todayActs].map(e => e.ts)) }) : ''],
-      ['saga', sagaCard(arcs, t, { sessions, weighs, all, exs: libNow })],
-      ['hardsets', `${on(p, 'hypertrophy') ? `<section class="card">
-      <p class="lbl">Hard sets this week</p>
-      ${GROUPS.filter(([id]) => SLOTS.includes(id) || sets[id]).map(([id, name]) => `<div class="row" style="margin-top:8px"><span>${name}</span><span class="num sub">${sets[id] || 0}</span></div>`).join('')}
-      <p class="note">Each set taken to failure counts once, drops included.</p>
-    </section>` : ''}`]
+      ['saga', sagaCard(arcs, t, { sessions, weighs, all, exs: libNow })]
     ], { strip: kiGauge(p, all, t) + weekRow, side: goalsSide, rows: {
       coach: ['Coach', /coachSetup/.test(coachHTML) ? 'Make Goku yours · about 3 minutes' : 'One quick question'],
-      circuit: ['Circuit', circuit.length ? circuit.map(e => e.data.name).join(' · ') : movesOn(p) ? 'Your circuits are empty' : 'Your library is empty'],
       activity: ['Also today', todayActs.length ? `${Math.round(minutesOf(todayActs))} min logged` : 'Soccer, runs, games'],
       fuelnow: ['Fuel now'], fuel: ['Fuel', 'Ranges for today'] } }),
     bind(root) {
       bindRows(root);
       root.querySelector('.tgoals')?.addEventListener('click', async e => { const m = await import('./settings.js'); m.goalClick(e, p); });
       bindCoach(root, p, ctx, async x => { await saveProfile(x); window.goku.render(); });
-      bindShared(root, p, t); bindSaga(root, arcs, { sessions, all, exs: libNow }); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow)); bindWeight(root, p, weighs);
+      bindShared(root, p, t); bindSaga(root, arcs, { sessions, all, exs: libNow }); bindWish(root, p); bindBodyMap(root, r => regionSheet(p, r, body, libNow, hard)); bindWeight(root, p, weighs);
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.coach')) return;
         if (b.dataset.prog) { p.coach = { ...(p.coach || {}), progSeen: b.dataset.prog }; if (!b.dataset.g) await saveProfile(p); }
         if (await stretchClick(p, b)) return;
         if (b.dataset.how) return showMove(b.dataset.how);
         if (b.dataset.nday) return openNutritionDay(b.dataset.nday); // the check-in grid on Stats
+        if (b.id === 'howToday') return movesSheet(circuit);
         if (b.id === 'enterChamber') return trainByFeel(circuit);
         // Starting points (2.18)
         if (b.id === 'startStarter') return startRun(circuit, { starter: true });
@@ -431,7 +430,6 @@ export async function home() {
         if (b.id === 'logAct') return logActivity();
         if (b.dataset.act) return editActivityById(b.dataset.act);
         if (b.dataset.g) { p.settings.gravity = +b.dataset.g; await saveProfile(p); window.goku.render(); }
-        if (b.id === 'shuffle') { p.settings.shuffleSeed = (p.settings.shuffleSeed || 0) + 1; await saveProfile(p); window.goku.render(); }
       }));
     },
   };
@@ -446,12 +444,6 @@ export function stepLoad(d, load, up, p) {
 
 // ---------- Runner (survives reloads: state lives in IndexedDB) ----------
 const runKey = () => 'run:' + profile().id;
-// A small trend line for a Stats tile; empty values (days with nothing logged) are skipped.
-function spark(vals, label, w = 130, h = 34) {
-  const pts = vals.map((v, i) => [i, v]).filter(([, v]) => v != null), ys = pts.map(([, v]) => v);
-  const lo = Math.min(...ys), hi = Math.max(...ys), X = i => 4 + i * (w - 8) / Math.max(1, vals.length - 1), Y = v => h - 4 - (h - 8) * (hi === lo ? .5 : (v - lo) / (hi - lo));
-  return `<svg viewBox="0 0 ${w} ${h}" class="spark" role="img" aria-label="${esc(label)}"><polyline points="${pts.map(([i, v]) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}"/></svg>`;
-}
 // What you did last time (2.10, review 6): per exercise and stage, the best set of the most recent session that had it.
 function lastOf(sessions) {
   const out = {};

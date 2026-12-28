@@ -12,6 +12,7 @@ import { volume, volumeUnit } from './units.js';
 import { fuelRanges } from './fuel.js';
 import { readiness, sleepTargetFor } from './perf-score.js';
 import { powerLevel } from './scouter.js';
+import { row } from './homelayout.js';
 
 // A Senzu bean, drawn small (2.5: no emoji in the interface).
 // A Senzu bean (2.21): Rob's render.
@@ -169,8 +170,10 @@ export function recapCard(p, all, today) {
   const r = recapData(p, all, today); if (!r) return '';
   const tile = ([k, v], i) => { const m = String(v).match(/^([\d,.]+)\s*(.*)$/);
     return `<div class="rtile${i === 0 ? ' first' : ''}"><span class="rk">${esc(k)}</span><b class="num">${esc(m ? m[1] : v)}${m && m[2] ? ` <small>${esc(m[2])}</small>` : ''}</b></div>`; };
-  return `<section class="card recap"><p class="lbl">${esc(W('arc'))} recap · ${prettyDay(r.from)} – ${prettyDay(r.to)}</p>
-    <div class="rtiles">${r.rows.map(tile).join('')}</div></section>`;
+  // One line since 2.51 (review 86); a tap shows the tiles.
+  const n = String(r.rows[0][1]), one = n === '1', what = p.kind === 'engine' ? 'workout' : 'check-in', line = `${n} ${what}${one || / of 1$/.test(n) ? '' : 's'}`;
+  return row('recap', `<section class="card recap"><p class="sub" style="margin:0">${prettyDay(r.from)} – ${prettyDay(r.to)}</p>
+    <div class="rtiles">${r.rows.map(tile).join('')}</div></section>`, ['Last Week:', line]);
 }
 
 // One-tap check-in (2.38, review 60, from the "Daily Check-In" shot on Dribbble): energy in one tap on Home, until today

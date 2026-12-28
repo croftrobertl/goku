@@ -111,6 +111,7 @@ export function routineCard(p, circuit, sessions, weekCount, key) {
     <p class="sub" style="text-align:center">Warm up first: walk for 5 to 10 minutes. ${BEND}</p>
     ${circuit.length ? '<button class="cta" id="startStarter" style="margin-top:12px">Start workout</button>' : ''}
     <div style="margin-top:14px">${circuit.map(e => `<div class="row" style="padding:7px 0;border-top:1px solid var(--line);text-align:left"><b style="font-weight:650">${esc(e.data.name)}</b><span class="sub" style="text-align:right">${esc(amountText(e, e.data.stages[0].load, p))}</span></div>`).join('')}</div>
+    ${circuit.length ? '<p class="shufline"><button class="link" id="howToday">See How to Do Each Move</button></p>' : ''}
     <p class="sub" style="text-align:center">This week: <b class="num">${weekCount}</b> of ${days} workout${days === 1 ? '' : 's'}${weekCount >= days ? ' · goal met' : ''}</p>
     ${ready ? `<div class="ghost">You reached 12 on every move in both workouts. ${sets < MAX_SETS ? `Ready for ${sets + 1} sets?` : `Ready for one step up: ${esc(step[3])}?`}
       <button class="cta2" id="moreSets" style="width:100%;margin-top:8px">${sets < MAX_SETS ? `Yes, ${sets + 1} sets` : 'Yes, step up'}</button></div>` : ''}

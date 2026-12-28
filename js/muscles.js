@@ -205,7 +205,7 @@ export function bodyMapCard({ days, week }) {
     <div class="bm-week" hidden>${map(wk, `This week: ${names(Object.keys(week))}.`)}
       <p class="mkey sub" aria-hidden="true"><i style="background:var(--mus-main)"></i>10+ sets <i style="background:var(--mus-also)"></i>5–9 <i style="background:var(--mus-faint)"></i>1–4 <i style="background:#d8d3cb"></i>none</p>
       ${fresh.length ? `<p class="sub">Not trained in 7 days: ${esc(names(fresh))}.</p>` : ''}</div>
-    <p class="note">Tap a muscle to see the moves that work it. From your circuits and other training. Supporting muscles count as half a set. If something still feels sore, swap or skip it.</p></section>`;
+    <p class="note">Tap a muscle to see its sets this week and the moves that work it. From your circuits and other training. Supporting muscles count as half a set. If something still feels sore, swap or skip it.</p></section>`;
 }
 // Tap areas for the body map (2.36, review 55, from the "Bodymap" health dashboard on Dribbble): each muscle's outline box,
 // measured once from a hidden copy of the drawing. Small areas sit on top, so a tap on the abs isn't the chest.

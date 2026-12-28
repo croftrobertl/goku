@@ -441,9 +441,11 @@ export async function youView(streakDays, pages = [['history', 'History']]) {
 }
 
 // My Goals (2.19, review 12): every target in one list with progress; each Edit opens where that target is set.
-// Only goals that apply to this profile show; one that isn't set says so and offers Set.
+// Only goals that apply to this profile show. One that isn't set waits behind Add a Goal (2.51, review 86).
 // My Goals: each Edit opens where that target is set. True when the tap was on a goal's button.
 export async function goalClick(e, p) {
+  const add = e.target.closest('[data-addgoal]');
+  if (add) { const list = add.closest('.goals').querySelector('.list'), off = [...list.querySelectorAll('li[hidden]')]; off.forEach(li => { li.hidden = false; }); add.parentElement.remove(); off[0]?.querySelector('button').focus({ preventScroll: true }); return true; }
   const gb = e.target.closest('[data-goal]'); if (!gb) return false;
   const k = gb.dataset.goal;
   if (k === 'days' || k === 'sleep') return true; // handled by the app's data-setup handler
@@ -462,7 +464,7 @@ export async function goalsCard(p) {
   const pic = n => `<img class="ic" src="${art(`ic/${n}.png`)}" alt="" aria-hidden="true" width="26" height="26">`;
   const IC = { bolt: pic('workout'), run: pic('sport'), drumstick: pic('protein'), flame: pic('calories'), scale: pic('weigh'), moon: pic('rest') };
   const rows = [];
-  const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li><button class="itemrow goal" data-goal="${k}" ${extra}><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
+  const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li${set ? '' : ' hidden'}><button class="itemrow goal" data-goal="${k}" ${extra}><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
     ${pct != null ? `<span class="gbar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span>` : ''}</span><span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`); // the whole row opens it (2.49, review 83)
   if (eng && planId(p) !== 'food') { const d = +p.about?.days || 0; row('days', IC.bolt, 'Workouts', d ? `${d} a week · ${sessions.length} so far this week` : 'Not set', d ? sessions.length / d : null, !!d, 'data-setup="days"'); }
   if (eng && planId(p) === 'move') { const m = Math.round(sessions.reduce((a, s) => a + Math.max(1, activeSecs(s.data) / 60), 0) + acts.reduce((a, x) => a + (x.data.minutes || 0), 0)), g = moveGoal(p);
@@ -474,7 +476,7 @@ export async function goalsCard(p) {
     row('weight', IC.scale, 'Weight', pr ? pr.label : 'Not set', pr ? pr.pct : null, !!a); }
   if (eng) { const h = p.about?.sleepH, got = guts.length ? Math.round(guts.reduce((a, g) => a + g.data.sleepH, 0) / guts.length * 10) / 10 : null;
     row('sleep', IC.moon, 'Sleep', h ? `${h} h a night${got != null ? ` · ${got} h this past week` : ''}` : 'Not set', h && got != null ? got / h : null, !!h, 'data-setup="sleep"'); }
-  return rows.length ? `<section class="card goals"><p class="lbl">My Goals</p><ul class="list">${rows.join('')}</ul></section>` : '';
+  return rows.length ? `<section class="card goals"><p class="lbl">My Goals</p><ul class="list">${rows.join('')}</ul>${rows.some(r => r.startsWith('<li hidden')) ? '<p class="addgoal"><button class="link" data-addgoal>Add a Goal</button></p>' : ''}</section>` : '';
 }
 
 // Alice's encore prizes (2.33, reviews 47 and 48): behind a separate grown-up passcode, a grown-up ticks the prizes

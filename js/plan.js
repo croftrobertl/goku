@@ -68,7 +68,7 @@ export function starterCard(p, circuit, sessions, weekCount) {
     <p class="sub" style="text-align:center">Warm up first: walk or march for 5 minutes.</p>
     <p class="sub" style="text-align:center">${circuit.map(e => esc(e.data.name + (e.data.stages.length > 1 && e.data.stages.at(-1).label ? ` (${e.data.stages.at(-1).label})` : ''))).join(' · ')}</p>
     <p class="sub" style="text-align:center">This week: <b class="num">${weekCount}</b> of 2 workouts${weekCount >= 2 ? ' · goal met' : ''}</p>
-    ${circuit.length ? '<button class="cta" id="startStarter" style="margin-top:12px">Start workout</button>' : ''}
+    ${circuit.length ? '<button class="cta" id="startStarter" style="margin-top:12px">Start workout</button><p class="shufline"><button class="link" id="howToday">See How to Do Each Move</button></p>' : '<p class="sub">There are no moves in your workout yet.</p>'}
     ${ready ? `<div class="ghost">${holds ? 'You reached the goal' : 'You reached 12'} on every move twice in a row. ${sets < 3 ? `Ready for ${sets + 1} sets?` : 'Ready for timed circuits at Easy?'}
       <button class="cta2" id="moreSets" style="width:100%;margin-top:8px">${sets < 3 ? `Yes, ${sets + 1} sets` : 'Yes, try circuits'}</button></div>` : ''}
     ${sources([SRC.cdcCounts])}</section>`;

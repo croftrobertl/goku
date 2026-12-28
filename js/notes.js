@@ -18,7 +18,7 @@ export function notesFrom(p, { balls = [], recap = null, tipSeen = true } = {}) 
       read: async () => { p.coach = { ...(p.coach || {}), balls: [...new Set([...(p.coach?.balls || []), ...fresh.map(m => m.stars)])].sort() }; } });
   }
   if (recap && p.coach?.recapSeen !== recap.from) out.push({ id: 'recap', title: "Next week's focus", text: recap.focus,
-    go: [`See the ${w('arc')} recap`, async () => { (await import('./homelayout.js')).setHomeView('stats'); window.goku.go('home'); }],
+    go: [`See the ${w('arc')} recap`, async () => { { const h = await import('./homelayout.js'); h.setHomeView('stats'); h.openRow('recap'); } window.goku.go('home'); }],
     read: async () => { p.coach = { ...(p.coach || {}), recapSeen: recap.from }; } });
   if (!tipSeen) out.push({ id: 'tip', title: 'Tip', text: `The center button has quick actions: train, food, water and more.`, read: async () => { await db.setMeta('kiHint', true); },
     go: ['Try Quick Add', () => setTimeout(() => document.querySelector('#cta')?.click(), 50)] });

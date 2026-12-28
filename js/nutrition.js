@@ -9,6 +9,7 @@ import { addDays, prettyDay } from './time.js';
 import { volume, volumeUnit, volumeSteps, length, lengthUnit, lengthStep } from './units.js';
 import { fuelRanges } from './fuel.js';
 import { whyBtn } from './why.js';
+import { bindRows, row as foldRow } from './homelayout.js';
 import { feelPatterns } from './insights.js';
 import { startPortion, parseAmount, servingFor, missNote, num, tidyName, portionsOf, defaultPortion, scale, sumN, lookupBarcode, NUTRIENTS, SOURCE_NOTE, fmt, kcalOf, kcalText } from './foods.js';
 import { foodsReady, findFoods, matchFoods, barcodeFood, commonFood } from './foodclient.js';
@@ -140,6 +141,7 @@ export async function nutritionView() {
     const raw = [(tot.p || 0) * 4, (tot.c || 0) * 4, (tot.f || 0) * 9].map(v => v / macroK * 100), out = raw.map(Math.floor);
     raw.map((v, i) => [v - out[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - out.reduce((a, b) => a + b, 0)).forEach(([, i]) => out[i]++);
     return out; })();
+  const meals = mealRing(items, day === t ? 'today’s' : null, day);
   const symptomsOn = on(p, 'gut');
   // Read the whole history once and reuse it until a symptom or food changes (water taps don't).
   if (symptomsOn && (!hist || hist.id !== p.id)) hist = { id: p.id, gut: await entries('gut', p), food: await entries('food', p), pattern: null };
@@ -181,7 +183,7 @@ export async function nutritionView() {
     <div class="cols" style="margin-top:12px"><div>
       <section class="card sum">
         <div class="ringd">${calRing(tot.kcal || 0, target, day === t ? 'today' : 'on ' + prettyDay(day))}
-        ${mathStrip(tot.kcal || 0, target)}
+        ${meals ? `<p class="mrlink"><button class="link" id="mealRing" aria-haspopup="dialog">Where ${day === t ? 'Today’s' : 'the'} Calories Came From</button></p>` : ''}
         ${noKcal ? `<p class="sub nobal" style="text-align:center;margin-top:6px">${noKcal === 1 ? '1 food has' : `${noKcal} foods have`} no calorie number.</p>` : ''}
         <div class="macros">
           <div class="mp"><b class="num">${fmt(tot.p)}</b><span>Protein</span></div>
@@ -195,7 +197,7 @@ export async function nutritionView() {
           <button class="cta2" id="scanFood">${BARCODE}<span>Scan</span></button></div>
         ${day === t && target > (tot.kcal || 0) && known ? '<p class="fitline"><button class="link" id="fitsToday">What Fits Today?</button></p>' : ''}
       </section>
-      ${mealRing(items, day === t ? "today's" : null, day)}
+      ${ahead ? '' : await foodRows(p, t, day)}
       ${MEALS.map(mealCard).join('')}
       ${(() => { const empty = MEALS.filter(([k]) => !items.some(it => (it.meal || 'snacks') === k)).map(m => m[1]);
         return empty.length === 4 ? `<p class="sub" style="text-align:center;margin:-6px 0 18px">${day === t ? 'Nothing logged yet. Tap + Food to start the day.' : ahead ? 'Nothing planned yet. Tap + Food to plan a meal.' : `Nothing logged for ${esc(prettyDay(day))}. Tap + Food to add some.`}</p>${yd.length && !items.length ? `<div class="row copyday"><button class="link" id="copyYday">${day === t ? "Copy Yesterday's Foods" : `Copy Foods From ${esc(dayWord(prevDay))}`}</button></div>` : ''}`
@@ -218,6 +220,7 @@ export async function nutritionView() {
     </div>`}</div>`,
     bind(root) {
       { const r = root.querySelector('.dayrow'), on = r?.querySelector('[aria-pressed="true"]'); if (r) r.scrollLeft = on ? on.offsetLeft - r.clientWidth + on.offsetWidth + 4 : r.scrollWidth; } // today, or the chosen day, at the right edge
+      bindRows(root);
       bindSupps(root, g, async () => { await saveGut(); window.goku.render(); }, recent);
       // Water taps skip the busy guard and save once the tapping stops, so eight quick taps add eight glasses.
       let waterT = null;
@@ -229,6 +232,8 @@ export async function nutritionView() {
       root.addEventListener('click', guard(async e => {
         const b = e.target.closest('button'); if (!b || b.closest('.overlay') || b.closest('.supps') || b.dataset.fl) return;
         if (b.dataset.nday && b.closest('.dayrow')) { navDay = b.dataset.nday; navAuto = navDay === t; return window.goku.render(); }
+        if (b.dataset.nday && b.closest('.foodweek')) return openNutritionDay(b.dataset.nday);
+        if (b.id === 'mealRing') return mealSheet(meals);
         if (b.dataset.dayshift) { navDay = addDays(day, +b.dataset.dayshift); if (navDay < addDays(t, -60)) navDay = addDays(t, -60); navAuto = navDay === t; return window.goku.render(); }
         if (b.id === 'tmSee' || b.id === 'tmBack') { navDay = b.id === 'tmSee' ? tm : t; navAuto = navDay === t; await window.goku.render(); return document.getElementById(b.id === 'tmSee' ? 'tmBack' : 'tmSee')?.focus({ preventScroll: true }); }
         if (b.id === 'fitsToday') return fitsSheet(p, day, target, tot);
@@ -282,7 +287,7 @@ export async function nutritionView() {
 function calRing(kcal, target, when = 'today') { // a past day is named (2.8.2)
   // Without a target a ring would have nothing to fill toward, so it shows the number alone.
   if (!target) return `<span class="ring plain"><span class="rv"><b class="num">${Math.round(kcal).toLocaleString('en-US')}</b><span class="sub">calories ${esc(when)}</span></span></span>`;
-  kcal = Math.round(kcal); // rounded once, then subtracted (2.46), so the ring and the strip never differ by one
+  kcal = Math.round(kcal); // rounded once, then subtracted (2.46), so the ring's three numbers always add up
   const R = 52, C = 2 * Math.PI * R, pct = Math.min(1, kcal / target), over = kcal > target;
   const big = Math.abs(target - kcal).toLocaleString('en-US'), small = over ? 'over' : 'left';
   return `<span class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" class="rt"/>
@@ -290,17 +295,13 @@ function calRing(kcal, target, when = 'today') { // a past day is named (2.8.2)
     <span class="rv"><b class="num">${big}</b><span class="sub">${small}</span><span class="sub">${Math.round(kcal).toLocaleString('en-US')} of ${target.toLocaleString('en-US')}</span></span></span>`;
 }
 
-// Show the math (2.36, review 55, from the accounting "Reconciliation Dashboard" on Dribbble): Goal − Food = Left.
-function mathStrip(kcal, target) {
-  if (!target) return '';
-  kcal = Math.round(kcal);
-  const left = target - kcal, n = v => Math.abs(Math.round(v)).toLocaleString('en-US');
-  return `<div class="kmath" role="img" aria-label="Goal ${n(target)} minus food ${n(kcal)} equals ${n(left)} ${left < 0 ? 'over' : 'left'}">
-    <span><b class="num">${n(target)}</b>Goal</span><i>−</i><span><b class="num">${n(kcal)}</b>Food</span><i>=</i><span><b class="num">${n(left)}</b>${left < 0 ? 'Over' : 'Left'}</span></div>`;
-}
 // Where the day's calories came from (2.36, review 55, from the "Spendly" finance dashboard on Dribbble): a ring by meal,
-// once two meals have calories.
+// once two meals have calories. It opens from a link under the calorie ring (2.51, review 86).
 const MEAL_COLOR = { breakfast: '#ff9f43', lunch: '#5ea4ff', dinner: '#8c6cff', snacks: '#19a974' };
+function mealSheet(html) {
+  const { el, close } = overlay(`<div class="qasheet"><div class="qagrab" aria-hidden="true"></div><div class="row">${html.match(/<h2>.*?<\/h2>/)[0]}<button class="cta2 qax" id="x" data-close aria-label="Close">${GLY.close}</button></div>${html.replace(/<h2>.*?<\/h2>/, '')}</div>`, { label: 'Calories by meal' });
+  el.classList.add('kiov'); el.addEventListener('click', e => { if (e.target.closest('#x') || !e.target.closest('.qasheet')) close(); });
+}
 function mealRing(items, whose, day) {
   const by = MEALS.map(([k, n]) => [k, n, items.filter(it => (it.meal || 'snacks') === k).reduce((a, it) => a + Math.round(it.n?.kcal || 0), 0)]).filter(x => x[2] > 0);
   if (by.length < 2) return '';
@@ -953,11 +954,18 @@ export async function nutritionDays(p) {
   return Object.entries(days).sort((a, b) => b[0].localeCompare(a[0])).map(([day, v]) => ({ day, ...v }));
 }
 
-// Food This Week, on Stats: the seven days ending today, newest first. Each day shows calories and protein against the
+// Two lines above the meals (2.51, review 86): Food This Week and the Fuel Guide, which were cards on Workouts.
+async function foodRows(p, t, day) {
+  const { html, sum } = await foodWeek(p, t);
+  const [much, when] = day === t && on(p, 'fuel') ? await (await import(p.kind === 'perf' ? './perf.js' : './engine.js')).fuelGuide(p) : ['', ''];
+  const guide = much ? `<p class="lbl fghead">How Much</p>${much}${when ? `<p class="lbl fghead">When</p>${when}` : ''}` : '';
+  return html || guide ? `<div class="foodrows">${html ? foldRow('foodweek', html, ['Food This Week', sum]) : ''}${guide ? foldRow('fuelguide', guide, ['Fuel Guide', when ? 'How much and when' : 'How much']) : ''}</div>` : '';
+}
+// Food This Week: the seven days ending today, newest first. Each day shows calories and protein against the
 // targets, when there are targets; a day with nothing logged says so. A tap opens Nutrition on that day.
-export async function foodWeekCard(p, t = today(p)) {
+async function foodWeek(p, t) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(t, -i)), tots = await Promise.all(days.map(d => dayTotals(p, d))), wk = weekFood(tots);
-  if (!wk.logged) return '';
+  if (!wk.logged) return { html: '', sum: '' };
   const kGoal = p.settings.kcalTarget || null, pGoal = proteinGoal(p), n = v => Math.round(v).toLocaleString('en-US');
   const bar = (v, goal, y) => `<rect class="tb" x="0" y="${y}" width="100" height="3" rx="1" ry="1.5"/><rect class="tb now" x="0" y="${y}" width="${Math.min(100, v / goal * 100).toFixed(1)}" height="3" rx="1" ry="1.5"/>`;
   const row = (d, x) => { const name = d === t ? 'Today' : prettyDay(d), long = new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -965,7 +973,7 @@ export async function foodWeekCard(p, t = today(p)) {
     return `<li><button class="itemrow" data-nday="${d}" aria-label="${esc(`Open Nutrition for ${long}. ${said.replace(' ·', ',')}`)}"><span><b>${esc(name)}</b><br><span class="chain">${esc(said)}</span>
       ${x.n && (kGoal || pGoal) ? `<svg class="fwbar" viewBox="0 0 100 ${kGoal && pGoal ? 9 : 3}" style="height:${kGoal && pGoal ? 18 : 6}px" preserveAspectRatio="none" aria-hidden="true">${kGoal ? bar(x.kcal, kGoal, 0) : ''}${pGoal ? bar(x.p, pGoal, kGoal ? 6 : 0) : ''}</svg>` : ''}</span>
       <span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`; };
-  return `<section class="card trend foodweek"><p class="lbl">Food This Week</p><p class="sub nobal" style="margin:4px 0 6px">${esc(wk.text)}</p>
+  return { sum: wk.kcal != null ? `${n(wk.kcal)} calories and ${n(wk.p)} g of protein a day` : 'Only today so far', html: `<section class="card trend foodweek"><p class="lbl">Food This Week</p><p class="sub nobal" style="margin:4px 0 6px">${esc(wk.text)}</p>
     <ul class="list">${days.map((d, i) => row(d, tots[i])).join('')}</ul>
-    ${kGoal || pGoal ? `<p class="note">${kGoal && pGoal ? 'For each day, the top bar is calories and the bottom bar is protein, each against your target.' : `The bar is ${kGoal ? 'calories' : 'protein'} against your target.`}</p>` : ''}</section>`;
+    ${kGoal || pGoal ? `<p class="note">${kGoal && pGoal ? 'For each day, the top bar is calories and the bottom bar is protein, each against your target.' : `The bar is ${kGoal ? 'calories' : 'protein'} against your target.`}</p>` : ''}</section>` };
 }

@@ -27,6 +27,12 @@ export const breathsFor = (m, stage) => breathing(m.id) || goalOf(stage) ? 0 : b
 export const goalFor = (m, stage) => goalOf(stage) || breathsFor(m, stage) * BREATH || perDose(m.dose);
 export const secs = n => n < 60 ? `${n} s` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 const amount = (d, s, p) => (d.mode === 'hold' ? secs(s.n) : `${s.n} rep${s.n === 1 ? '' : 's'}`) + (s.load ? ` at ${weight(s.load, p)} ${weightUnit(p)}` : '');
+// The last time in one sentence, for Do It Again on Moves (2.51).
+export function saidSets(d, p) {
+  const best = d.sets.reduce((a, s) => s.n > a.n ? s : a), many = d.sets.length, m = Math.floor(best.n / 60), r = best.n % 60, say = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const held = [m && say(m, 'minute'), (r || !m) && say(r, 'second')].filter(Boolean).join(' '), load = best.load ? ` with ${weight(best.load, p)} ${weightUnit(p)}` : '';
+  return d.mode === 'hold' ? (many > 1 ? `You held it ${many} times, up to ${held}${load}.` : `You held it ${held}${load}.`) : many > 1 ? `You did ${many} sets, up to ${best.n}${load}.` : `You did ${best.n}${load}.`;
+}
 export const setsText = (d, p) => d.sets.map(s => amount(d, s, p)).join(', ');
 
 // Their last 7 times as bars, once they have done a move 3 times (2.45, review 77). One bar is the best set of that time.

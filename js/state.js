@@ -15,7 +15,7 @@ export const MODULES = {
   engine: [
     ['nutrition', 'Nutrition', 'Log meals from over 125,000 foods and 36 restaurant chains with calories, protein, carbs and fat. Barcode scanning and saved meals.'],
     ['gut', 'Symptom check-ins', 'A 20-second daily check-in in Nutrition (energy, sleep, soreness, stress and mood) plus stomach questions, with a pattern finder for what lines up with bad days.'],
-    ['hypertrophy', 'Home hypertrophy tracker', 'Weekly hard sets per muscle group.'],
+    ['hypertrophy', 'Hard sets on the body map', 'Tap a muscle to see its hard sets this week.'],
     ['shuffle', 'Shuffle', 'A fresh circuit from your moves on demand.'],
     ['soccer', 'Soccer engine pack', 'Adds explosive-power and joint-armor exercises to circuits.'],
     ['fuel', 'Fuel ranges', 'Protein and carbohydrate ranges for your weight and training, with sources.'],

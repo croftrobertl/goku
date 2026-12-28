@@ -66,6 +66,15 @@ export async function mainAction() {
   return c ? ['Log a session', () => logSession()] : ['Check in', () => openCheckin(t)];
 }
 
+// How much and when to eat today, for the Fuel Guide in Nutrition (2.51, review 86).
+// Fuel follows the bigger of what's planned and what's been logged, so an extra practice counts.
+function fuelCards(p, done) {
+  if (!on(p, 'fuel')) return ['', ''];
+  const d = p.settings.weekPlan[weekday(today(p))], plan = d.gym + d.vault, min = Math.max(plan, done.reduce((a, s) => a + s.data.minutes, 0));
+  return [fuelCard(p, min, { title: min ? 'Fuel today' : 'Fuel · rest day', hard: Math.max(plan, hardMinutes(done)) }), timingCard(p, min)];
+}
+export async function fuelGuide(p) { const t = today(p); return fuelCards(p, [...await entries('session', p), ...await entries('activity', p)].filter(e => e.day === t)); }
+
 export async function home() {
   const p = profile();
   const nm = sessionNames(p);
@@ -81,8 +90,6 @@ export async function home() {
   const trained = weekEntries.filter(e => e.type === 'session' || e.type === 'activity'), doneToday = trained.filter(s => s.day === t);
   const planned = plan[weekday(t)];
   const todays = sessions.filter(s => s.day === t);
-  // Fuel follows the bigger of what's planned and what's been logged, so an extra practice counts.
-  const fuelMin = Math.max(planned.gym + planned.vault, doneToday.reduce((a, s) => a + s.data.minutes, 0));
   const weekMins = plan.reduce((a, d) => a + d.gym + d.vault, 0);
   const flags = await careFlags();
   const all = await loggedEntries(p);
@@ -146,9 +153,8 @@ export async function home() {
       ['compare', perfCompareCard(p, all, t)],
       ['trend', `${trendCard(p, all, t)}`],
       ['feelgrid', feelGrid(all.filter(e => e.type === 'checkin'), t, { q: PERF_Q, sleepTarget: sleepTarget(p), attr: 'ci', where: 'as a check-in' })],
-      ['foodweek', on(p, 'nutrition') ? await (await import('./nutrition.js')).foodWeekCard(p, t) : ''],
-      ['fuel', `${on(p, 'fuel') ? fuelCard(p, fuelMin, { title: fuelMin ? 'Fuel today' : 'Fuel · rest day', hard: Math.max(planned.gym + planned.vault, hardMinutes(doneToday)) }) : ''}`],
-      ['timing', `${on(p, 'fuel') ? timingCard(p, fuelMin) : ''}`],
+      ['fuel', on(p, 'nutrition') ? '' : fuelCards(p, doneToday)[0]],
+      ['timing', on(p, 'nutrition') ? '' : fuelCards(p, doneToday)[1]],
       ['saga', sagaCard(arcs, t, { skills, all })],
       ['longday', `${on(p, 'fuel') && planned.gym + planned.vault >= 240 ? `<section class="card"><p class="lbl">Long day</p>
         <p>Pack a snack for the break, a water bottle, and something to eat soon after you finish.</p></section>` : ''}`]
@@ -164,7 +170,6 @@ export async function home() {
         const st = e.target.closest('[data-st]'); if (st) return stretchClick(p, st);
         if (e.target.closest('[data-ci]')) return openCheckin(e.target.closest('[data-ci]').dataset.ci);
         if (e.target.closest('[data-act]')) return editActivityById(e.target.closest('[data-act]').dataset.act);
-        if (e.target.closest('.foodweek [data-nday]')) return import('./nutrition.js').then(m => m.openNutritionDay(e.target.closest('[data-nday]').dataset.nday)); // Food This Week on Stats
         if (e.target.closest('[data-day]') && !e.target.closest('.coach')) window.goku.go('week');
       });
     },
