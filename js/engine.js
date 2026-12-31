@@ -4,7 +4,7 @@ import { w, W, skinOf, art, hasArt } from './skins.js';
 import { profile, saveProfile, entries, saveEntry, deleteEntry, today, on } from './state.js';
 import * as db from './db.js';
 import { discardGuard, titleCase, esc, toast, ask, overlay, stepper, unlockAudio, beep, soundReady, awake, keepAwake, round, guard, announce, dayPicker } from './ui.js';
-import { clock, prettyDay, weekStart, addDays, dayKey, activeSecs } from './time.js';
+import { clock, prettyDay, weekStart, addDays, dayKey, activeSecs, trainedAt } from './time.js';
 import { metric, weight, weightUnit, toLb, length, lengthUnit, lengthStep, volume, volumeUnit, volumeSteps } from './units.js';
 import { coachCard, bindCoach, isMinor } from './coach.js';
 import { fuelCard, fuelRanges, timingCard, fuelNowCard, hardMinutes } from './fuel.js';
@@ -334,7 +334,7 @@ export async function home() {
   // On a day Goku advises rest, the workout is one line, Train Anyway (2.51, review 86). The full card is back on the next normal day.
   const restHTML = restCard(p, all, t), resting = / data-lead[ >]/.test(restHTML) && !isHidden(p, 'restday') && circuit.length > 0, count = `${circuit.length} move${circuit.length === 1 ? '' : 's'}`, sets3 = setsToday(p, routineOn(p) ? routineSets(p) : starterSets(p));
   const anyway = html => resting ? row('chamber', html, ['Train Anyway', starterOn(p) ? `${count} · ${sets3} set${sets3 === 1 ? '' : 's'}` : `${lvl(g)} · ${count} · ${rounds} rounds`]) : html;
-  const weekMin = sessions.filter(s => s.day >= wk).reduce((a, s) => a + minutes(s), 0) + minutesOf(allActs.filter(a => a.day >= wk && a.data.kind !== 'stretch')) + cardioMinutes(all.filter(e => e.type === 'move' && e.day >= wk)); // Move More counts workouts and anything logged
+  const weekMin = weekMinutes(sessions, allActs, all.filter(e => e.type === 'move'), wk);
   // This week at a glance (2.16, review 10): Sunday to Saturday. Trained, rest, today, still to come. A tap opens History.
   const trainedDays = trainedOn(all), restDays = new Set(all.filter(e => e.type === 'rest').map(e => e.day));
   const weekRow = `<button class="wkrow" data-go="history" aria-label="This week: ${[0, 1, 2, 3, 4, 5, 6].filter(i => trainedDays.has(addDays(wk, i))).length} training days so far. Open History">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = addDays(wk, i);
@@ -389,7 +389,7 @@ export async function home() {
       ['joints', jointsCard(p, all, t)],
       ['stretch', stretchHome(p, all, t, id => exMove[id] || null)],
       ['qfeel', quickFeelCard(p, all, t)],
-      ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { lastEnd: Math.max(0, ...[...sessions.filter(s => s.day === t), ...todayActs].map(e => e.ts)) }) : ''],
+      ['fuelnow', on(p, 'fuel') ? fuelNowCard(p, { lastEnd: Math.max(0, ...[...sessions.filter(s => s.day === t), ...todayActs].map(trainedAt)) }) : ''],
       ['saga', sagaCard(arcs, t, { sessions, weighs, all, exs: libNow })]
     ], { strip: kiGauge(p, all, t) + weekRow, side: goalsSide, rows: {
       coach: ['Coach', /coachSetup/.test(coachHTML) ? 'Make Goku yours · about 3 minutes' : 'One quick question'],
@@ -950,6 +950,10 @@ export function plateText(load, p) {
   return out.length ? `Plates each side: ${out.join(' + ')}${side > 0.01 ? ` (${round(side * 2, 2)} ${u} short)` : ''} · on a ${bar} ${u} bar` : '';
 }
 
+// The week's minutes for Move More, on Home and in My Goals (one sum since 2.51.2). Stretching by itself does not count toward the
+// aerobic guideline (HHS, Physical Activity Guidelines for Americans); workouts, other activities and cardio moves do.
+export const weekMinutes = (sessions, acts, moves, from) => { const on = l => l.filter(e => e.day >= from);
+  return on(sessions).reduce((a, s) => a + minutes(s), 0) + minutesOf(on(acts).filter(a => a.data.kind !== 'stretch')) + cardioMinutes(on(moves)); };
 // Cardio done from Moves and timed adds its minutes (2.45): a treadmill walk, not a plank.
 export const cardioMinutes = list => list.reduce((a, e) => a + (e.data.mode === 'hold' && kindOf(moveById(e.data.moveId) || {}) === 'cardio' ? e.data.sets.reduce((n, s) => n + s.n, 0) / 60 : 0), 0);
 const restWord = (v, p) => !v ? `Same as the circuit (${GRAVITY[p.settings.gravity || 50][1]} s)` : v === 120 ? '2 minutes' : `${v} seconds`;

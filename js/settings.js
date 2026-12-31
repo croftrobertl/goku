@@ -9,7 +9,7 @@ import { cleanBackup } from './validate.js';
 import { planId, onHold, homeWord } from './plan.js';
 import { esc, ask, overlay, toast, guard, GLY } from './ui.js';
 import { VERSION } from './version.js';
-import { dayKey, activeSecs } from './time.js';
+import { dayKey } from './time.js';
 import { phoneCheck } from './devcheck.js';
 import { THEMES, MODES } from './themes.js';
 import { w, W, SKINS, skinOf, themeName, art } from './skins.js';
@@ -460,14 +460,14 @@ export async function goalsCard(p) {
   const { planId, moveGoal } = await import('./plan.js');
   const ate = await (await import('./nutrition.js')).dayTotals(p, t), sum = k => ate[k]; // the same totals Nutrition shows (2.49)
   const sessions = eng ? (await entries('session', p)).filter(s => s.day >= wk) : [], acts = (await entries('activity', p)).filter(a => a.day >= wk);
-  const guts = (await entries('gut', p)).filter(g => g.day >= addDays(t, -7) && g.data.sleepH != null);
+  const guts = (await entries('gut', p)).filter(g => g.day >= addDays(t, -6) && g.data.sleepH != null);
   const pic = n => `<img class="ic" src="${art(`ic/${n}.png`)}" alt="" aria-hidden="true" width="26" height="26">`;
   const IC = { bolt: pic('workout'), run: pic('sport'), drumstick: pic('protein'), flame: pic('calories'), scale: pic('weigh'), moon: pic('rest') };
   const rows = [];
   const row = (k, icon, name, sub, pct, set, extra = '') => rows.push(`<li${set ? '' : ' hidden'}><button class="itemrow goal" data-goal="${k}" ${extra}><span class="gic">${icon}</span><span class="gtx"><b>${name}</b><br><span class="chain" data-raw>${esc(sub)}</span>
     ${pct != null ? `<span class="gbar"><i style="width:${Math.round(Math.min(1, pct) * 100)}%"></i></span>` : ''}</span><span class="chev" aria-hidden="true">${GLY.right}</span></button></li>`); // the whole row opens it (2.49, review 83)
   if (eng && planId(p) !== 'food') { const d = +p.about?.days || 0; row('days', IC.bolt, 'Workouts', d ? `${d} a week · ${sessions.length} so far this week` : 'Not set', d ? sessions.length / d : null, !!d, 'data-setup="days"'); }
-  if (eng && planId(p) === 'move') { const m = Math.round(sessions.reduce((a, s) => a + Math.max(1, activeSecs(s.data) / 60), 0) + acts.reduce((a, x) => a + (x.data.minutes || 0), 0)), g = moveGoal(p);
+  if (eng && planId(p) === 'move') { const m = Math.round((await import('./engine.js')).weekMinutes(sessions, acts, await entries('move', p), wk)), g = moveGoal(p);
     row('move', IC.run, 'Move minutes', `${g} a week · ${m} so far this week`, m / g, true); }
   if (eng) { const g = p.settings.proteinTarget; row('protein', IC.drumstick, 'Protein', g ? `${g} g ${p.settings.proteinPer === 'meal' ? 'a meal' : 'a day'} · ${sum('p')} g today` : 'Not set · a range sized for you shows in Nutrition', g && p.settings.proteinPer !== 'meal' ? sum('p') / g : null, !!g); }
   if (bodyOn && p.modules.nutrition !== false) { const g = p.settings.kcalTarget; row('kcal', IC.flame, 'Calories', g ? `${g.toLocaleString('en-US')} a day · ${sum('kcal').toLocaleString('en-US')} today` : 'Not set', g ? sum('kcal') / g : null, !!g); }

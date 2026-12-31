@@ -72,6 +72,9 @@ export function clock(ms) {
 
 export const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / DAY);
 
+// When training ended (2.51.2): circuits and the ready-made sets are filed under their start, anything typed in under the moment it was logged.
+export const trainedAt = e => Math.min(Date.now(), e.data.endedAt || (String(e.id).startsWith('set-') ? e.ts + (e.data.minutes || 0) * 60000 : e.ts));
+
 // A workout's training time in seconds (2.40, review 61): any stretch over 10 minutes without a rep, like a break to
 // answer the door, is left out. Workouts with no rep times (samples, older ones) count from start to end.
 const LONG_BREAK = 600;

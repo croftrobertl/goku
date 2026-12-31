@@ -42,13 +42,13 @@ export const holdCard = () => `<section class="card"><p class="lbl">Workouts are
   <button class="cta2" id="cleared" style="width:100%;margin-top:10px">My doctor cleared me</button>
   ${sources([SRC.nhlbi, SRC.cdcAdding])}</section>`;
 
-// minutes: this week's training minutes (workouts and anything logged), Sunday to today.
+// minutes: this week's training minutes (weekMinutes in engine.js), Sunday to today.
 export function moveCard(p, minutes) {
   const goal = moveGoal(p), done = Math.round(minutes), pct = Math.min(100, Math.round(done / goal * 100));
   return `<section class="card"><div class="row"><p class="lbl" style="margin:0">Move this week</p><b class="num">${done} of ${goal} min</b></div>
     <div class="bar" role="img" aria-label="${done} of ${goal} minutes this week" style="margin-top:8px"><i style="width:${pct}%"></i></div>
     <p class="sub" style="margin-top:8px">${done >= goal ? (goal < MOVE_TARGET ? 'You reached this week\'s goal.' : 'You reached 150 minutes, the amount the CDC advises for adults.')
-      : `Walks and anything else you log count. ${goal < MOVE_TARGET ? `Building toward ${MOVE_TARGET} minutes a week.` : ''}`}</p>
+      : `Walks and other activities count. Stretching does not. ${goal < MOVE_TARGET ? `Building toward ${MOVE_TARGET} minutes a week.` : ''}`}</p>
     <button class="cta2" id="logMove" style="width:100%;margin-top:10px">Log a walk or activity</button>
     ${done >= goal && goal < MOVE_TARGET ? `<button class="cta2" id="raiseMove" style="width:100%;margin-top:8px">Raise my goal to ${Math.min(MOVE_TARGET, goal + MOVE_STEP)} minutes</button>` : ''}
     ${sources([SRC.cdcAdults])}</section>`;
